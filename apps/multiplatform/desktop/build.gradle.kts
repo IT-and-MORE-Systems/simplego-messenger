@@ -123,12 +123,9 @@ compose {
         } else {
           packageName = "simplex"
         }
-        // Packaging requires to have version like MAJOR.MINOR.PATCH
-        var adjustedVersion = rootProject.extra["desktop.version_name"] as String
-        adjustedVersion = adjustedVersion.replace(Regex("[^0-9.]"), "")
-        val split = adjustedVersion.split(".")
-        adjustedVersion = split[0] + "." + (split.getOrNull(1) ?: "0") + "." + (split.getOrNull(2) ?: "0")
-        version = adjustedVersion
+        // Packaging requires a version MAJOR.MINOR.PATCH with MAJOR > 0, which desktop.version_name
+        // (0.1.0-alpha) is not: the installers carry desktop.package_version, the app shows the name
+        packageVersion = rootProject.extra["desktop.package_version"] as String
       }
     }
   }
