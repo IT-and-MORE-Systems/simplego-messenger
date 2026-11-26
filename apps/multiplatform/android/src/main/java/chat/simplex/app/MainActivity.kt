@@ -1,15 +1,20 @@
 package chat.simplex.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.*
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.remember
 import androidx.fragment.app.FragmentActivity
 import chat.simplex.app.model.NtfManager
 import chat.simplex.app.model.NtfManager.getUserIdFromIntent
+import chat.simplex.app.unlock.MessengerSystemBars
+import chat.simplex.app.unlock.Unlock
+import chat.simplex.app.unlock.UnlockState
 import chat.simplex.common.*
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
@@ -27,7 +32,16 @@ class MainActivity: FragmentActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    if (!UnlockState.isUnlocked) {
+      super.onCreate(savedInstanceState)
+      Unlock.showCalculator(this, intent)
+      return
+    }
     mainActivity = WeakReference(this)
+    // Recents never shows a snapshot of the messenger; below API 33 see onPause and onResume
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      setRecentsScreenshotEnabled(false)
+    }
     platform.androidSetNightModeIfSupported()
     val c = CurrentColors.value.colors
     platform.androidSetStatusAndNavigationBarAppearance(c.isLight, c.isLight)
@@ -55,7 +69,10 @@ class MainActivity: FragmentActivity() {
     }
     enableEdgeToEdge()
     setContent {
-      AppScreen()
+      // Nothing of the messenger is drawn once it is locked, until the activity is finished
+      if (remember { UnlockState.unlocked }.value) {
+        AppScreen()
+      }
     }
     SimplexApp.context.schedulePeriodicServiceRestartWorker()
     SimplexApp.context.schedulePeriodicWakeUp()
@@ -63,17 +80,61 @@ class MainActivity: FragmentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (!UnlockState.isUnlocked) {
+      Unlock.showCalculator(this, intent)
+      return
+    }
     processIntent(intent)
     processExternalIntent(intent)
   }
 
+  override fun onStart() {
+    super.onStart()
+    if (!UnlockState.isUnlocked) {
+      Unlock.showCalculator(this, null)
+    }
+  }
+
+  // SimpleGo: the activity is not recreated on a change of the system theme (configChanges
+  // "uiMode"), and Android hands it the configuration with the language of the phone. The app
+  // language of onCreate is applied again, to the activity and to androidAppContext; the theme
+  // changes without a recreate.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    if (!UnlockState.isUnlocked) return
+    applyAppLocale(ChatModel.controller.appPrefs.appLanguage)
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+    // Leaving the messenger with back shows the calculator: the next way in is the unlock code
+    if (isFinishing && !isChangingConfigurations && mainActivity.get().let { it == null || it == this }) {
+      UnlockState.lock()
+    }
+  }
+
   override fun onResume() {
     super.onResume()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !ChatController.appPrefs.privacyProtectScreen.get()) {
+      window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
     AppLock.recheckAuthState()
+    // SimpleGo: the handle of the dock replaces Android's navigation handle
+    if (UnlockState.isUnlocked) MessengerSystemBars.hideNavigationBar(this)
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    // A dialog or the keyboard may have shown the bars again
+    if (hasFocus && UnlockState.isUnlocked) MessengerSystemBars.hideNavigationBar(this)
   }
 
   override fun onPause() {
     super.onPause()
+    // Below API 33: secure while not in front, so that the snapshot for recents is blank
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
     /**
      * When new activity is created after a click on notification, the old one receives onPause before
      * recreation but receives onStop after recreation. So using both (onPause and onStop) to prevent
@@ -131,12 +192,6 @@ fun processNotificationIntent(intent: Intent?) {
     NtfManager.ShowChatsAction -> {
       Log.d(TAG, "processNotificationIntent: ShowChatsAction")
       ntfManager.showChatsAction(userId)
-    }
-    NtfManager.AcceptCallAction -> {
-      val chatId = intent.getStringExtra("chatId")
-      if (chatId == null || chatId == "") return
-      Log.d(TAG, "processNotificationIntent: AcceptCallAction $chatId")
-      ntfManager.acceptCallAction(chatId)
     }
   }
 }
