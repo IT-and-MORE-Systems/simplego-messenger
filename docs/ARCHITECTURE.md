@@ -1,0 +1,80 @@
+# Architecture
+
+SimpleGo Messenger is SimpleX Chat 7.1.4 with its core unchanged and the Kotlin apps changed. This document describes the parts, how data flows between them, and where the trust boundaries are.
+
+---
+
+## Parts
+
+| Part | Where | What it is |
+|:-----|:------|:-----------|
+| Core | `src/`, `simplex-chat.cabal`, `cabal.project`, `flake.nix` | The SimpleX Chat core in Haskell (chat protocol, the SimpleX agent of `simplexmq`, the encrypted database). Built as the native library `libsimplex` and called from Kotlin through JNI. Unchanged from SimpleX Chat 7.1.4. |
+| Shared app code | `apps/multiplatform/common/src/commonMain` | The app in Kotlin and Compose Multiplatform: the model and the core API (`model/SimpleXAPI.kt`, `model/ChatModel.kt`), the views, the theme. |
+| Android specific code | `apps/multiplatform/common/src/androidMain` | Platform code of the shared module for Android. |
+| Desktop specific code | `apps/multiplatform/common/src/desktopMain`, `apps/multiplatform/desktop` | Platform code and the entry point of the desktop app. |
+| Android app | `apps/multiplatform/android` | The Android application: activities, services, the calculator's launcher entry, and the SimpleGo modules listed below. |
+| Calculator | `apps/multiplatform/calculator` | The GrapheneOS fork of the AOSP calculator as an Android library module, with a formula hook for the app. |
+| Build logic | `apps/multiplatform/buildSrc` | Plain Java: generates the built-in servers from files outside the repository and checks the test switches. |
+| Terminal client | `apps/simplex-chat` | Upstream's command line client, part of the core package. |
+| Bot API docs | `bots/`, `packages/` | Upstream's API documentation and type generator, and the client packages. |
+
+### SimpleGo modules of the Android app
+
+All under `apps/multiplatform/android/src/main/java/chat/simplex/app/`:
+
+| Module | Content |
+|:-------|:--------|
+| `unlock/` | The unlock code (Argon2id record, Keystore cipher, store), the lock and unlock flow, the activation code and its content provider, the code change, screen capture and recents rules. |
+| `setup/` | The setup assistant: language, theme, notifications, profile name, personal code (typed in the calculator in setup mode). |
+| `security/` | The device check: key attestation, certificate chain, GrapheneOS verified boot keys. |
+| `notifications/` | The calculator-only notification. |
+| `servers/` | The built-in servers, the network mode, the test switch for a failed server check. |
+| `support/` | The contact request to the built-in support address. |
+
+In the shared code, the SimpleGo parts are mostly in files named `SimpleGo*` and `Sentinel*`: the chat list, dock and menu (`views/chatlist/`), the conversation (`views/chat/SimpleGoConversation.kt`, `SimpleGoReactionEffects.kt`), the settings (`views/usersettings/SimpleGoSettings.kt`), the security centre (`model/SimpleGoSecurity.kt`, `views/chatlist/SimpleGoSecurityBoard.kt`), the theme (`ui/theme/`), and the server check after a chat start (`model/SentinelChatStart.kt`, `model/SentinelServerCheck.kt`).
+
+The Android namespace stays `chat.simplex.app` and the Kotlin packages stay `chat.simplex.*`, so that SimpleX Chat releases can be merged. The application id is set at build time (`simplego.applicationId`, default `dev.simplego.messenger`).
+
+---
+
+## Data flow
+
+### Opening the messenger (Android)
+
+1. The launcher entry and "open calculator" of the system start `com.android.calculator2.Calculator`, the root of the app's task. It is a working calculator.
+2. On "=" the calculator passes the formula to the app through the formula hook. If it has the shape of a code, the app checks it against the stored Argon2id record off the UI thread.
+3. With the right code the app starts `MainActivity` (the messenger, not exported) on top of the calculator in the same task. Anything else stays a calculation.
+4. When the app goes to the background or the screen turns off, every messenger activity is finished; the calculator is the next view.
+
+### First start of a delivered phone
+
+1. At delivery the activation code is stored from the adb shell through the content provider `<application id>.activation`, which answers only the shell and root.
+2. Typing the activation code in the calculator starts the setup assistant (`SetupActivity`).
+3. The assistant asks for the language, theme, notifications and profile name; the personal code is typed in the calculator in setup mode and handed to the assistant in memory.
+4. After the confirmation the unlock record is stored, the profile is created, the built-in servers are applied, the support contact request is sent, and the messenger opens.
+
+### Messages
+
+1. The app calls the core through `ChatController` (`model/SimpleXAPI.kt`); the core encrypts end to end and talks to the relays.
+2. Every connection of the core goes through the SOCKS proxy at `localhost:9050`, which is a Tor client on the phone, with `.onion` hosts required.
+3. On every start of the chat, before anything else uses a connection, the app applies the built-in servers if the profile does not use exactly them, and checks them. If that fails, the chat stops again and the app says so.
+4. Events from the core come back to `ChatController`, which updates the model; notifications are built by `NtfManager` and show only the calculator's name.
+
+### Build time
+
+`buildSrc` reads the folder named by `simplego.secretsDir` in `local.properties` and writes the servers and the support address into a generated Kotlin source in the build directory. Nothing of it is in the repository.
+
+---
+
+## Trust boundaries
+
+| Boundary | What crosses it | How it is controlled |
+|:---------|:----------------|:---------------------|
+| Calculator to messenger | The formula on "=" | Only a code that matches the Argon2id record opens the messenger; the messenger activity is not exported, so other apps cannot start it. |
+| adb shell to app | The activation code | The activation provider answers only the shell and root; every other caller gets a `SecurityException`. |
+| App to Android Keystore | The unlock and activation records | AES-256-GCM with non-exportable keys, in StrongBox where the phone has it, otherwise in the TEE. |
+| App to core | Commands and events (JNI) | The core runs in the app process; its database is encrypted with SQLCipher. |
+| Phone to network | All traffic of the core | Only through the Tor SOCKS proxy on the phone; `.onion` hosts required; the network mode "Tor only" is stored and locked. |
+| Phone to relays | Encrypted messages and files | End-to-end encryption; the relays never see content and have no user identifiers. |
+| App to the system | Notifications, recents, screenshots | Notifications show only the calculator's name; the calculator and the setup are secure windows; the messenger leaves no screenshot in the recent apps screen. |
+| Build to source | Server addresses | Supplied from outside the repository at build time, never committed. |
