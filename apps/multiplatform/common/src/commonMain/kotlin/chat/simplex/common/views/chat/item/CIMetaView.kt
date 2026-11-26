@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.appPreferences
 import chat.simplex.common.ui.theme.isInDarkTheme
+import chat.simplex.common.ui.theme.SentinelIconView
+import chat.simplex.common.ui.theme.SimpleGo
+import chat.simplex.common.ui.theme.SimpleGoIcons
+import chat.simplex.common.views.chat.LocalSimpleGoChat
 import chat.simplex.res.*
 
 @Composable
@@ -95,6 +99,11 @@ private fun CIMetaText(
 ) {
   val showSignature = appPreferences.privacyShowSignature.state.value
   val showEncryption = appPreferences.privacyShowEncryption.state.value
+  // B15: the artboard shows the time first and then the ticks; the other marks keep their place
+  val simpleGo = LocalSimpleGoChat.current
+  if (simpleGo && showTimestamp) {
+    Text(meta.timestampText, color = color, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = timeStyle.copy(fontSize = 11.sp))
+  }
   if (showEdited && meta.itemEdited) {
     StatusIconText(painterResource(MR.images.ic_edit), color)
   }
@@ -109,7 +118,15 @@ private fun CIMetaText(
     Spacer(Modifier.width(4.dp))
     Icon(painterResource(MR.images.ic_arrow_forward), null, Modifier.height(17.dp), tint = MaterialTheme.colors.secondary)
   }
-  if (showStatus) {
+  val tick = if (simpleGo) when (val s = meta.itemStatus) {
+    is CIStatus.SndSent -> SimpleGoIcons.TickSingle
+    is CIStatus.SndRcvd -> if (s.msgRcptStatus == MsgReceiptStatus.Ok) SimpleGoIcons.TickDouble else null
+    else -> null
+  } else null
+  if (showStatus && tick != null) {
+    Spacer(Modifier.width(4.dp))
+    SentinelIconView(tick, 16.dp, SimpleGo.Gold)
+  } else if (showStatus) {
     Spacer(Modifier.width(4.dp))
     val statusIcon = meta.statusIcon(MaterialTheme.colors.primary, color, paleColor)
     if (statusIcon != null) {
@@ -135,7 +152,7 @@ private fun CIMetaText(
     StatusIconText(painterResource(MR.images.ic_verified_missing), Color.Red)
   }
 
-  if (showTimestamp) {
+  if (showTimestamp && !simpleGo) {
     Spacer(Modifier.width(4.dp))
     Text(meta.timestampText, color = color, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = timeStyle)
   }

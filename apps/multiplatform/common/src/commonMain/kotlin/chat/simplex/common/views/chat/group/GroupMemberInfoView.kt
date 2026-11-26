@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.*
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
@@ -496,47 +495,22 @@ fun GroupMemberInfoLayout(
         ) {
           val knownChat = if (contactId != null) knownDirectChat(contactId) else null
           if (knownChat != null) {
-            val (chat, contact) = knownChat
-            val knownContactConnectionStats: MutableState<ConnectionStats?> = remember { mutableStateOf(null) }
-
-            LaunchedEffect(contact.contactId) {
-              withBGApi {
-                val contactInfo = chatModel.controller.apiContactInfo(chat.remoteHostId, chat.chatInfo.apiId)
-                if (contactInfo != null) {
-                  knownContactConnectionStats.value = contactInfo.first
-                }
-              }
-            }
-
-            OpenChatButton(modifier = Modifier.fillMaxWidth(0.33f), onClick = { openDirectChat(contact.contactId) })
-            AudioCallButton(modifier = Modifier.fillMaxWidth(0.5f), chat, contact, knownContactConnectionStats)
-            VideoButton(modifier = Modifier.fillMaxWidth(1f), chat, contact, knownContactConnectionStats)
+            val (_, contact) = knownChat
+            OpenChatButton(modifier = Modifier.fillMaxWidth(1f), onClick = { openDirectChat(contact.contactId) })
           } else if (groupInfo.fullGroupPreferences.directMessages.on(groupInfo.membership)) {
             if (contactId != null) {
-              OpenChatButton(modifier = Modifier.fillMaxWidth(0.33f), onClick = { openDirectChat(contactId) }) // legacy - only relevant for direct contacts created when joining group
+              OpenChatButton(modifier = Modifier.fillMaxWidth(1f), onClick = { openDirectChat(contactId) }) // legacy - only relevant for direct contacts created when joining group
             } else {
               OpenChatButton(
-                modifier = Modifier.fillMaxWidth(0.33f),
+                modifier = Modifier.fillMaxWidth(1f),
                 disabledLook = !(member.sendMsgEnabled || (member.activeConn?.connectionStats?.ratchetSyncAllowed ?: false)),
                 onClick = { createMemberContact() }
               )
             }
-            InfoViewActionButton(modifier = Modifier.fillMaxWidth(0.5f), painterResource(MR.images.ic_call), generalGetString(MR.strings.info_view_call_button), disabled = false, disabledLook = true, onClick = {
-              showSendMessageToEnableCallsAlert()
-            })
-            InfoViewActionButton(modifier = Modifier.fillMaxWidth(1f), painterResource(MR.images.ic_videocam), generalGetString(MR.strings.info_view_video_button), disabled = false, disabledLook = true, onClick = {
-              showSendMessageToEnableCallsAlert()
-            })
           } else { // no known contact chat && directMessages are off
             val messageId = if (groupInfo.businessChat == null) MR.strings.direct_messages_are_prohibited_in_group else MR.strings.direct_messages_are_prohibited_in_chat
-            InfoViewActionButton(modifier = Modifier.fillMaxWidth(0.33f), painterResource(MR.images.ic_chat_bubble), generalGetString(MR.strings.info_view_message_button), disabled = false, disabledLook = true, onClick = {
+            InfoViewActionButton(modifier = Modifier.fillMaxWidth(1f), painterResource(MR.images.ic_chat_bubble), generalGetString(MR.strings.info_view_message_button), disabled = false, disabledLook = true, onClick = {
               showDirectMessagesProhibitedAlert(generalGetString(MR.strings.cant_send_message_to_member_alert_title), messageId)
-            })
-            InfoViewActionButton(modifier = Modifier.fillMaxWidth(0.5f), painterResource(MR.images.ic_call), generalGetString(MR.strings.info_view_call_button), disabled = false, disabledLook = true, onClick = {
-              showDirectMessagesProhibitedAlert(generalGetString(MR.strings.cant_call_member_alert_title), messageId)
-            })
-            InfoViewActionButton(modifier = Modifier.fillMaxWidth(1f), painterResource(MR.images.ic_videocam), generalGetString(MR.strings.info_view_video_button), disabled = false, disabledLook = true, onClick = {
-              showDirectMessagesProhibitedAlert(generalGetString(MR.strings.cant_call_member_alert_title), messageId)
             })
           }
         }
@@ -733,13 +707,6 @@ fun GroupMemberInfoLayout(
   }
 }
 
-private fun showSendMessageToEnableCallsAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.cant_call_member_alert_title),
-    text = generalGetString(MR.strings.cant_call_member_send_message_alert_text)
-  )
-}
-
 private fun showDirectMessagesProhibitedAlert(title: String, messageId: StringResource) {
   AlertManager.shared.showAlertMsg(
     title = title,
@@ -755,19 +722,12 @@ fun GroupMemberInfoHeader(member: GroupMember) {
   ) {
     MemberProfileImage(size = 192.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
     val displayName = member.displayName.trim() // alias if set
-    val badge = member.nameBadge
     val text = buildAnnotatedString {
       if (member.verified) {
         appendInlineContent(id = "shieldIcon")
       }
       append(displayName)
-      if (badge != null) {
-        append(" ")
-        appendInlineContent(id = "nameBadge")
-      }
     }
-    val nameFontSize = MaterialTheme.typography.h1.fontSize
-    val uriHandler = LocalUriHandler.current
     val inlineContent: Map<String, InlineTextContent> = buildMap {
       put(
         "shieldIcon",
@@ -777,9 +737,6 @@ fun GroupMemberInfoHeader(member: GroupMember) {
           Icon(painterResource(MR.images.ic_verified_user), null, tint = MaterialTheme.colors.secondary)
         }
       )
-      if (badge != null) {
-        put("nameBadge", nameBadgeInline(badge, nameFontSize) { showBadgeInfoAlert(displayName, badge, uriHandler) })
-      }
     }
     val clipboard = LocalClipboardManager.current
     val copyNameToClipboard = fun(name: String) {

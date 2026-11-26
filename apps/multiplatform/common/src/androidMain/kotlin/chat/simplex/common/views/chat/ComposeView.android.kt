@@ -4,7 +4,8 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import chat.simplex.common.helpers.toURI
@@ -36,10 +37,12 @@ actual fun AttachmentSelection(
       showToast(generalGetString(MR.strings.toast_permission_denied))
     }
   }
-  val galleryImageLauncher = rememberLauncherForActivityResult(contract = PickMultipleImagesFromGallery()) { processPickedMedia(it.map { it.toURI() }, null) }
+  val galleryImageLauncher = rememberLauncherForResult(contract = PickMultipleImagesFromGallery()) { processPickedMedia(it.map { it.toURI() }, null) }
   val galleryImageLauncherFallback = rememberGetMultipleContentsLauncher { processPickedMedia(it.map { it.toURI() }, null) }
-  val galleryVideoLauncher = rememberLauncherForActivityResult(contract = PickMultipleVideosFromGallery()) { processPickedMedia(it.map { it.toURI() }, null) }
+  val galleryVideoLauncher = rememberLauncherForResult(contract = PickMultipleVideosFromGallery()) { processPickedMedia(it.map { it.toURI() }, null) }
   val galleryVideoLauncherFallback = rememberGetMultipleContentsLauncher { processPickedMedia(it.map { it.toURI() }, null) }
+  val galleryMediaLauncher = rememberLauncherForResult(contract = ActivityResultContracts.PickMultipleVisualMedia(10)) { processPickedMedia(it.map { it.toURI() }, null) }
+  val galleryMediaLauncherFallback = rememberGetMultipleContentsLauncher { processPickedMedia(it.map { it.toURI() }, null) }
   val filesLauncher = rememberGetContentLauncher { processPickedFile(it?.toURI(), null) }
   LaunchedEffect(attachmentOption.value) {
     when (attachmentOption.value) {
@@ -67,6 +70,14 @@ actual fun AttachmentSelection(
           galleryVideoLauncher.launch(0)
         } catch (e: ActivityNotFoundException) {
           galleryVideoLauncherFallback.launch("video/*")
+        }
+        attachmentOption.value = null
+      }
+      AttachmentOption.GalleryMedia -> {
+        try {
+          galleryMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        } catch (e: ActivityNotFoundException) {
+          galleryMediaLauncherFallback.launch("image/*;video/*")
         }
         attachmentOption.value = null
       }

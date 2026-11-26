@@ -192,7 +192,7 @@ fun SupportChatRow(member: GroupMember, isChannel: Boolean) {
               Icon(
                 painterResource(MR.images.ic_alternate_email),
                 contentDescription = generalGetString(MR.strings.notifications),
-                tint = Color.White,
+                tint = if (unreadBadgeColor == MaterialTheme.colors.primaryVariant) MaterialTheme.colors.onPrimary else Color.White,
                 modifier = Modifier.size(9.sp.toDp())
               )
             }
@@ -234,8 +234,8 @@ fun SupportChatRow(member: GroupMember, isChannel: Boolean) {
           if (member.verified) {
             MemberVerifiedShield()
           }
-          NameWithBadge(
-            member.chatViewName, member.nameBadge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+          Text(
+            member.chatViewName, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (member.memberIncognito) Indigo else Color.Unspecified
           )
         }

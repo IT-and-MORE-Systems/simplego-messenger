@@ -11,6 +11,8 @@ sealed class AttachmentOption {
   object CameraPhoto: AttachmentOption()
   object GalleryImage: AttachmentOption()
   object GalleryVideo: AttachmentOption()
+  /** Images and videos in one picker: "Gallery" of the SimpleGo tray (B15). */
+  object GalleryMedia: AttachmentOption()
   object File: AttachmentOption()
 }
 

@@ -14,18 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
@@ -413,13 +403,7 @@ fun MarkdownText (
                 }
               }
             }
-            is Format.SimplexName -> {
-              hasLinks = true
-              val ftStyle = Format.linkStyle
-              withAnnotation(tag = "SIMPLEX_NAME", annotation = i.toString()) {
-                withStyle(ftStyle) { append(ft.text) }
-              }
-            }
+            is Format.SimplexName -> append(ft.text)
             is Format.Email -> {
               hasLinks = true
               val ftStyle = Format.linkStyle
@@ -493,13 +477,6 @@ fun MarkdownText (
               withAnnotation("WEB_URL") { a -> openBrowserAlert(a.item, uriHandler) }
               withAnnotation("OTHER_URL") { a -> safeOpenUri(a.item, uriHandler) }
               withAnnotation("SIMPLEX_URL") { a -> uriHandler.openVerifiedSimplexUri(a.item) }
-              withAnnotation("SIMPLEX_NAME") { a ->
-                val idx = a.item.toIntOrNull()
-                val nameText = idx?.let { formattedText.getOrNull(it) }?.text
-                // The name string is routed through the same connect path as a
-                // link; planAndConnect resolves it on the core (name target).
-                if (nameText != null) uriHandler.openVerifiedSimplexUri(nameText)
-              }
             }
             if (hasSecrets) {
               withAnnotation("SECRET") { a ->
@@ -518,7 +495,7 @@ fun MarkdownText (
           },
           onHover = { offset ->
             val hasAnnotation: (String) -> Boolean = { tag -> annotatedText.hasStringAnnotations(tag, start = offset, end = offset) }
-            val hand = hasAnnotation("WEB_URL") || hasAnnotation("SIMPLEX_URL") || hasAnnotation("OTHER_URL") || hasAnnotation("SIMPLEX_NAME") || hasAnnotation("SECRET") || hasAnnotation("COMMAND") || hasAnnotation("MODAL")
+            val hand = hasAnnotation("WEB_URL") || hasAnnotation("SIMPLEX_URL") || hasAnnotation("OTHER_URL") || hasAnnotation("SECRET") || hasAnnotation("COMMAND") || hasAnnotation("MODAL")
             icon.value = if (hand) PointerIcon.Hand else PointerIcon.Text
           },
           onHoverExit = {
@@ -546,26 +523,12 @@ fun MarkdownText (
 
 private val hiddenSecretStyle = SpanStyle(color = Color.Transparent)
 
-private val secretTile: ImageBitmap? by lazy { MR.images.vertical_logo.toComposeImageBitmap() }
-
 private fun ContentDrawScope.drawSecretPattern(ranges: List<IntRange>, layout: TextLayoutResult?) {
-  val tile = secretTile ?: return
   if (layout == null) return
-  val brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
-  val tileScale = 8.dp.toPx() / tile.width
-  val saturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.65f) })
   val textLength = layout.layoutInput.text.length
   ranges.forEach { r ->
     val path = layout.getPathForRange(r.first.coerceIn(0, textLength), (r.last + 1).coerceIn(0, textLength))
-    val bounds = path.getBounds()
-    val side = (bounds.width + bounds.height) / tileScale
-    clipPath(path) {
-      rotate(45f, bounds.center) {
-        scale(tileScale, bounds.center) {
-          drawRect(brush, Offset(bounds.center.x - side / 2, bounds.center.y - side / 2), Size(side, side), alpha = 0.35f, colorFilter = saturation)
-        }
-      }
-    }
+    drawPath(path, Color.Gray, alpha = 0.35f)
   }
 }
 

@@ -16,6 +16,9 @@ import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import chat.simplex.common.model.*
@@ -55,6 +58,7 @@ fun FramedItemView(
   val terminal = LocalTerminalLayout.current
   val cardTop = terminalCardTop(ci).toDp()
   val mediaModifier = if (terminal) Modifier.padding(start = CHAT_ITEM_TEXT_PADDING, top = cardTop, end = CHAT_ITEM_TEXT_PADDING).messageCard().clipChatItem(ci, revealed = true) else Modifier
+  val simpleGo = LocalSimpleGoChat.current
   val quoteColor = if (sent) MaterialTheme.appColors.sentQuote else MaterialTheme.appColors.receivedQuote
   val cardModifier = mediaModifier.background(quoteColor)
   val thumbnailInset = if (terminal) Modifier.padding(end = CHAT_ITEM_TEXT_PADDING) else Modifier
@@ -67,7 +71,8 @@ fun FramedItemView(
 
   @Composable
   fun ciQuotedMsgTextView(qi: CIQuote, lines: Int, showTimestamp: Boolean, stripLink: String? = null, prefix: AnnotatedString? = null) {
-    val color = if (terminal) MaterialTheme.colors.onSurface.copy(alpha = 0.7f) else MaterialTheme.colors.onSurface
+    val color = if (simpleGo) SimpleGo.SecondaryStrong else if (terminal) MaterialTheme.colors.onSurface.copy(alpha = 0.7f) else MaterialTheme.colors.onSurface
+    val fontSize = if (simpleGo) 13.sp else 15.sp
     MarkdownText(
       qi.text,
       qi.formattedText,
@@ -75,7 +80,7 @@ fun FramedItemView(
       toggleSecrets = true,
       maxLines = lines,
       overflow = TextOverflow.Ellipsis,
-      style = quoteBaseStyle.copy(fontSize = 15.sp, color = color).merge(chatTextStyle(15.sp, color)),
+      style = quoteBaseStyle.copy(fontSize = fontSize, color = color).merge(chatTextStyle(fontSize, color)).let { if (simpleGo) it.copy(lineHeight = 18.sp) else it },
       linkMode = linkMode,
       uriHandler = if (appPlatform.isDesktop) uriHandler else null,
       showTimestamp = showTimestamp,
@@ -86,7 +91,21 @@ fun FramedItemView(
 
   @Composable
   fun ciQuotedMsgView(qi: CIQuote, stripLink: String? = null, prefix: AnnotatedString? = null) {
-    val sender = qi.sender(membership())
+    // SimpleGo: the quoted sender is always named, the contact or "You"
+    val sender = if (simpleGo) when (qi.chatDir) {
+      is CIDirection.DirectRcv -> chatInfo.chatViewName
+      is CIDirection.DirectSnd, is CIDirection.LocalSnd -> stringResource(MR.strings.sx_chat_you)
+      else -> qi.sender(membership())
+    } else qi.sender(membership())
+    if (simpleGo) {
+      Column(Modifier.widthIn(max = 50000.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        if (sender != null) {
+          Text(sender, style = sentinelTextStyle(12f, SimpleGo.Gold, FontWeight.SemiBold, lineHeight = 18f / 12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        ciQuotedMsgTextView(qi, lines = if (sender != null) 2 else 3, showTimestamp = showTimestamp, stripLink = stripLink, prefix = prefix)
+      }
+      return
+    }
     Box(
       Modifier
         // this width limitation prevents crash on calculating constraints that may happen if you post veeeery long message and then quote it.
@@ -179,7 +198,12 @@ fun FramedItemView(
     val blurred = remember { mutableStateOf(appPreferences.privacyMediaBlurRadius.get() > 0) }
     Row(
       Modifier
-        .then(if (terminal) Modifier.padding(start = CHAT_ITEM_TEXT_PADDING, top = terminalQuoteTop(ci).toDp()).messageCard().quoteBar(MaterialTheme.colors.onSurface) else Modifier.background(quoteColor))
+        .then(
+          if (terminal) Modifier.padding(start = CHAT_ITEM_TEXT_PADDING, top = terminalQuoteTop(ci).toDp()).messageCard().quoteBar(MaterialTheme.colors.onSurface)
+          // B15: the quote box of the artboard inside the bubble, rgba(10, 10, 11, .35)
+          else if (simpleGo) Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp).clip(RoundedCornerShape(10.dp)).background(SimpleGo.Background.copy(alpha = 0.35f))
+          else Modifier.background(quoteColor)
+        )
         .fillMaxWidth()
     ) {
       when (qi.content) {
@@ -399,7 +423,8 @@ fun FramedItemView(
               when (val mc = ci.content.msgContent) {
                 is MsgContent.MCImage -> {
                   val provider = imageProvider ?: return@PriorityLayout
-                  Box(Modifier.layoutId(CHAT_IMAGE_LAYOUT_ID).then(mediaModifier)) {
+                  val inset = simpleGo && (mc.text != "" || ci.meta.isLive || !transparentBackground)
+                  Box(Modifier.layoutId(CHAT_IMAGE_LAYOUT_ID).then(mediaModifier).then(if (inset) Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).clip(RoundedCornerShape(14.dp)) else Modifier)) {
                     CIImageView(image = mc.image, file = ci.file, provider, showMenu, false, receiveFile)
                   }
                   if (mc.text == "" && !ci.meta.isLive) {
@@ -473,7 +498,7 @@ fun FramedItemView(
           Box(
             Modifier
               .padding(
-                end = BUBBLE_SIDE_INSET + if (tailRendered && sent) msgTailWidthDp else 0.dp,
+                end = bubbleSideInset() + if (tailRendered && sent) msgTailWidthDp else 0.dp,
               )
               .bubbleMeta()
           ) {
@@ -516,7 +541,8 @@ fun CIMarkdownText(
       text, if (text.isEmpty()) emptyList() else ci.formattedText, if (text.isEmpty()) null else ci.markdownBlocks, toggleSecrets = true,
       sendCommandMsg = if (chatInfo.useCommands && chat.chatInfo.sndReady) { { msg -> sendCommandMsg(chatsCtx, chat, msg) } } else null,
       meta = ci.meta, chatTTL = chatTTL, encrypted = ci.encryptedFile, signedFileVerified = ci.file?.loaded, linkMode = linkMode,
-      style = MaterialTheme.typography.body1.copy(color = messageTextColor(), lineHeight = 22.sp).merge(chatTextStyle(MaterialTheme.typography.body1.fontSize)),
+      style = if (LocalSimpleGoChat.current) MaterialTheme.typography.body1.copy(color = SimpleGo.Text, fontSize = 15.sp, lineHeight = 21.sp).merge(chatTextStyle(15.sp, SimpleGo.Text))
+        else MaterialTheme.typography.body1.copy(color = messageTextColor(), lineHeight = 22.sp).merge(chatTextStyle(MaterialTheme.typography.body1.fontSize)),
       mentions = ci.mentions, userMemberId = when {
         chatInfo is ChatInfo.Group -> chatInfo.groupInfo.membership.memberId
         else -> null
@@ -568,16 +594,20 @@ val BUBBLE_LINE_BELOW_BASELINE = 4.375.sp
 val BUBBLE_CLOSE_GAP = 2.sp
 val BUBBLE_FAR_GAP = 8.sp
 
+/** The side inset of the text in a bubble; the SimpleGo conversation has the artboard's 12 dp (B15). */
+@Composable
+fun bubbleSideInset(): Dp = if (LocalSimpleGoChat.current) 12.dp else BUBBLE_SIDE_INSET
+
 @Composable
 fun Modifier.bubbleTextPadding(firstLineFontSize: TextUnit, bottom: Dp = BUBBLE_TEXT_INSET): Modifier =
-  padding(horizontal = BUBBLE_SIDE_INSET).paddingFromBaseline(top = BUBBLE_TEXT_INSET + (firstLineFontSize * INTER_CAP_HEIGHT).toDp(), bottom = bottom)
+  padding(horizontal = bubbleSideInset()).paddingFromBaseline(top = BUBBLE_TEXT_INSET + (firstLineFontSize * INTER_CAP_HEIGHT).toDp(), bottom = bottom)
 
 @Composable
 fun bubbleTextBoxPadding(): PaddingValues =
   PaddingValues(
-    start = BUBBLE_SIDE_INSET,
+    start = bubbleSideInset(),
     top = (BUBBLE_TEXT_INSET - BUBBLE_LINE_ABOVE_CAPS.toDp()).coerceAtLeast(0.dp),
-    end = BUBBLE_SIDE_INSET,
+    end = bubbleSideInset(),
     bottom = (BUBBLE_TEXT_INSET - BUBBLE_LINE_BELOW_BASELINE.toDp()).coerceAtLeast(0.dp)
   )
 

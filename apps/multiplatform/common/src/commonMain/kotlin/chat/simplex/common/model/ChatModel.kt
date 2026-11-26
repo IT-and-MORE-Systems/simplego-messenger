@@ -13,7 +13,6 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.*
-import chat.simplex.common.views.chat.item.contentModerationPostLink
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.migration.MigrationToDeviceState
@@ -102,36 +101,6 @@ object ChannelRelaysModel {
   }
 }
 
-// The badge of whichever profile it was last loaded for, kept current by the badgeChanged event so
-// that a screen already open shows what the renewal worker did with no command behind it.
-object BadgeModel {
-  val rhId = mutableStateOf<Long?>(null)
-  val userId = mutableStateOf<Long?>(null)
-  val badgeState = mutableStateOf<BadgeState?>(null)
-  val alert = mutableStateOf<BadgeAlert?>(null)
-
-  // alert follows the state: getUserBadgeState derives it on every read, so a badgeChanged is
-  // never staler than the alert it carries - the invariant a new alert kind must keep
-  fun set(rhId: Long?, userId: Long, badgeState: BadgeState?) {
-    this.rhId.value = rhId
-    this.userId.value = userId
-    this.badgeState.value = badgeState
-    alert.value = badgeState?.alert
-  }
-
-  fun setAlert(rhId: Long?, userId: Long, alert: BadgeAlert) {
-    if (isCurrent(rhId, userId)) {
-      this.alert.value = alert
-      badgeState.value = badgeState.value?.copy(alert = alert)
-    }
-  }
-
-  fun isCurrent(rhId: Long?, userId: Long?): Boolean =
-    this.rhId.value == rhId && this.userId.value == userId
-}
-
-enum class ChatListBanner { BadgeAlert, BadgePitch, GetStake }
-
 data class FileToOpen(val fileId: Long, val inChatList: Boolean)
 
 /*
@@ -203,13 +172,7 @@ object ChatModel {
   // Needed to apply black color to left/right cutout area on Android
   val fullscreenGalleryVisible = mutableStateOf(false)
 
-  // the banner kind the chat list showed this app session: it keeps the slot until restart, so dismissing it never puts
-  // another in its place; only the badge alert shows regardless. Set while rendering, so not a state.
-  var chatListBanner: ChatListBanner? = null
-
   var fileToOpen: FileToOpen? = null
-
-  fun bannerSlotFree(banner: ChatListBanner): Boolean = chatListBanner == null || chatListBanner == banner
 
   fun openWhenReceived(file: CIFile, inChatList: Boolean) {
     fileToOpen = FileToOpen(file.fileId, inChatList)
@@ -235,17 +198,6 @@ object ChatModel {
   val showAuthScreen by lazy { mutableStateOf(ChatController.appPrefs.performLA.get()) }
   val showAdvertiseLAUnavailableAlert = mutableStateOf(false)
   val showChatPreviews by lazy { mutableStateOf(ChatController.appPrefs.privacyShowChatPreviews.get()) }
-
-  // current WebRTC call
-  val callManager = CallManager(this)
-  val callInvitations = mutableStateMapOf<String, RcvCallInvitation>()
-  val activeCallInvitation = mutableStateOf<RcvCallInvitation?>(null)
-  val activeCall = mutableStateOf<Call?>(null)
-  val activeCallViewIsVisible = mutableStateOf<Boolean>(false)
-  val activeCallViewIsCollapsed = mutableStateOf<Boolean>(false)
-  val callCommand = mutableStateListOf<WCallCommand>()
-  val showCallView = mutableStateOf(false)
-  val switchingCall = mutableStateOf(false)
 
   // currently showing invitation
   val showingInvitation = mutableStateOf(null as ShowingInvitation?)
@@ -1939,7 +1891,6 @@ data class Contact(
   val active get() = contactStatus == ContactStatus.Active
   override val nextConnect get() = sendMsgToConnect
   val nextSendGrpInv get() = contactGroupMemberId != null && !contactGrpInvSent
-  val callReconnectSupported get() = (activeConn?.peerChatVRange?.maxVersion ?: 0) >= CALL_RECONNECT_VERSION
   override val nextConnectPrepared get() = active && preparedContact != null && (activeConn == null || activeConn.connStatus == ConnStatus.Prepared)
   override val profileChangeProhibited get() = activeConn != null
   val nextAcceptContactRequest get() =
@@ -3698,7 +3649,7 @@ data class ChatItem (
       is CIContent.SndDeleted -> false
       is CIContent.RcvDeleted -> false
       is CIContent.SndCall -> false
-      is CIContent.RcvCall -> false // notification is shown on CallInvitation instead
+      is CIContent.RcvCall -> false
       is CIContent.RcvIntegrityError -> false
       is CIContent.RcvDecryptionError -> false
       is CIContent.RcvMsgErrorContent -> false
@@ -4961,11 +4912,6 @@ sealed class FileError {
     is NoFile -> generalGetString(MR.strings.file_error_no_file)
     is Relay -> generalGetString(MR.strings.file_error_relay).format(srvError.errorInfo)
     is Other -> generalGetString(MR.strings.ci_status_other_error).format(fileError)
-  }
-
-  val moreInfoButton: Pair<String, String>? get() = when(this) {
-    is Blocked -> generalGetString(MR.strings.how_it_works) to contentModerationPostLink
-    else -> null
   }
 }
 

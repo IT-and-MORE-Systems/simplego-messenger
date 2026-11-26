@@ -38,7 +38,8 @@ fun ComposeContextProfilePickerView(
 ) {
   val selectedUser = remember { mutableStateOf(currentUser) }
   val incognitoDefault = chatModel.controller.appPrefs.incognito.get()
-  val users = chatModel.users.map { it.user }.filter { u -> u.activeUser || !u.hidden }
+  // SimpleGo: one chat profile only, the picker offers the profile and incognito
+  val users = chatModel.users.map { it.user }.filter { u -> u.activeUser }
   val listExpanded = remember { mutableStateOf(false) }
 
   val maxHeightInPx = with(LocalDensity.current) { windowHeight().toPx() }
@@ -146,9 +147,8 @@ fun ComposeContextProfilePickerView(
     ) {
       ProfileImage(size = USER_ROW_AVATAR_SIZE, image = user.image)
       TextIconSpaced(false)
-      NameWithBadge(
+      Text(
         user.chatViewName,
-        user.profile.localBadge,
         Modifier.align(Alignment.CenterVertically),
         fontWeight = if (selectedUser.value.userId == user.userId && !incognitoDefault) FontWeight.Medium else FontWeight.Normal
       )

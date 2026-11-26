@@ -93,7 +93,6 @@ fun ChatItemView(
   receiveFile: (Long) -> Unit,
   cancelFile: (Long) -> Unit,
   joinGroup: (Long, () -> Unit) -> Unit,
-  acceptCall: (Contact) -> Unit,
   scrollToItem: (Long) -> Unit,
   scrollToItemId: MutableState<Long?>,
   scrollToQuotedItemFromItem: (Long) -> Unit,
@@ -129,9 +128,26 @@ fun ChatItemView(
   val fullDeleteAllowed = remember(cInfo) { cInfo.featureEnabled(ChatFeature.FullDelete) }
   val onLinkLongClick = { _: String -> showMenu.value = true }
   val live = remember { derivedStateOf { composeState.value.liveMessage != null } }.value
+  val simpleGo = LocalSimpleGoChat.current
+  // B15: the long press opens the reaction picker of the artboard where upstream offered its reaction row;
+  // upstream's actions stay reachable in its menu until the designed action list replaces it
+  val simpleGoPicker = simpleGo && cInfo.featureEnabled(ChatFeature.Reactions) && cItem.allowAddReaction &&
+      cItem.content.msgContent != null && cItem.id >= 0 && !cItem.isReport
+  if (simpleGo) {
+    val picked = SimpleGoConversation.picker.value
+    LaunchedEffect(picked?.id) {
+      if (picked?.id != cItem.id && showMenu.value) showMenu.value = false
+    }
+    LaunchedEffect(showMenu.value) {
+      // Every way into the menu opens the picker too: the bubble, and the long press on a quote, image, file or link
+      if (showMenu.value && simpleGoPicker) SimpleGoConversation.picker.value = cItem
+      else if (!showMenu.value && SimpleGoConversation.picker.value?.id == cItem.id) SimpleGoConversation.picker.value = null
+    }
+  }
 
   Box(
-    modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier),
+    modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
+      .then(if (simpleGo) Modifier.simpleGoEnter(cItem).simpleGoPickerDim(cItem) else Modifier),
     contentAlignment = alignment,
   ) {
     val info = cItem.meta.itemStatus.statusInto ?: cItem.meta.msgVerified?.sigMissingInfo
@@ -332,7 +348,10 @@ fun ChatItemView(
               .then(if (terminal) Modifier else Modifier.clipChatItem(cItem, itemSeparation.largeGap, revealed.value))
               .hoverable(bubbleInteractionSource)
               .combinedClickable(
-                onLongClick = { showMenu.value = true },
+                onLongClick = {
+                  if (simpleGoPicker) SimpleGoConversation.picker.value = cItem
+                  showMenu.value = true
+                },
                 onClick = {
                   if (appPlatform.isAndroid && (searchIsNotBlank.value || cItem.meta.itemForwarded?.chatTypeApiIdMsgId != null)) {
                     hoveredItemId.value = if (hoveredItemId.value == cItem.id) null else cItem.id
@@ -407,8 +426,9 @@ fun ChatItemView(
                   }
                 }
                 cItem.content.msgContent != null && cItem.id >= 0 && !cItem.isReport -> {
-                  DefaultDropdownMenu(showMenu) {
-                    if (cInfo.featureEnabled(ChatFeature.Reactions) && cItem.allowAddReaction) {
+                  // With the picker open, upstream's actions show in a card above the picker instead of the popup
+                  SimpleGoMenuHost(showMenu, simpleGoPicker) {
+                    if (cInfo.featureEnabled(ChatFeature.Reactions) && cItem.allowAddReaction && !simpleGo) {
                       MsgReactionsMenu()
                     }
                     if (cItem.meta.itemDeleted == null && !live && !cItem.localNote && cInfo.sendMsgEnabled) {
@@ -606,7 +626,7 @@ fun ChatItemView(
 
             @Composable fun CallItem(status: CICallStatus, duration: Int) {
               CompositionLocalProvider(LocalBubbleLayout provides false) {
-                CICallItemView(cInfo, cItem, status, duration, showTimestamp = showTimestamp, acceptCall, cInfo.timedMessagesTTL)
+                CICallItemView(cItem, status, duration, showTimestamp = showTimestamp, cInfo.timedMessagesTTL)
               }
               DeleteItemMenu()
             }
@@ -830,7 +850,15 @@ fun ChatItemView(
         }
       }
       if (cItem.content.msgContent != null && (cItem.meta.itemDeleted == null || revealed.value) && cItem.reactions.isNotEmpty()) {
-        ChatItemReactions()
+        if (simpleGo) {
+          SimpleGoReactionPills(cInfo, cItem) { r ->
+            if (cInfo.featureEnabled(ChatFeature.Reactions) && (cItem.allowAddReaction || r.userReacted)) {
+              setReaction(cInfo, cItem, !r.userReacted, r.reaction)
+            }
+          }
+        } else {
+          ChatItemReactions()
+        }
       }
     }
   }
@@ -1220,7 +1248,7 @@ fun ItemAction(text: String, color: Color = Color.Unspecified, onClick: () -> Un
 }
 
 @Composable
-fun chatItemTailEnabled(): Boolean = remember { appPreferences.chatItemTail.state }.value && !LocalTerminalLayout.current
+fun chatItemTailEnabled(): Boolean = remember { appPreferences.chatItemTail.state }.value && !LocalTerminalLayout.current && !LocalSimpleGoChat.current
 
 @Composable
 fun chatItemTailRendered(chatItem: ChatItem, tailVisible: Boolean, revealed: Boolean): Boolean =
@@ -1241,6 +1269,13 @@ fun Modifier.clipChatItem(chatItem: ChatItem? = null, tailVisible: Boolean = fal
   val style = shapeStyle(chatItem, chatItemTailEnabled(), tailVisible, revealed)
   val cornerRoundness = chatItemRoundness.value.coerceIn(0f, 1f)
 
+  if (LocalSimpleGoChat.current && style is ShapeStyle.Bubble) {
+    // B15: the bubbles of the artboard, 18 dp round with 6 dp at the bottom corner of the sender's side
+    val small = 6.dp
+    val large = 18.dp
+    val sent = chatItem?.chatDir?.sent == true
+    return this.clip(RoundedCornerShape(topStart = large, topEnd = large, bottomEnd = if (sent) small else large, bottomStart = if (sent) large else small))
+  }
   return when (style) {
     is ShapeStyle.Bubble -> {
       // Modifier.clip of the bubble GenericShape mis-hit-tests its path on very tall
@@ -1534,7 +1569,6 @@ fun PreviewChatItemView(
     receiveFile = { _ -> },
     cancelFile = {},
     joinGroup = { _, _ -> },
-    acceptCall = { _ -> },
     scrollToItem = {},
     scrollToItemId = remember { mutableStateOf(null) },
     scrollToQuotedItemFromItem = {},
@@ -1623,7 +1657,6 @@ fun PreviewChatItemViewDeletedContent() = BubblePreview {
       receiveFile = { _ -> },
       cancelFile = {},
       joinGroup = { _, _ -> },
-      acceptCall = { _ -> },
       scrollToItem = {},
       scrollToItemId = remember { mutableStateOf(null) },
       scrollToQuotedItemFromItem = {},

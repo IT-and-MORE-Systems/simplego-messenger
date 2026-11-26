@@ -46,7 +46,7 @@ fun SendMsgView(
   nextConnect: Boolean,
   needToAllowVoiceToContact: Boolean,
   allowedVoiceByPrefs: Boolean,
-  sendButtonColor: Color = MaterialTheme.colors.primary,
+  sendButtonColor: Color = SentinelGold,
   allowVoiceToContact: () -> Unit,
   timedMessageAllowed: Boolean = false,
   showSign: Boolean = false,
@@ -65,7 +65,7 @@ fun SendMsgView(
   focusRequester: FocusRequester? = null,
   ) {
   val showCustomDisappearingMessageDialog = remember { mutableStateOf(false) }
-  val padding = if (appPlatform.isAndroid) PaddingValues(vertical = 8.dp) else PaddingValues(top = 3.dp, bottom = 4.dp)
+  val padding = if (LocalSimpleGoChat.current) PaddingValues(vertical = 6.dp) else if (appPlatform.isAndroid) PaddingValues(vertical = 8.dp) else PaddingValues(top = 3.dp, bottom = 4.dp)
   Box(Modifier.padding(padding)) {
     val cs = composeState.value
     val showVoiceButton = !nextConnect && cs.message.text.isEmpty() && showVoiceRecordIcon && !composeState.value.editing &&
@@ -242,8 +242,9 @@ fun SendMsgView(
 
           if (!hideSendButton) {
             val menuItems = MenuItems()
+            val arrow = !(cs.editing || cs.liveMessage != null)
             if (menuItems.isNotEmpty()) {
-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage) { showDropdown.value = true }
+              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage, arrow = arrow) { showDropdown.value = true }
               DefaultDropdownMenu(showDropdown) {
                 menuItems.forEach { composable -> composable() }
               }
@@ -253,7 +254,7 @@ fun SendMsgView(
                 customDisappearingMessageTimePref = customDisappearingMessageTimePref
               )
             } else {
-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
+              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage, arrow = arrow)
             }
           }
         }
@@ -457,8 +458,21 @@ private fun SendMsgButton(
   enabled: Boolean,
   sendToConnect: (() -> Unit)?,
   sendMessage: (Int?) -> Unit,
+  arrow: Boolean = false,
   onLongClick: (() -> Unit)? = null
 ) {
+  if (LocalSimpleGoChat.current) {
+    // B15: the gold send button of the artboard
+    SimpleGoSendButton(
+      enabled = enabled,
+      arrow = arrow,
+      onClick = { if (sendToConnect != null) sendToConnect() else sendMessage(null) },
+      onLongClick = onLongClick
+    ) { fg ->
+      Icon(icon, stringResource(MR.strings.icon_descr_send_message), Modifier.size(20.dp), tint = fg)
+    }
+    return
+  }
   val interactionSource = remember { MutableInteractionSource() }
   val ripple = remember { ripple(bounded = false, radius = 24.dp) }
   Box(
@@ -483,7 +497,7 @@ private fun SendMsgButton(
     Icon(
       icon,
       stringResource(MR.strings.icon_descr_send_message),
-      tint = Color.White,
+      tint = if (enabled && sendButtonColor == SentinelGold) SentinelOnGold else Color.White,
       modifier = Modifier
         .size(sizeDp.value.dp)
         .padding(4.dp)

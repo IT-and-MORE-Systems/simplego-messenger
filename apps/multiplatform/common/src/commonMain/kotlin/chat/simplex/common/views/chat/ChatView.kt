@@ -32,10 +32,8 @@ import androidx.compose.ui.unit.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.CIDirection.GroupRcv
 import chat.simplex.common.model.ChatController.appPrefs
-import chat.simplex.common.model.ChatModel.activeCall
 import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.ui.theme.*
-import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.group.*
 import chat.simplex.common.views.chat.item.*
 import chat.simplex.common.views.chatlist.*
@@ -45,6 +43,7 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.platform.AudioPlayer
 import chat.simplex.common.views.newchat.ContactConnectionInfoView
 import chat.simplex.common.views.newchat.alertProfileImageSize
+import chat.simplex.common.views.remote.GROUPS_ENABLED
 import chat.simplex.res.*
 import dev.icerock.moko.resources.ImageResource
 import dev.icerock.moko.resources.StringResource
@@ -195,6 +194,7 @@ fun ChatView(
             contentFilter.value = null
             availableContent.value = ContentFilter.initialList
             selectedChatItems.value = null
+            if (chatsCtx.secondaryContextFilter == null) SimpleGoConversation.opened()
             selectionManager?.clearSelection()
             // The outer chat/chatInfo/chatRh are captured once by LaunchedEffect(Unit) and go stale on desktop, where
             // ChatView is reused across chat switches; read the opened chat fresh to avoid regressing the previous one.
@@ -266,12 +266,25 @@ fun ChatView(
     }
     val clipboard = LocalClipboardManager.current
     val terminal = chatInfo.activeChatLayout(user) == ChatLayoutMode.Terminal
+    // B15: direct chats and the vault are the SimpleGo conversation of Gespraech.dc.html
+    val simpleGo = chatsCtx.secondaryContextFilter == null && (chatInfo is ChatInfo.Direct || chatInfo is ChatInfo.Local)
     CompositionLocalProvider(
       LocalAppBarHandler provides rememberAppBarHandler(chatInfo.id, keyboardCoversBar = false),
       LocalSelectionManager provides selectionManager,
       LocalTerminalLayout provides terminal,
       LocalBubbleLayout provides !terminal,
+      LocalSimpleGoChat provides simpleGo,
     ) {
+    if (simpleGo) {
+      // The conversation is dark in any theme: the status bar icons are light while it is shown
+      DisposableEffect(Unit) {
+        platform.androidSetStatusAndNavigationBarAppearance(false, false)
+        onDispose {
+          val c = CurrentColors.value.colors
+          platform.androidSetStatusAndNavigationBarAppearance(c.isLight, c.isLight)
+        }
+      }
+    }
     when (chatInfo) {
       is ChatInfo.Direct, is ChatInfo.Group, is ChatInfo.Local -> {
         var groupMembersJob: Job = remember { Job() }
@@ -279,7 +292,9 @@ fun ChatView(
         val overrides = if (perChatTheme != null) ThemeManager.currentColors(null, perChatTheme, chatModel.currentUser.value?.uiThemes, appPrefs.themeOverrides.get()) else null
         val fullDeleteAllowed = remember(chatInfo) { chatInfo.featureEnabled(ChatFeature.FullDelete) }
 
-        SimpleXThemeOverride(overrides ?: CurrentColors.collectAsState().value) {
+        // A theme chosen for this chat in its info stays in force; otherwise the conversation has the artboard's look
+        val chatTheme = if (simpleGo) SimpleGoChatTheme else CurrentColors.collectAsState().value
+        SimpleXThemeOverride(overrides ?: chatTheme) {
           val onSearchValueChanged: (String) -> Unit = onSearchValueChanged@{ value ->
             val sameText = searchText.value == value
             // showSearch can be false with empty text when it was closed manually after clicking on message from search to load .around it
@@ -619,25 +634,9 @@ fun ChatView(
             },
             joinGroup = { groupId, onComplete ->
               withBGApi {
+                if (!GROUPS_ENABLED) return@withBGApi onComplete.invoke()
                 chatModel.controller.apiJoinGroup(chatRh, groupId)
                 onComplete.invoke()
-              }
-            },
-            startCall = out@{ media -> startChatCall(chatRh, chatInfo, media) },
-            endCall = {
-              val call = chatModel.activeCall.value
-              if (call != null) withBGApi { chatModel.callManager.endCall(call) }
-            },
-            acceptCall = { contact ->
-              hideKeyboard(view)
-              withBGApi {
-                val invitation = chatModel.callInvitations.remove(contact.id)
-                  ?: controller.apiGetCallInvitations(chatModel.remoteHostId()).firstOrNull { it.contact.id == contact.id }
-                if (invitation == null) {
-                  AlertManager.shared.showAlertMsg(generalGetString(MR.strings.call_already_ended))
-                } else {
-                  chatModel.callManager.acceptIncomingCall(invitation = invitation)
-                }
               }
             },
             acceptFeature = { contact, feature, param ->
@@ -707,23 +706,14 @@ fun ChatView(
             },
             setReaction = { cInfo, cItem, add, reaction ->
               withBGApi {
-                val updatedCI = chatModel.controller.apiChatItemReaction(
-                  rh = chatRh,
-                  type = cInfo.chatType,
-                  id = cInfo.apiId,
-                  scope = cInfo.groupChatScope(),
-                  itemId = cItem.id,
-                  add = add,
-                  reaction = reaction
-                )
-                if (updatedCI != null) {
-                  withContext(Dispatchers.Main) {
-                    chatModel.chatsContext.updateChatItem(cInfo, updatedCI)
-                  }
-                  withContext(Dispatchers.Main) {
-                    chatModel.secondaryChatsContext.value?.updateChatItem(cInfo, updatedCI)
+                // SimpleGo: one reaction per person, another choice replaces mine (Sascha, 2026-11-25).
+                // The removals run first and in order, in the same coroutine as the new reaction.
+                if (simpleGo && add) {
+                  cItem.reactions.filter { it.userReacted && it.reaction.text != reaction.text }.forEach {
+                    applyChatItemReaction(chatRh, cInfo, cItem, add = false, it.reaction)
                   }
                 }
+                applyChatItemReaction(chatRh, cInfo, cItem, add, reaction)
               }
             },
             showItemDetails = { cInfo, cItem ->
@@ -872,6 +862,26 @@ fun ChatView(
   }
 }
 
+private suspend fun applyChatItemReaction(chatRh: Long?, cInfo: ChatInfo, cItem: ChatItem, add: Boolean, reaction: MsgReaction) {
+  val updatedCI = chatModel.controller.apiChatItemReaction(
+    rh = chatRh,
+    type = cInfo.chatType,
+    id = cInfo.apiId,
+    scope = cInfo.groupChatScope(),
+    itemId = cItem.id,
+    add = add,
+    reaction = reaction
+  )
+  if (updatedCI != null) {
+    withContext(Dispatchers.Main) {
+      chatModel.chatsContext.updateChatItem(cInfo, updatedCI)
+    }
+    withContext(Dispatchers.Main) {
+      chatModel.secondaryChatsContext.value?.updateChatItem(cInfo, updatedCI)
+    }
+  }
+}
+
 fun updateAvailableContent(chatRh: Long?, activeChat: State<Chat?>, availableContent: MutableState<List<ContentFilter>>) {
   withBGApi {
     val chatInfo = activeChat.value?.chatInfo
@@ -920,19 +930,6 @@ private fun connectingText(chatInfo: ChatInfo): String? {
   }
 }
 
-fun startChatCall(remoteHostId: Long?, chatInfo: ChatInfo, media: CallMediaType) {
-  withBGApi {
-    if (chatInfo is ChatInfo.Direct) {
-      val contactInfo = chatModel.controller.apiContactInfo(remoteHostId, chatInfo.contact.contactId)
-      val profile = contactInfo?.second ?: chatModel.currentUser.value?.profile?.toProfile() ?: return@withBGApi
-      activeCall.value?.androidCallState?.close()
-      chatModel.activeCall.value = Call(remoteHostId = remoteHostId, contact = chatInfo.contact, callUUID = null, callState = CallState.WaitCapabilities, initialCallType = media, userProfile = profile, androidCallState = platform.androidCreateActiveCallState())
-      chatModel.showCallView.value = true
-      chatModel.callCommand.add(WCallCommand.Capabilities(media))
-    }
-  }
-}
-
 @Composable
 fun ChatLayout(
   chatsCtx: ChatModel.ChatsContext,
@@ -960,9 +957,6 @@ fun ChatLayout(
   receiveFile: (Long) -> Unit,
   cancelFile: (Long) -> Unit,
   joinGroup: (Long, () -> Unit) -> Unit,
-  startCall: (CallMediaType) -> Unit,
-  endCall: () -> Unit,
-  acceptCall: (Contact) -> Unit,
   acceptFeature: (Contact, ChatFeature, Int?) -> Unit,
   openDirectChat: (Long) -> Unit,
   forwardItem: (ChatInfo, ChatItem) -> Unit,
@@ -1024,7 +1018,7 @@ fun ChatLayout(
         val chat = remember { chat }.value
         val chatInfo = chat?.chatInfo
         val oneHandUI = remember { appPrefs.oneHandUI.state }
-        val chatBottomBar = remember { appPrefs.chatBottomBar.state }
+        val chatBottomBar = chatBottomBarState()
         val composeViewFocusRequester = remember { if (appPlatform.isDesktop) FocusRequester() else null }
         AdaptingBottomPaddingLayout(Modifier, CHAT_COMPOSE_LAYOUT_ID, composeViewHeight) {
           if (chat != null) {
@@ -1042,13 +1036,21 @@ fun ChatLayout(
                   override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
                 }
               ) {
-                ChatItemsList(
-                  chatsCtx, remoteHostId, chat, unreadCount, composeState, composeViewHeight, searchValue,
-                  useLinkPreviews, linkMode, scrollToItemId, selectedChatItems, showMemberInfo, showChatInfo = info, loadMessages, deleteMessage, deleteMessages, archiveReports,
-                  receiveFile, cancelFile, joinGroup, acceptCall, acceptFeature, openDirectChat, forwardItem,
-                  updateContactStats, updateMemberStats, syncContactConnection, syncMemberConnection, findModelChat, findModelMember,
-                  setReaction, showItemDetails, markItemsRead, markChatRead, closeSearch, remember { { onComposed(it) } }, developerTools, showViaProxy, contentFilter,
-                )
+                val simpleGo = LocalSimpleGoChat.current
+                val trayLift = simpleGoTrayLift()
+                // SimpleGo: the messages rise by 128 dp while the tray is open, as in the artboard
+                Box(Modifier.matchParentSize().then(if (simpleGo) Modifier.graphicsLayer { translationY = -trayLift.value * SimpleGoTrayLiftDistance.toPx() } else Modifier)) {
+                  ChatItemsList(
+                    chatsCtx, remoteHostId, chat, unreadCount, composeState, composeViewHeight, searchValue,
+                    useLinkPreviews, linkMode, scrollToItemId, selectedChatItems, showMemberInfo, showChatInfo = info, loadMessages, deleteMessage, deleteMessages, archiveReports,
+                    receiveFile, cancelFile, joinGroup, acceptFeature, openDirectChat, forwardItem,
+                    updateContactStats, updateMemberStats, syncContactConnection, syncMemberConnection, findModelChat, findModelMember,
+                    setReaction, showItemDetails, markItemsRead, markChatRead, closeSearch, remember { { onComposed(it) } }, developerTools, showViaProxy, contentFilter,
+                  )
+                }
+                if (simpleGo) {
+                  SimpleGoTray(attachmentOption)
+                }
               }
               if (chatInfo is ChatInfo.Group && composeState.value.message.text.isNotEmpty()) {
                 Column(
@@ -1188,7 +1190,7 @@ fun ChatLayout(
               Box {
                 if (selectedChatItems.value == null) {
                   if (chatInfo != null) {
-                    ChatInfoToolbar(chatsCtx, chatInfo, back, info, startCall, endCall, addMembers, openGroupLink, changeNtfsState, onSearchValueChanged, showSearch, contentFilter, availableContent, searchPlaceholder)
+                    ChatInfoToolbar(chatsCtx, chatInfo, back, info, addMembers, openGroupLink, changeNtfsState, onSearchValueChanged, showSearch, contentFilter, availableContent, searchPlaceholder)
                   }
                 } else {
                   SelectedItemsCounterToolbar(selectedChatItems, !oneHandUI.value || !chatBottomBar.value)
@@ -1204,6 +1206,10 @@ fun ChatLayout(
             }
           }
         }
+        if (LocalSimpleGoChat.current && chatInfo != null) {
+          SimpleGoReactionPicker(chatInfo, setReaction)
+          SimpleGoReactionEffectLayer()
+        }
       }
     }
   }
@@ -1215,8 +1221,6 @@ fun BoxScope.ChatInfoToolbar(
   chatInfo: ChatInfo,
   back: () -> Unit,
   info: () -> Unit,
-  startCall: (CallMediaType) -> Unit,
-  endCall: () -> Unit,
   addMembers: (GroupInfo) -> Unit,
   openGroupLink: (GroupInfo) -> Unit,
   changeNtfsState: (MsgFilter) -> Unit,
@@ -1229,7 +1233,6 @@ fun BoxScope.ChatInfoToolbar(
   val scope = rememberCoroutineScope()
   val showMenu = rememberSaveable { mutableStateOf(false) }
   val showContentFilterMenu = rememberSaveable { mutableStateOf(false) }
-  val showCallMenu = rememberSaveable { mutableStateOf(false) }
 
   val onBackClicked = {
     if (!showSearch.value) {
@@ -1245,14 +1248,8 @@ fun BoxScope.ChatInfoToolbar(
   }
   val barButtons = arrayListOf<@Composable RowScope.() -> Unit>()
   val menuItems = arrayListOf<@Composable () -> Unit>()
-  val activeCall by remember { chatModel.activeCall }
 
   val showContentFilterButton = availableContent.value.isNotEmpty()
-  val canStartCall = chatInfo is ChatInfo.Direct &&
-    chatInfo.contact.mergedPreferences.calls.enabled.forUser &&
-    chatInfo.contact.ready &&
-    chatInfo.contact.active &&
-    activeCall == null
 
   // Chat-type specific buttons
   when (chatInfo) {
@@ -1273,45 +1270,6 @@ fun BoxScope.ChatInfoToolbar(
       }
     }
     is ChatInfo.Direct -> {
-      if (activeCall?.contact?.id == chatInfo.id) {
-        if (appPlatform.isDesktop) {
-          barButtons.add {
-            val call = remember { chatModel.activeCall }.value
-            val connectedAt = call?.connectedAt
-            if (connectedAt != null) {
-              val time = remember { mutableStateOf(durationText(0)) }
-              LaunchedEffect(Unit) {
-                while (true) {
-                  time.value = durationText((Clock.System.now() - connectedAt).inWholeSeconds.toInt())
-                  delay(250)
-                }
-              }
-              val sp50 = with(LocalDensity.current) { 50.sp.toDp() }
-              Text(time.value, Modifier.widthIn(min = sp50))
-            }
-          }
-        }
-        barButtons.add {
-          IconButton({
-            showMenu.value = false
-            endCall()
-          }) {
-            Icon(
-              painterResource(MR.images.ic_call_end_filled),
-              null,
-              tint = MaterialTheme.colors.error
-            )
-          }
-        }
-      }
-      // Call button always in toolbar; tap opens Audio/Video call submenu
-      if (canStartCall) {
-        barButtons.add(0) {
-          IconButton({ showCallMenu.value = true }) {
-            Icon(painterResource(MR.images.ic_call_500), null, tint = MaterialTheme.colors.primary)
-          }
-        }
-      }
       menuItems.add {
         ItemAction(stringResource(MR.strings.search_verb), painterResource(MR.images.ic_search), onClick = {
           showMenu.value = false
@@ -1352,11 +1310,10 @@ fun BoxScope.ChatInfoToolbar(
     else -> {}
   }
 
-  // Content filter button: always in bar on desktop and for groups; on Android for direct chats it
-  // goes into the three-dots menu UNLESS calls are unavailable, in which case it appears in the bar.
-  // Must be after chat-type buttons so call buttons appear before filter during active call.
+  // Content filter button: in the bar on desktop and for groups and direct chats; on Android for local chats
+  // it goes into the three-dots menu.
   if (showContentFilterButton && (appPlatform.isDesktop || chatInfo is ChatInfo.Group ||
-      (appPlatform.isAndroid && chatInfo is ChatInfo.Direct && !canStartCall && activeCall == null))) {
+      (appPlatform.isAndroid && chatInfo is ChatInfo.Direct))) {
     val enabled = chatInfo !is ChatInfo.Local || chatInfo.noteFolder.ready
     barButtons.add {
       IconButton(
@@ -1391,9 +1348,9 @@ fun BoxScope.ChatInfoToolbar(
     }
   }
 
-  // Android only: for direct/local chats where the filter bar button is NOT shown, filter options go in the three-dots menu separated by a divider
+  // Android only: for local chats, where the filter bar button is NOT shown, filter options go in the three-dots menu separated by a divider
   if (appPlatform.isAndroid && chatInfo !is ChatInfo.Group && showContentFilterButton &&
-      !(chatInfo is ChatInfo.Direct && !canStartCall && activeCall == null)) {
+      chatInfo !is ChatInfo.Direct) {
     menuItems.add { Divider() }
     availableContent.value.forEach { filter ->
       menuItems.add {
@@ -1446,7 +1403,7 @@ fun BoxScope.ChatInfoToolbar(
     }
   }
   val oneHandUI = remember { appPrefs.oneHandUI.state }
-  val chatBottomBar = remember { appPrefs.chatBottomBar.state }
+  val chatBottomBar = chatBottomBarState()
   val searchTrailingContent: @Composable (() -> Unit)? = if (showContentFilterButton) {{
     IconButton({ showContentFilterMenu.value = true }) {
       Icon(
@@ -1458,18 +1415,23 @@ fun BoxScope.ChatInfoToolbar(
     }
   }} else null
 
-  DefaultAppBar(
-    navigationButton = { if (appPlatform.isAndroid || showSearch.value) { NavigationButtonBack(onBackClicked) }  },
-    title = { ChatInfoToolbarTitle(chatInfo) },
-    onTitleClick = if (chatInfo is ChatInfo.Local) null else info,
-    showSearch = showSearch.value,
-    searchAlwaysVisible = contentFilter.value != null,
-    onTop = !oneHandUI.value || !chatBottomBar.value,
-    searchPlaceholder = searchPlaceholder,
-    onSearchValueChanged = onSearchValueChanged,
-    searchTrailingContent = searchTrailingContent,
-    buttons = { barButtons.forEach { it() } }
-  )
+  if (LocalSimpleGoChat.current && !showSearch.value) {
+    // B15: the header of the artboard; the search keeps upstream's bar
+    SimpleGoChatHeader(chatInfo, back = onBackClicked, info = info, search = { showSearch.value = true })
+  } else {
+    DefaultAppBar(
+      navigationButton = { if (appPlatform.isAndroid || showSearch.value) { NavigationButtonBack(onBackClicked) }  },
+      title = { ChatInfoToolbarTitle(chatInfo) },
+      onTitleClick = if (chatInfo is ChatInfo.Local) null else info,
+      showSearch = showSearch.value,
+      searchAlwaysVisible = contentFilter.value != null,
+      onTop = !oneHandUI.value || !chatBottomBar.value,
+      searchPlaceholder = searchPlaceholder,
+      onSearchValueChanged = onSearchValueChanged,
+      searchTrailingContent = searchTrailingContent,
+      buttons = { barButtons.forEach { it() } }
+    )
+  }
   Box(Modifier.fillMaxWidth().wrapContentSize(Alignment.TopEnd)) {
     val density = LocalDensity.current
     val width = remember { mutableStateOf(250.dp) }
@@ -1547,38 +1509,6 @@ fun BoxScope.ChatInfoToolbar(
         contentFilterMenuItems.forEach { it() }
       }
     }
-    val callMenuWidth = remember { mutableStateOf(250.dp) }
-    val callMenuHeight = remember { mutableStateOf(0.dp) }
-    DefaultDropdownMenu(
-      showCallMenu,
-      modifier = Modifier.onSizeChanged { with(density) {
-        callMenuWidth.value = it.width.toDp().coerceAtLeast(250.dp)
-        if (oneHandUI.value && chatBottomBar.value && (appPlatform.isDesktop || (platform.androidApiLevel ?: 0) >= 30)) callMenuHeight.value = it.height.toDp()
-      } },
-      offset = DpOffset(-callMenuWidth.value, if (oneHandUI.value && chatBottomBar.value) -callMenuHeight.value else AppBarHeight)
-    ) {
-      if (chatInfo is ChatInfo.Direct) {
-        val callMenuItems: List<@Composable () -> Unit> = buildList {
-          add {
-            ItemAction(stringResource(MR.strings.icon_descr_audio_call).capitalize(Locale.current), painterResource(MR.images.ic_call_500), onClick = {
-              showCallMenu.value = false
-              startCall(CallMediaType.Audio)
-            })
-          }
-          add {
-            ItemAction(stringResource(MR.strings.icon_descr_video_call).capitalize(Locale.current), painterResource(MR.images.ic_videocam), onClick = {
-              showCallMenu.value = false
-              startCall(CallMediaType.Video)
-            })
-          }
-        }
-        if (oneHandUI.value && chatBottomBar.value) {
-          callMenuItems.asReversed().forEach { it() }
-        } else {
-          callMenuItems.forEach { it() }
-        }
-      }
-    }
   }
 }
 
@@ -1609,8 +1539,8 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
         if ((cInfo as? ChatInfo.Direct)?.contact?.verified == true) {
           ContactVerifiedShield()
         }
-        NameWithBadge(
-          cInfo.displayName, cInfo.nameBadge, fontWeight = FontWeight.SemiBold,
+        Text(
+          cInfo.displayName, fontWeight = FontWeight.SemiBold,
           maxLines = 1, overflow = TextOverflow.Ellipsis
         )
       }
@@ -1786,7 +1716,6 @@ fun BoxScope.ChatItemsList(
   receiveFile: (Long) -> Unit,
   cancelFile: (Long) -> Unit,
   joinGroup: (Long, () -> Unit) -> Unit,
-  acceptCall: (Contact) -> Unit,
   acceptFeature: (Contact, ChatFeature, Int?) -> Unit,
   openDirectChat: (Long) -> Unit,
   forwardItem: (ChatInfo, ChatItem) -> Unit,
@@ -1982,7 +1911,9 @@ fun BoxScope.ChatItemsList(
                 highlightedItems.value = setOf()
               }
           }
-          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems) }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
+          SimpleGoLongPress {
+            ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems) }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
+          }
         }
       }
 
@@ -2087,10 +2018,8 @@ fun BoxScope.ChatItemsList(
                         } else {
                           null to 1
                         }
-                      // the name and the badge are one element, so SpaceBetween separates them from the role, not from each other
-                      NameWithBadge(
+                      Text(
                         memberNames(member, prevMember, memCount),
-                        if (prevMember == null && memCount == 1) member.nameBadge else null,
                         Modifier
                           .padding(start = (MEMBER_IMAGE_SIZE * fontSizeSqrtMultiplier) + 4.dp)
                           .weight(1f, false),
@@ -2353,18 +2282,8 @@ fun BoxScope.ChatItemsList(
           .background(MaterialTheme.appColors.receivedMessage)
       ) {
         ChatInfoImage(chatInfo, size = alertProfileImageSize, iconColor = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f))
-        val bannerBadge = chatInfo.nameBadge
-        val uriHandler = LocalUriHandler.current
         Text(
-          buildAnnotatedString {
-            append(chatInfo.displayName)
-            if (bannerBadge != null) {
-              append(" ")
-              appendInlineContent(id = "nameBadge")
-            }
-          },
-          inlineContent =
-            if (bannerBadge != null) mapOf("nameBadge" to nameBadgeInline(bannerBadge, MaterialTheme.typography.h3.fontSize) { showBadgeInfoAlert(chatInfo.displayName, bannerBadge, uriHandler) }) else emptyMap(),
+          chatInfo.displayName,
           style = MaterialTheme.typography.h3,
           color = MaterialTheme.colors.onBackground,
           textAlign = TextAlign.Center,
@@ -2396,12 +2315,6 @@ fun BoxScope.ChatItemsList(
           modifier = Modifier.padding(top = DEFAULT_PADDING_HALF)
         )
 
-        when (chatInfo) {
-          is ChatInfo.Direct -> ContactSimplexNameView(chatInfo.contact, verifiable = false)
-          is ChatInfo.Group -> GroupSimplexNameView(chatInfo.groupInfo, verifiable = false)
-          else -> {}
-        }
-
         val contextStr = chatContext()
         if (contextStr != null) {
           Text(
@@ -2429,7 +2342,7 @@ fun BoxScope.ChatItemsList(
     reverseLayout = true,
     additionalBarOffset = composeViewHeight,
     additionalTopBar = rememberUpdatedState(chatsCtx.secondaryContextFilter == null && (reportsCount > 0 || supportUnreadCount > 0)),
-    chatBottomBar = remember { appPrefs.chatBottomBar.state }
+    chatBottomBar = chatBottomBarState()
   ) {
     val mergedItemsValue = mergedItems.value
     itemsIndexed(mergedItemsValue.items, key = { _, merged -> keyForItem(merged.newest().item) }) { index, merged ->
@@ -2916,7 +2829,7 @@ private fun TopEndFloatingButton(
 @Composable
 fun topPaddingToContent(chatView: Boolean, additionalTopBar: Boolean = false): Dp {
   val oneHandUI = remember { appPrefs.oneHandUI.state }
-  val chatBottomBar = remember { appPrefs.chatBottomBar.state }
+  val chatBottomBar = chatBottomBarState()
   val reportsPadding = if (additionalTopBar) AppBarHeight * fontSizeSqrtMultiplier else 0.dp
   return if (oneHandUI.value && (!chatView || chatBottomBar.value)) {
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + reportsPadding
@@ -2928,7 +2841,7 @@ fun topPaddingToContent(chatView: Boolean, additionalTopBar: Boolean = false): D
 @Composable
 private fun numberOfBottomAppBars(): Int {
   val oneHandUI = remember { appPrefs.oneHandUI.state }
-  val chatBottomBar = remember { appPrefs.chatBottomBar.state }
+  val chatBottomBar = chatBottomBarState()
   return if (oneHandUI.value && chatBottomBar.value) {
     2
   } else {
@@ -3016,6 +2929,10 @@ private fun FloatingDate(
     exit = fadeOut(tween(durationMillis = 350))
   ) {
     val date = lastVisibleItemDate.value
+    if (LocalSimpleGoChat.current) {
+      if (date != null) SimpleGoDateChip(date)
+      return@AnimatedVisibility
+    }
     Column {
       Text(
         text = if (date != null) getTimestampDateText(date) else "",
@@ -3105,6 +3022,13 @@ private fun ButtonRow(horizontalArrangement: Arrangement.Horizontal, content: @C
 
 @Composable
 private fun DateSeparator(date: Instant) {
+  if (LocalSimpleGoChat.current) {
+    // The date chip of the artboard
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+      SimpleGoDateChip(date)
+    }
+    return
+  }
   Text(
     text = getTimestampDateText(date),
     Modifier.padding(vertical = DEFAULT_PADDING_HALF + 4.dp, horizontal = DEFAULT_PADDING_HALF).fillMaxWidth(),
@@ -3916,9 +3840,6 @@ fun PreviewChatLayout() = BubblePreview {
       receiveFile = { _ -> },
       cancelFile = {},
       joinGroup = { _, _ -> },
-      startCall = {},
-      endCall = {},
-      acceptCall = { _ -> },
       acceptFeature = { _, _, _ -> },
       openDirectChat = { _ -> },
       forwardItem = { _, _ -> },
@@ -3999,9 +3920,6 @@ fun PreviewGroupChatLayout() = BubblePreview {
       receiveFile = { _ -> },
       cancelFile = {},
       joinGroup = { _, _ -> },
-      startCall = {},
-      endCall = {},
-      acceptCall = { _ -> },
       acceptFeature = { _, _, _ -> },
       openDirectChat = { _ -> },
       forwardItem = { _, _ -> },

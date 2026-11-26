@@ -82,7 +82,7 @@ fun CIFileView(
         file.fileStatus is CIFileStatus.RcvInvitation || file.fileStatus is CIFileStatus.RcvAborted -> {
           val prohibited = file.fileProhibited
           if (prohibited != null) {
-            showProhibitedFileAlert(file, prohibited)
+            showProhibitedFileAlert()
           } else {
             chatModel.openWhenReceived(file, smallView)
             receiveFile(file.fileId)
@@ -270,16 +270,10 @@ fun OpenWhenReceivedEffect(file: CIFile, inChatList: Boolean, open: () -> Unit) 
   }
 }
 
-fun showProhibitedFileAlert(file: CIFile, prohibited: FileProhibited) {
-  val badgeIssue = when (prohibited.badgeStatus) {
-    null, BadgeStatus.Active -> ""
-    BadgeStatus.Expired, BadgeStatus.ExpiredOld -> generalGetString(MR.strings.badge_expired)
-    BadgeStatus.Failed -> generalGetString(MR.strings.badge_verification_failed)
-    BadgeStatus.UnknownKey -> generalGetString(MR.strings.badge_no_key)
-  }
+fun showProhibitedFileAlert() {
   AlertManager.shared.showAlertMsg(
     generalGetString(MR.strings.large_file),
-    largeFileMessage(file.fileSize, badgeIssue = badgeIssue)
+    largeFileMessage()
   )
 }
 
@@ -293,33 +287,7 @@ fun showFileErrorAlert(err: FileError, file: CIFile? = null, temporary: Boolean 
     return
   }
   val title: String = generalGetString(if (temporary) MR.strings.temporary_file_error else MR.strings.file_error)
-  val btn = err.moreInfoButton
-  if (btn != null) {
-    showContentBlockedAlert(title, err.errorInfo)
-  } else {
-    AlertManager.shared.showAlertMsg(title, err.errorInfo)
-  }
-}
-
-val contentModerationPostLink = "https://simplex.chat/blog/20250114-simplex-network-large-groups-privacy-preserving-content-moderation.html#preventing-server-abuse-without-compromising-e2e-encryption"
-
-fun showContentBlockedAlert(title: String, message: String) {
-  AlertManager.shared.showAlertDialogButtonsColumn(title, text = message, buttons = {
-    val uriHandler = LocalUriHandler.current
-    Column {
-      SectionItemView({
-        AlertManager.shared.hideAlert()
-        uriHandler.openUriCatching(contentModerationPostLink)
-      }) {
-        Text(generalGetString(MR.strings.how_it_works), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
-      }
-      SectionItemView({
-        AlertManager.shared.hideAlert()
-      }) {
-        Text(generalGetString(MR.strings.ok), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
-      }
-    }
-  })
+  AlertManager.shared.showAlertMsg(title, err.errorInfo)
 }
 
 @Composable

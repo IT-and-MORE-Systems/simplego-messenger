@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.*
-import chat.simplex.common.views.call.CallMediaType
 import chat.simplex.common.views.chatlist.*
 import androidx.compose.ui.text.*
 import dev.icerock.moko.resources.compose.painterResource
@@ -38,6 +37,7 @@ import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.*
+import chat.simplex.common.views.usersettings.networkAndServers.sentinelMaskedHost
 import chat.simplex.common.platform.*
 import chat.simplex.common.views.chat.group.ChatTTLOption
 import chat.simplex.common.views.chat.item.LocalTerminalLayout
@@ -573,9 +573,7 @@ fun ChatInfoLayout(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
       ) {
-        SearchButton(modifier = Modifier.fillMaxWidth(0.25f), chat, contact, close, onSearchClicked)
-        AudioCallButton(modifier = Modifier.fillMaxWidth(0.33f), chat, contact, connStats)
-        VideoButton(modifier = Modifier.fillMaxWidth(0.5f), chat, contact, connStats)
+        SearchButton(modifier = Modifier.fillMaxWidth(0.5f), chat, contact, close, onSearchClicked)
         MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, contact)
       }
     }
@@ -717,19 +715,12 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
   ) {
     ChatInfoImage(cInfo, size = 192.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
     val displayName = contact.profile.displayName.trim()
-    val badge = cInfo.nameBadge
     val text = buildAnnotatedString {
       if (contact.verified) {
         appendInlineContent(id = "shieldIcon")
       }
       append(displayName)
-      if (badge != null) {
-        append(" ")
-        appendInlineContent(id = "nameBadge")
-      }
     }
-    val nameFontSize = MaterialTheme.typography.h1.fontSize
-    val uriHandler = LocalUriHandler.current
     val inlineContent: Map<String, InlineTextContent> = buildMap {
       put(
         "shieldIcon",
@@ -739,9 +730,6 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
           Icon(painterResource(MR.images.ic_verified_user), null, tint = MaterialTheme.colors.secondary)
         }
       )
-      if (badge != null) {
-        put("nameBadge", nameBadgeInline(badge, nameFontSize) { showBadgeInfoAlert(displayName, badge, uriHandler) })
-      }
     }
     val clipboard = LocalClipboardManager.current
     val copyNameToClipboard = fun (name: String) {
@@ -759,7 +747,6 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
       modifier = Modifier.combinedClickable(onClick = copyDisplayName, onLongClick = copyDisplayName).onRightClick(copyDisplayName)
     )
     ChatInfoDescription(cInfo, displayName, copyNameToClipboard)
-    ContactSimplexNameView(contact)
   }
 }
 
@@ -926,141 +913,6 @@ fun MuteButton(
 }
 
 @Composable
-fun AudioCallButton(
-  modifier: Modifier,
-  chat: Chat,
-  contact: Contact,
-  connectionStats: MutableState<ConnectionStats?>
-) {
-  CallButton(
-    modifier = modifier,
-    chat,
-    contact,
-    connectionStats,
-    icon = painterResource(MR.images.ic_call),
-    title = generalGetString(MR.strings.info_view_call_button),
-    mediaType = CallMediaType.Audio
-  )
-}
-
-@Composable
-fun VideoButton(
-  modifier: Modifier,
-  chat: Chat,
-  contact: Contact,
-  connectionStats: MutableState<ConnectionStats?>
-) {
-  CallButton(
-    modifier = modifier,
-    chat,
-    contact,
-    connectionStats,
-    icon = painterResource(MR.images.ic_videocam),
-    title = generalGetString(MR.strings.info_view_video_button),
-    mediaType = CallMediaType.Video
-  )
-}
-
-@Composable
-fun CallButton(
-  modifier: Modifier,
-  chat: Chat,
-  contact: Contact,
-  connectionStats: MutableState<ConnectionStats?>,
-  icon: Painter,
-  title: String,
-  mediaType: CallMediaType
-) {
-  val canCall = contact.ready && contact.active && contact.mergedPreferences.calls.enabled.forUser && chatModel.activeCall.value == null
-  val needToAllowCallsToContact = remember(chat.chatInfo) {
-    chat.chatInfo is ChatInfo.Direct && with(chat.chatInfo.contact.mergedPreferences.calls) {
-      ((userPreference as? ContactUserPref.User)?.preference?.allow == FeatureAllowed.NO || (userPreference as? ContactUserPref.Contact)?.preference?.allow == FeatureAllowed.NO) &&
-          contactPreference.allow == FeatureAllowed.YES
-    }
-  }
-  val allowedCallsByPrefs = remember(chat.chatInfo) { chat.chatInfo.featureEnabled(ChatFeature.Calls) }
-
-  InfoViewActionButton(
-    modifier = modifier,
-    icon = icon,
-    title = title,
-    disabled = chatModel.activeCall.value != null,
-    disabledLook = !canCall,
-    onClick =
-      when {
-        canCall -> { {
-          val connStats = connectionStats.value
-          if (connStats != null) {
-            if (connStats.ratchetSyncState == RatchetSyncState.Ok) {
-              startChatCall(chat.remoteHostId, chat.chatInfo, mediaType)
-            } else if (connStats.ratchetSyncAllowed) {
-              showFixConnectionAlert(syncConnection = {
-                withBGApi { syncContactConnection(chat.remoteHostId, contact, connectionStats, force = false) }
-              })
-            } else {
-              AlertManager.shared.showAlertMsg(
-                generalGetString(MR.strings.cant_call_contact_alert_title),
-                generalGetString(MR.strings.encryption_renegotiation_in_progress)
-              )
-            }
-          }
-        } }
-        contact.sendMsgToConnect -> { { showCantCallContactSendMessageAlert() } }
-        !contact.active -> { { showCantCallContactDeletedAlert() } }
-        !contact.ready -> { { showCantCallContactConnectingAlert() } }
-        needToAllowCallsToContact -> { { showNeedToAllowCallsAlert(onConfirm = { allowCallsToContact(chat) }) } }
-        !allowedCallsByPrefs -> { { showCallsProhibitedAlert() }}
-        else -> { { AlertManager.shared.showAlertMsg(title = generalGetString(MR.strings.cant_call_contact_alert_title)) } }
-      }
-  )
-}
-
-private fun showCantCallContactSendMessageAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.cant_call_contact_alert_title),
-    text = generalGetString(MR.strings.cant_call_member_send_message_alert_text)
-  )
-}
-
-private fun showCantCallContactConnectingAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.cant_call_contact_alert_title),
-    text = generalGetString(MR.strings.cant_call_contact_connecting_wait_alert_text)
-  )
-}
-
-private fun showCantCallContactDeletedAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.cant_call_contact_alert_title),
-    text = generalGetString(MR.strings.cant_call_contact_deleted_alert_text)
-  )
-}
-
-private fun showNeedToAllowCallsAlert(onConfirm: () -> Unit) {
-  AlertManager.shared.showAlertDialog(
-    title = generalGetString(MR.strings.allow_calls_question),
-    text = generalGetString(MR.strings.you_need_to_allow_calls),
-    confirmText = generalGetString(MR.strings.allow_verb),
-    dismissText = generalGetString(MR.strings.cancel_verb),
-    onConfirm = onConfirm,
-  )
-}
-
-private fun allowCallsToContact(chat: Chat) {
-  val contact = (chat.chatInfo as ChatInfo.Direct?)?.contact ?: return
-  withBGApi {
-    chatModel.controller.allowFeatureToContact(chat.remoteHostId, contact, ChatFeature.Calls)
-  }
-}
-
-private fun showCallsProhibitedAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.calls_prohibited_alert_title),
-    text = generalGetString(MR.strings.calls_prohibited_ask_to_enable_calls_alert_text)
-  )
-}
-
-@Composable
 fun InfoViewActionButton(
   modifier: Modifier,
   icon: Painter,
@@ -1157,10 +1009,11 @@ private fun ServerImage(subStatus: SubscriptionStatus) {
 
 @Composable
 fun SimplexServers(text: String, servers: List<String>) {
-  val info = servers.joinToString(separator = ", ") { it.substringAfter("@") }
+  // SimpleGo: on Android the masked hosts, and a tap copies only what is shown
+  val info = servers.joinToString(separator = ", ") { if (appPlatform.isAndroid) sentinelMaskedHost(it) else it.substringAfter("@") }
   val clipboardManager: ClipboardManager = LocalClipboardManager.current
   InfoRowEllipsis(text, info) {
-    clipboardManager.setText(AnnotatedString(servers.joinToString(separator = ",")))
+    clipboardManager.setText(AnnotatedString(if (appPlatform.isAndroid) info else servers.joinToString(separator = ",")))
     showToast(generalGetString(MR.strings.copied))
   }
 }

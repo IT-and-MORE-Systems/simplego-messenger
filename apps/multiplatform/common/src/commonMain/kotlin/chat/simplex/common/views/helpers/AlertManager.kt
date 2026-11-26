@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import chat.simplex.common.model.ChatModel
-import chat.simplex.common.model.LocalBadge
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
@@ -290,7 +289,6 @@ class AlertManager {
     profileName: String,
     profileFullName: String,
     profileImage: @Composable () -> Unit,
-    profileBadge: LocalBadge? = null,
     nameCaption: String? = null,
     subtitle: String? = null,
     information: String? = null,
@@ -322,17 +320,8 @@ class AlertManager {
               ) {
                 profileImage()
                 Spacer(Modifier.height(DEFAULT_PADDING_HALF))
-                val nameFontSize = MaterialTheme.typography.h4.fontSize
                 Text(
-                  buildAnnotatedString {
-                    append(profileName)
-                    if (profileBadge != null) {
-                      append(" ")
-                      appendInlineContent(id = "nameBadge")
-                    }
-                  },
-                  inlineContent =
-                    if (profileBadge != null) mapOf("nameBadge" to nameBadgeInline(profileBadge, nameFontSize)) else emptyMap(),
+                  profileName,
                   textAlign = TextAlign.Center,
                   style = MaterialTheme.typography.h4,
                   lineHeight = 20.sp,
@@ -438,7 +427,7 @@ class AlertManager {
   }
 }
 
-private fun alertTitle(title: String): (@Composable () -> Unit)? {
+internal fun alertTitle(title: String): (@Composable () -> Unit)? {
   return {
     Text(
       title,
@@ -450,7 +439,7 @@ private fun alertTitle(title: String): (@Composable () -> Unit)? {
 }
 
 @Composable
-private fun AlertContent(
+internal fun AlertContent(
   text: String?,
   hostDevice: Pair<Long?, String>?,
   extraPadding: Boolean = false,

@@ -32,15 +32,14 @@ import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.model.ChatModel.filesToDelete
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
-import chat.simplex.common.views.badges.openBadgesView
 import chat.simplex.common.views.chat.group.hostFromRelayLink
 import chat.simplex.common.views.chat.group.relayConnStatus
 import chat.simplex.common.views.chat.item.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.RelayProgressIndicator
 import chat.simplex.common.views.newchat.RelayStatusIndicator
-import chat.simplex.common.views.newchat.noShownBadge
 import chat.simplex.common.views.newchat.relayDisplayName
+import chat.simplex.common.views.remote.GROUPS_ENABLED
 import chat.simplex.res.*
 import dev.icerock.moko.resources.ImageResource
 import kotlinx.coroutines.*
@@ -115,9 +114,8 @@ data class ComposeState(
   val progressByTimeout: Boolean = false,
   val useLinkPreviews: Boolean,
   val mentions: MentionedMembers = emptyMap(),
-  // the max file size the user may attach, raised by their active badge unless the chat is incognito; kept in sync on chat switch
-  val maxFileSize: Long = getMaxFileSize(FileProtocol.XFTP),
-  val sendIncognito: Boolean = false
+  // the max file size the user may attach
+  val maxFileSize: Long = getMaxFileSize(FileProtocol.XFTP)
 ) {
   constructor(editingItem: ChatItem, liveMessage: LiveMessage? = null, useLinkPreviews: Boolean): this(
     ComposeMessage(
@@ -321,22 +319,8 @@ private fun isVideoUri(uri: URI): Boolean {
 
 private fun isWebmUri(uri: URI): Boolean = getFileName(uri)?.lowercase()?.endsWith(".webm") == true
 
-// A badge only helps below the largest badge's limit, and not in incognito chats, so outside that
-// the alert is informational as before.
-fun showLargeFileAlert(fileSize: Long, incognito: Boolean, senderProfile: LocalProfile?) {
-  val title = generalGetString(MR.strings.large_file)
-  val text = largeFileMessage(fileSize, incognito, expiredBadgeReason(fileSize, senderProfile))
-  if (!incognito && fileSize <= MAX_FILE_SIZE_XFTP_LEGEND && noShownBadge()) {
-    AlertManager.shared.showAlertDialog(
-      title = title,
-      text = text,
-      confirmText = generalGetString(MR.strings.ok),
-      dismissText = generalGetString(MR.strings.badges_support_simplex_title),
-      onDismiss = { if (!appPlatform.isDesktop || !ModalManager.end.hasModalOpen(ModalViewId.BADGES)) openBadgesView() }
-    )
-  } else {
-    AlertManager.shared.showAlertMsg(title, text)
-  }
+fun showLargeFileAlert() {
+  AlertManager.shared.showAlertMsg(generalGetString(MR.strings.large_file), largeFileMessage())
 }
 
 fun MutableState<ComposeState>.processPickedFile(uri: URI?, text: String?) {
@@ -349,7 +333,7 @@ fun MutableState<ComposeState>.processPickedFile(uri: URI?, text: String?) {
         value = value.copy(message = if (text != null) ComposeMessage(text) else value.message, preview = ComposePreview.FilePreview(fileName, uri))
       }
     } else if (fileSize != null) {
-      showLargeFileAlert(fileSize, value.sendIncognito, chatModel.currentUser.value?.profile)
+      showLargeFileAlert()
     } else {
       showWrongUriAlert()
     }
@@ -375,7 +359,7 @@ suspend fun MutableState<ComposeState>.processPickedMedia(uris: List<URI>, text:
             preview = bitmapPreview()
             UploadContent.AnimatedImage(uri)
           } else {
-            showLargeFileAlert(fileSize ?: 0, value.sendIncognito, chatModel.currentUser.value?.profile)
+            showLargeFileAlert()
             null
           }
         } else {
@@ -690,6 +674,7 @@ fun ComposeView(
   }
 
   suspend fun connectPreparedGroup() {
+    if (!GROUPS_ENABLED) return
     val mc = checkLinkPreview()
     sending()
     val incognito = if (chat.chatInfo.profileChangeProhibited) chat.chatInfo.incognito else chatModel.controller.appPrefs.incognito.get()
@@ -1443,14 +1428,6 @@ fun ComposeView(
       clearState()
     }
   }
-  // keep the attach size limit in sync with the chat: the user's active badge raises it, but not in incognito chats where no badge is presented
-  LaunchedEffect(chat.chatInfo) {
-    val incognito = if (chat.chatInfo.profileChangeProhibited) chat.chatInfo.incognito else chatModel.controller.appPrefs.incognito.get()
-    composeState.value = composeState.value.copy(
-      maxFileSize = getMaxFileSize(FileProtocol.XFTP, if (incognito) null else chatModel.currentUser.value?.profile),
-      sendIncognito = incognito
-    )
-  }
   if (appPlatform.isDesktop) {
     // the same ComposeView is reused when switching chats, so `chat` captured by onDispose would be the chat opened first, not the current one
     val currentChatId = rememberUpdatedState(chat.id)
@@ -1487,7 +1464,7 @@ fun ComposeView(
     val sendButtonColor =
       if (chat.chatInfo.incognito)
         if (isInDarkTheme()) Indigo else Indigo.copy(alpha = 0.7F)
-      else MaterialTheme.colors.primary
+      else SentinelGold
     SendMsgView(
       composeState,
       showVoiceRecordIcon = true,
@@ -1694,7 +1671,7 @@ fun ComposeView(
 
   Column {
     val currentUser = chatModel.currentUser.value
-    if (chat.chatInfo.nextConnectPrepared && !composeState.value.inProgress && currentUser != null) {
+    if (chat.chatInfo.nextConnectPrepared && !composeState.value.inProgress && currentUser != null && (GROUPS_ENABLED || chat.chatInfo !is ChatInfo.Group)) {
       ComposeContextProfilePickerView(
         rhId = rhId,
         chat = chat,
@@ -1776,7 +1753,9 @@ fun ComposeView(
     Surface(color = MaterialTheme.colors.background, contentColor = MaterialTheme.colors.onBackground) {
       Divider()
       if (chat.chatInfo is ChatInfo.Group && chat.chatInfo.groupInfo.nextConnectPrepared) {
-        if (chat.chatInfo.groupInfo.businessChat == null) {
+        if (!GROUPS_ENABLED) {
+          MsgNotAllowedView(generalGetString(MR.strings.sx_groups_not_supported), icon = painterResource(MR.images.ic_group))
+        } else if (chat.chatInfo.groupInfo.businessChat == null) {
           val isChannel = chat.chatInfo.groupInfo.useRelays
           ConnectButtonView(
             text = stringResource(if (isChannel) MR.strings.compose_view_join_channel else MR.strings.compose_view_join_group),
@@ -1848,6 +1827,14 @@ fun ComposeView(
           contact = chat.chatInfo.contact,
           groupDirectInv = chat.chatInfo.contact.groupDirectInv
         )
+      } else if (LocalSimpleGoChat.current) {
+        // B15: the composer of the artboard; the plus button opens the tray instead of upstream's sheet
+        val cInfo = chat.chatInfo
+        val attachmentEnabled = !composeState.value.attachmentDisabled && sendMsgEnabled.value && !nextSendGrpInv.value &&
+            (cInfo !is ChatInfo.Direct || cInfo.contact.profile.peerType != ChatPeerType.Bot || cInfo.featureEnabled(ChatFeature.Files))
+        SimpleGoComposerRow(attachmentEnabled) {
+          SendMsgView_(disableSendButton = disableSendButton)
+        }
       } else {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
           ComposeActionButtons()
