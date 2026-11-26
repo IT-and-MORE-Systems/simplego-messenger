@@ -23,7 +23,7 @@ SimpleGo Messenger is a fork of [SimpleX Chat](https://github.com/simplex-chat/s
 
 ### Graphic assets of SimpleX Chat
 
-SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.md) that its graphic assets in this repository, including illustrations, images, icons, visual designs and screenshots such as the snapshot images of the tests, are not licensed under the AGPL-3.0 and may be used only as part of the unmodified SimpleX Chat application. SimpleGo Messenger does not use the folder `assets/` in its build (the optional Gradle property `simplex.assets.dir` is not set), and the SimpleX artwork that the app no longer uses has been removed. The notice is kept because it concerns upstream files that are still in this repository.
+SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.md) that its graphic assets in this repository, including illustrations, images, icons, visual designs and screenshots such as the snapshot images of the tests, are not licensed under the AGPL-3.0 and may be used only as part of the unmodified SimpleX Chat application. SimpleGo Messenger does not use the folder `assets/` in its build (the optional Gradle property `simplex.assets.dir` is not set). The SimpleX artwork that the app does not use and the reference screenshots of the desktop tests have been removed. SimpleX graphic assets that the app still uses are being replaced by our own. The notice is kept because it concerns upstream files that are still in this repository.
 
 ---
 
@@ -47,6 +47,15 @@ SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.m
 |------|---------|--------|
 | Space Grotesk | SIL Open Font License 1.1 | https://github.com/floriankarsten/space-grotesk |
 | Inter | SIL Open Font License 1.1 | https://github.com/rsms/inter |
+
+### Graphics
+
+| Graphics | License | Source |
+|----------|---------|--------|
+| Material Symbols: the `ic_*.svg` icons of `apps/multiplatform/common/src/commonMain/moko-resources/images` drawn on the 960-unit Material grid, `android/src/main/res/drawable/ic_lock.xml`, and the icons in `packages/simplex-chat-webrtc/src/desktop/images` | Apache License 2.0 | https://github.com/google/material-design-icons |
+| Calculator resources (`apps/multiplatform/calculator/src/main/res`) and the launcher and notification icons derived from them (`android/src/main/res/*/calc_*`) | Apache License 2.0 | https://github.com/GrapheneOS/platform_packages_apps_ExactCalculator |
+| Flux logos (`flux_logo*.png`), shown for the preset operator Flux of SimpleX Chat | Trademark of its owner; no licence stated in this repository | https://runonflux.io/ |
+| SimpleGo mark and wordmark (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) | Own design of SimpleGo (IT and More Systems) | this repository |
 
 ### Native libraries in the core (`libsimplex`)
 
