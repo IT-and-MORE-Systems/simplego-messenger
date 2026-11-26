@@ -20,12 +20,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import chat.simplex.common.BuildConfigCommon
@@ -33,10 +35,7 @@ import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
-import chat.simplex.common.views.chatlist.GetStakeBanner
-import chat.simplex.common.views.chatlist.openGetStake
 import chat.simplex.common.views.helpers.*
-import chat.simplex.common.views.onboarding.crowdfundingAvailable
 import chat.simplex.common.views.usersettings.UserAddressView
 import chat.simplex.res.*
 import kotlinx.coroutines.launch
@@ -46,30 +45,12 @@ import kotlin.math.sin
 private const val CARD_HEIGHT_RATIO = 0.75f
 private const val GRADIENT_ANGLE_RAD = 80.0 * Math.PI / 180.0
 
-// the onboarding cards replace the whole chat list, and the badge alert banner lives in the
-// list - a supporter is not a newcomer, and must be told even with no conversations yet
 @Composable
 fun shouldShowOnboarding(): Boolean {
   val addressCreationCardShown = remember { appPrefs.addressCreationCardShown.state }
   val chats = chatModel.chats.value
-  return !addressCreationCardShown.value && chats.isNotEmpty() && !hasConversations(chats) && bannerBadgeAlert() == null
+  return !addressCreationCardShown.value && chats.isNotEmpty() && !hasConversations(chats)
 }
-
-// the current profile's badge alert, if it is a kind the chat list has a banner for
-fun bannerBadgeAlert(): BadgeAlert? {
-  val alert = BadgeModel.alert.value
-  if (alert == null || !BadgeModel.isCurrent(chatModel.remoteHostId(), chatModel.currentUser.value?.userId)) return null
-  return when (alert.kind) {
-    is BadgeAlertKind.SupportEnded, is BadgeAlertKind.IssueFailed, is BadgeAlertKind.SubscriptionEnded,
-    is BadgeAlertKind.PaymentIssue, is BadgeAlertKind.SubscriptionCancelled, is BadgeAlertKind.RenewalApproaching -> alert
-    is BadgeAlertKind.PrepaidEnding, is BadgeAlertKind.Unknown -> null
-  }
-}
-
-// false until the badge state loads: if the pitch rendered before that, it would lock the slot, and a supporter's badge
-// arriving a moment later would hide it, leaving the slot empty for the session
-fun noShownBadge(): Boolean =
-  BadgeModel.badgeState.value?.shown != true && BadgeModel.isCurrent(chatModel.remoteHostId(), chatModel.currentUser.value?.userId)
 
 fun hasConversations(chats: List<Chat>): Boolean =
   chats.any { chat ->
@@ -78,7 +59,8 @@ fun hasConversations(chats: List<Chat>): Boolean =
       is ChatInfo.Direct -> !c.contact.chatDeleted && !c.contact.isContactCard
       is ChatInfo.Group -> true
       is ChatInfo.ContactRequest -> false
-      is ChatInfo.ContactConnection -> false
+      // SimpleGo: the pending support request is shown in the list, not hidden behind the cards
+      is ChatInfo.ContactConnection -> c.contactConnection.pccConnId == SentinelSupport.pendingConnectionId.value
       is ChatInfo.InvalidJSON -> false
     }
   }
@@ -111,20 +93,17 @@ internal fun gradientPoints(aspectRatio: Float, scale: Float): GradientEndpoints
   )
 }
 
+// SimpleGo: graphite and gold instead of the blue gradients
 internal val lightStops = arrayOf(
-  0.0f to oklch(0.9219f, 0.0431f, 249.4f),
-  0.5f to oklch(0.9198f, 0.0471f, 240.7f),
-  0.9f to oklch(0.9772f, 0.0358f, 196.6f),
-  0.95f to oklch(0.9829f, 0.0104f, 70.0f),
-  1.0f to oklch(0.9886f, 0.0272f, 99.1f)
+  0.0f to Color(0xFFFFFFFF),
+  0.6f to Color(0xFFFBF6E8),
+  1.0f to Color(0xFFEFE2BC)
 )
 
 internal val darkStops = arrayOf(
-  0.4f to oklch(0.1578f, 0.0609f, 267.3f),
-  0.72f to oklch(0.4729f, 0.1574f, 267.3f),
-  0.9f to oklch(0.9024f, 0.0760f, 202.8f),
-  0.95f to oklch(0.9384f, 0.0354f, 65.0f),
-  1.0f to oklch(0.9744f, 0.0370f, 88.4f)
+  0.0f to Color(0xFF111113),
+  0.6f to Color(0xFF1E1B13),
+  1.0f to Color(0xFF3A3018)
 )
 
 private fun Modifier.maxHeightByWidthRatio(ratio: Float) = layout { measurable, constraints ->
@@ -237,7 +216,18 @@ fun OnboardingCardView(
 }
 
 @Composable
-private fun PageHeader(title: String, isLandscape: Boolean, onBack: (() -> Unit)? = null) {
+private fun PageHeader(title: String, isLandscape: Boolean, onBack: (() -> Unit)? = null, wordmark: Boolean = false) {
+  if (wordmark) {
+    // SimpleGo: the wordmark of the setup's welcome screen, centred; this page has no back button
+    Text(
+      title,
+      style = TextStyle(fontFamily = SpaceGrotesk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp, color = SentinelGold),
+      maxLines = 1,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF)
+    )
+    return
+  }
   val color = if (onBack != null) MaterialTheme.colors.primary else Color.Transparent
   val baseStyle = MaterialTheme.typography.h1
   val titleView = @Composable {
@@ -322,11 +312,12 @@ private fun CardPair(
 private fun OnboardingPageLayout(
   title: String,
   onBack: (() -> Unit)? = null,
+  wordmark: Boolean = false,
   cards: @Composable (isLandscape: Boolean) -> Unit
 ) {
   val isLandscape = appPlatform.isDesktop || windowOrientation() == WindowOrientation.LANDSCAPE
   Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-    PageHeader(title = title, isLandscape = isLandscape, onBack = onBack)
+    PageHeader(title = title, isLandscape = isLandscape, onBack = onBack, wordmark = wordmark)
     Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = DEFAULT_PADDING)) {
       cards(isLandscape)
     }
@@ -360,7 +351,7 @@ fun ConnectOnboardingView() {
       userScrollEnabled = !appPlatform.isDesktop
     ) { page ->
       when (page) {
-        0 -> OnboardingPageLayout(title = stringResource(MR.strings.talk_to_someone)) { isLandscape ->
+        0 -> OnboardingPageLayout(title = "SimpleGo", wordmark = true) { isLandscape ->
           CardPair(isLandscape, CARD_HEIGHT_RATIO,
             card1 = {
               OnboardingCardView(
@@ -413,8 +404,8 @@ fun ConnectOnboardingView() {
                 imageName = MR.images.card_create_your_public_address_alpha,
                 imageNameLight = MR.images.card_create_your_public_address_alpha_light,
                 icon = MR.images.ic_qr_code,
-                title = stringResource(if (chatModel.userAddress.value != null) MR.strings.your_public_address else MR.strings.create_your_public_address),
-                subtitle = stringResource(MR.strings.for_anyone_to_reach_you),
+                title = stringResource(if (chatModel.userAddress.value != null) MR.strings.sx_address_card_yours else MR.strings.sx_address_card_create),
+                subtitle = stringResource(MR.strings.sx_address_card_subtitle),
                 labelHeightRatio = 0.195f,
                 onClick = cardClickOverride ?: {
                   ModalManager.start.showModalCloseable { close ->
@@ -429,24 +420,10 @@ fun ConnectOnboardingView() {
     }
   }
 
-  val getStakeBannerDismissed = remember { appPrefs.getStakeBannerDismissed.state }
-  val showGetStakeBanner = chatModel.bannerSlotFree(ChatListBanner.GetStake) && crowdfundingAvailable() && !getStakeBannerDismissed.value
-  // on desktop the pages span the window, but the banner keeps the width it has in the chat list
-  val bannerMaxWidth = if (appPlatform.isDesktop) DEFAULT_START_MODAL_WIDTH * fontSizeSqrtMultiplier else Dp.Unspecified
   val content = @Composable {
     Column(Modifier.fillMaxSize()) {
       Box(Modifier.weight(1f).fillMaxWidth()) {
         pager()
-      }
-      if (showGetStakeBanner) {
-        SideEffect { chatModel.chatListBanner = ChatListBanner.GetStake }
-        Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = bannerMaxWidth).padding(start = DEFAULT_PADDING, end = DEFAULT_PADDING, bottom = 8.dp)) {
-          GetStakeBanner(
-            showDismiss = false,
-            onTap = cardClickOverride ?: { openGetStake(if (appPlatform.isDesktop) ModalManager.center else ModalManager.start) },
-            onDismiss = {}
-          )
-        }
       }
     }
   }

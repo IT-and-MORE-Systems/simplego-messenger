@@ -76,23 +76,7 @@ fun ModalData.NewChatView(rh: RemoteHostInfo?, selection: NewChatOption, showQRC
       if (chatModel.showingInvitation.value != null && ModalManager.start.openModalCount() <= 1) {
         val conn = contactConnection.value
         if (chatModel.showingInvitation.value?.connChatUsed == false && conn != null) {
-          AlertManager.shared.showAlertDialog(
-            title = generalGetString(MR.strings.keep_unused_invitation_question),
-            text = generalGetString(MR.strings.you_can_view_invitation_link_again),
-            confirmText = generalGetString(MR.strings.delete_verb),
-            dismissText = generalGetString(MR.strings.keep_invitation_link),
-            destructive = true,
-            onConfirm = {
-              withBGApi {
-                val chatInfo = ChatInfo.ContactConnection(conn)
-                controller.deleteChat(Chat(remoteHostId = rh?.remoteHostId, chatInfo = chatInfo, chatItems = listOf()))
-                if (chatModel.chatId.value == chatInfo.id) {
-                  chatModel.chatId.value = null
-                  ModalManager.start.closeModals()
-                }
-              }
-            }
-          )
+          askKeepUnusedInvitation(rh?.remoteHostId, conn)
         }
         chatModel.showingInvitation.value = null
       }
@@ -194,6 +178,27 @@ private fun PrepareAndInviteView(rhId: Long?, contactConnection: MutableState<Pe
   }
 }
 
+// SimpleGo: shared with the one-time link of the GO button (SimpleGoLinkBoard)
+fun askKeepUnusedInvitation(rhId: Long?, conn: PendingContactConnection) {
+  AlertManager.shared.showAlertDialog(
+    title = generalGetString(MR.strings.keep_unused_invitation_question),
+    text = generalGetString(MR.strings.you_can_view_invitation_link_again),
+    confirmText = generalGetString(MR.strings.delete_verb),
+    dismissText = generalGetString(MR.strings.keep_invitation_link),
+    destructive = true,
+    onConfirm = {
+      withBGApi {
+        val chatInfo = ChatInfo.ContactConnection(conn)
+        controller.deleteChat(Chat(remoteHostId = rhId, chatInfo = chatInfo, chatItems = listOf()))
+        if (chatModel.chatId.value == chatInfo.id) {
+          chatModel.chatId.value = null
+          ModalManager.start.closeModals()
+        }
+      }
+    }
+  )
+}
+
 @Composable
 private fun CreatingLinkProgressView() {
   DefaultProgressView(stringResource(MR.strings.creating_link))
@@ -230,8 +235,7 @@ private fun ProfilePickerOption(
   disabled: Boolean,
   onSelected: () -> Unit,
   image: @Composable () -> Unit,
-  onInfo: (() -> Unit)? = null,
-  badge: LocalBadge? = null
+  onInfo: (() -> Unit)? = null
 ) {
   Row(
     Modifier
@@ -244,7 +248,7 @@ private fun ProfilePickerOption(
   ) {
     image()
     TextIconSpaced(false)
-    NameWithBadge(title, badge, Modifier.align(Alignment.CenterVertically))
+    Text(title, Modifier.align(Alignment.CenterVertically))
     if (onInfo != null) {
       Spacer(Modifier.padding(6.dp))
       Column(Modifier
@@ -299,8 +303,9 @@ fun ActiveProfilePicker(
   val selectedProfile by remember { chatModel.currentUser }
   val searchTextOrPassword = rememberSaveable { search }
   // Intentionally don't use derivedStateOf in order to NOT change an order after user was selected
+  // SimpleGo: one chat profile only, no switching and no hidden profiles
   val filteredProfiles = remember(searchTextOrPassword.value) {
-    filteredProfiles(chatModel.users.map { it.user }.sortedBy { !it.activeUser }, searchTextOrPassword.value)
+    filteredProfiles(chatModel.users.map { it.user }.filter { it.activeUser }, searchTextOrPassword.value)
   }
 
   var progressByTimeout by rememberSaveable { mutableStateOf(false) }
@@ -366,8 +371,7 @@ fun ActiveProfilePicker(
           }
         }
       },
-        image = { ProfileImage(size = 42.dp, image = user.image) },
-        badge = user.profile.localBadge
+        image = { ProfileImage(size = 42.dp, image = user.image) }
     )
   }
 
@@ -483,6 +487,13 @@ private fun InviteView(rhId: Long?, connLinkInvitation: CreatedConnLink, contact
     Spacer(Modifier.height(10.dp))
   }
 
+  // SimpleGo: what a one-time link is, as in the menu
+  Text(
+    stringResource(MR.strings.sx_menu_one_time_link_desc),
+    Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF),
+    style = MaterialTheme.typography.body1
+  )
+
   if (onboarding) {
     Text(
       stringResource(MR.strings.onboarding_send_1_time_link),
@@ -534,7 +545,7 @@ private fun InviteView(rhId: Long?, connLinkInvitation: CreatedConnLink, contact
             val search = rememberSaveable { mutableStateOf("") }
             ModalView(
               { close() },
-              showSearch = true,
+              showSearch = false, // SimpleGo: no search for hidden profiles
               searchAlwaysVisible = true,
               onSearchValueChanged = { search.value = it },
               content = {
@@ -675,11 +686,6 @@ private fun PasteLinkView(rhId: Long?, pastedLink: MutableState<String>, showQRC
       val str = clipboard.getText()?.text ?: return@SectionItemView
       when (val target = strConnectTarget(str.trim())) {
         is ConnectTarget.Link -> {
-          pastedLink.value = target.text
-          showQRCodeScanner.value = false
-          withBGApi { connect(rhId, target.text, close) { pastedLink.value = "" } }
-        }
-        is ConnectTarget.Name -> {
           pastedLink.value = target.text
           showQRCodeScanner.value = false
           withBGApi { connect(rhId, target.text, close) { pastedLink.value = "" } }
@@ -828,7 +834,6 @@ fun strIsSimplexLink(str: String): Boolean {
 
 sealed class ConnectTarget {
   class Link(val text: String, val linkType: SimplexLinkType, val linkText: String) : ConnectTarget()
-  class Name(val text: String, val nameInfo: SimplexNameInfo) : ConnectTarget()
 }
 
 fun strConnectTarget(str: String): ConnectTarget? {
@@ -838,11 +843,6 @@ fun strConnectTarget(str: String): ConnectTarget? {
     val fmt = links[0].format as Format.SimplexLink
     val text = if (fmt.showText != null) fmt.simplexUri else links[0].text
     return ConnectTarget.Link(text, fmt.linkType, fmt.simplexLinkText)
-  }
-  if (links.isEmpty()) {
-    val nameFt = parsedMd.firstOrNull { it.format is Format.SimplexName }
-    val nameInfo = (nameFt?.format as? Format.SimplexName)?.nameInfo
-    if (nameFt != null && nameInfo != null) return ConnectTarget.Name(nameFt.text, nameInfo)
   }
   return null
 }

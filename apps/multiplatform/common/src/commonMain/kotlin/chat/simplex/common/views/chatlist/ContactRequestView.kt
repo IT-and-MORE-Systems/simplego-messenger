@@ -20,6 +20,11 @@ import chat.simplex.res.*
 
 @Composable
 fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
+  // SimpleGo: the row of the chat list design
+  if (LocalSentinelChatRows.current) {
+    SentinelContactRequestRow(contactRequest)
+    return
+  }
   Row {
     ChatInfoImage(contactRequest, size = 72.dp * fontSizeSqrtMultiplier)
     Column(
@@ -27,9 +32,8 @@ fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
         .padding(start = 8.dp, end = 8.sp.toDp())
         .weight(1F)
     ) {
-      NameWithBadge(
+      Text(
         contactRequest.chatViewName,
-        contactRequest.nameBadge,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = MaterialTheme.typography.h3,

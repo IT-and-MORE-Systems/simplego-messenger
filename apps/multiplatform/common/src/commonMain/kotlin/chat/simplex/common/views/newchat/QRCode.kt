@@ -25,8 +25,7 @@ fun SimpleXCreatedLinkQRCode(
   short: Boolean,
   modifier: Modifier = Modifier,
   padding: PaddingValues = PaddingValues(horizontal = DEFAULT_PADDING * 2f, vertical = DEFAULT_PADDING_HALF),
-  tintColor: Color = Color(0xff062d56),
-  withLogo: Boolean = true,
+  tintColor: Color = SentinelOnGold,
   onShare: (() -> Unit)? = null,
 ) {
   QRCode(
@@ -35,7 +34,6 @@ fun SimpleXCreatedLinkQRCode(
     modifier,
     padding,
     tintColor,
-    withLogo,
     onShare,
   )
 }
@@ -45,8 +43,7 @@ fun SimpleXLinkQRCode(
   connReq: String,
   modifier: Modifier = Modifier,
   padding: PaddingValues = PaddingValues(horizontal = DEFAULT_PADDING * 2f, vertical = DEFAULT_PADDING_HALF),
-  tintColor: Color = Color(0xff062d56),
-  withLogo: Boolean = true,
+  tintColor: Color = SentinelOnGold,
   onShare: (() -> Unit)? = null,
 ) {
   QRCode(
@@ -55,7 +52,6 @@ fun SimpleXLinkQRCode(
     modifier,
     padding,
     tintColor,
-    withLogo,
     onShare,
   )
 }
@@ -68,17 +64,14 @@ fun QRCode(
   small: Boolean = false,
   modifier: Modifier = Modifier,
   padding: PaddingValues = PaddingValues(horizontal = DEFAULT_PADDING * 2f, vertical = DEFAULT_PADDING_HALF),
-  tintColor: Color = Color(0xff062d56),
-  withLogo: Boolean = true,
+  tintColor: Color = SentinelOnGold,
   onShare: (() -> Unit)? = null,
 ) {
   val scope = rememberCoroutineScope()
-  val logoSize = if (small) 0.21f else 0.16f
   val errorLevel = if (small) QrCode.ErrorLevel.M else QrCode.ErrorLevel.L
   val fixedQRCode = LocalFixedQRCode.current
-  val qr = remember(connReq, tintColor, withLogo) {
+  val qr = remember(connReq, tintColor) {
     (fixedQRCode ?: qrCodeBitmap(connReq, 1024, errorLevel)).replaceColor(Color.Black.toArgb(), tintColor.toArgb())
-      .let { if (withLogo) it.addLogo(logoSize) else it }
   }
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Image(
@@ -93,7 +86,6 @@ fun QRCode(
         .clickable {
           scope.launch {
             val image = qrCodeBitmap(connReq, 1024, errorLevel).replaceColor(Color.Black.toArgb(), tintColor.toArgb())
-              .let { if (withLogo) it.addLogo(logoSize) else it }
             val file = saveTempImageUncompressed(image, true)
             if (file != null) {
               shareFile("", CryptoFile.plain(file.absolutePath))

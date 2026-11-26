@@ -14,6 +14,8 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.views.chat.subscriberCountStr
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.helpers.*
+import chat.simplex.common.views.remote.GROUPS_ENABLED
+import chat.simplex.common.views.remote.showGroupLinkAsInvalidAlert
 import chat.simplex.res.*
 import kotlinx.coroutines.*
 
@@ -40,10 +42,13 @@ suspend fun planAndConnect(
         cleanup?.invoke()
         return CompletableDeferred(false)
       }
+      if (!GROUPS_ENABLED && (target.linkType == SimplexLinkType.group || target.linkType == SimplexLinkType.channel)) {
+        showGroupLinkAsInvalidAlert()
+        cleanup?.invoke()
+        return CompletableDeferred(false)
+      }
     }
-    // A SimplexName falls through to apiConnectPlan, which resolves it on the
-    // core (the /_connect plan command accepts a name target, not only a link).
-    is ConnectTarget.Name, null -> {}
+    null -> {}
   }
   connectProgressManager.cancelConnectProgress()
   val inProgress = mutableStateOf(true)
@@ -78,7 +83,13 @@ private suspend fun planAndConnectTask(
   connectProgressManager.stopConnectProgress()
   if (!inProgress.value) { return completable }
   if (result != null) {
-    val (connectionLink, planSimplexName, otherSimplexName, connectionPlan) = result
+    val (connectionLink, planSimplexName, otherSimplexName_, connectionPlan) = result
+    if (!GROUPS_ENABLED && joinsGroup(connectionPlan)) {
+      showGroupLinkAsInvalidAlert()
+      cleanup()
+      return completable
+    }
+    val otherSimplexName = otherSimplexName_?.takeIf { GROUPS_ENABLED || it.nameType != SimplexNameType.publicGroup }
     val target = strConnectTarget(shortOrFullLink.trim())
     val linkText = if (target is ConnectTarget.Link) "<br><br><u>${target.linkText}</u>" else ""
     // the name can also resolve to the other kind; its type picks the verb, its short form the label and target
@@ -405,6 +416,13 @@ private suspend fun planAndConnectTask(
   return completable
 }
 
+// Group and channel links, and someone else's business address, which creates a group on this side
+private fun joinsGroup(plan: ConnectionPlan): Boolean = when (plan) {
+  is ConnectionPlan.GroupLink -> true
+  is ConnectionPlan.ContactAddress -> (plan.contactAddressPlan as? ContactAddressPlan.Ok)?.contactSLinkData_?.business == true
+  else -> false
+}
+
 suspend fun connectViaUri(
   chatModel: ChatModel,
   rhId: Long?,
@@ -527,8 +545,6 @@ private fun showOpenKnownContactAlert(chatModel: ChatModel, rhId: Long?, close: 
         icon = contact.chatIconName
       )
     },
-    // the alert shows the badge inline, so it skips the long-expired (ExpiredOld) badge here too
-    profileBadge = if (contact.active && contact.profile.localBadge?.status != BadgeStatus.ExpiredOld) contact.profile.localBadge else null,
     nameCaption = planSimplexName?.shortStr,
     confirmText = generalGetString(if (contact.nextConnectPrepared) MR.strings.connect_plan_open_new_chat else MR.strings.connect_plan_open_chat),
     onConfirm = {
@@ -720,7 +736,6 @@ fun showPrepareContactAlert(
           else peerTypeIcon(contactShortLinkData.profile.peerType)
       )
     },
-    profileBadge = if (contactShortLinkData.localBadge?.status == BadgeStatus.ExpiredOld) null else contactShortLinkData.localBadge,
     nameCaption = planSimplexName?.shortStr,
     information = ownerVerificationMessage(ownerVerification),
     confirmText = generalGetString(MR.strings.connect_plan_open_new_chat),

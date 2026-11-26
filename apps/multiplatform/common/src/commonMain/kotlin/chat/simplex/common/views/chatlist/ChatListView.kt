@@ -39,13 +39,12 @@ import chat.simplex.common.ui.theme.*
 import SectionItemView
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.platform.*
-import chat.simplex.common.views.call.Call
 import chat.simplex.common.views.chat.item.*
 import chat.simplex.common.views.chat.topPaddingToContent
-import chat.simplex.common.views.badges.*
 import chat.simplex.common.views.newchat.*
 import chat.simplex.common.views.onboarding.*
 import chat.simplex.common.views.usersettings.*
+import chat.simplex.common.views.remote.GROUPS_ENABLED
 import chat.simplex.res.*
 import dev.icerock.moko.resources.ImageResource
 import dev.icerock.moko.resources.StringResource
@@ -62,63 +61,6 @@ sealed class ActiveFilter {
   data class PresetTag(val tag: PresetTagKind) : ActiveFilter()
   data class UserTag(val tag: ChatTag) : ActiveFilter()
   data object Unread: ActiveFilter()
-}
-
-private fun renewalPrice(): String? {
-  val badgeState = BadgeModel.badgeState.value ?: return null
-  val subscription = badgeState.subscription ?: return null
-  return BadgeStore.subscriptionPrice(badgeState.badgeType, subscription.planMonths)
-}
-
-private fun renewalFailure(): String {
-  val issueError = BadgeModel.badgeState.value?.issueError ?: return generalGetString(MR.strings.badges_renewal_failed_unknown)
-  return issueError.reason.text
-}
-
-@Composable
-private fun BadgeAlertBanner(title: String, subtitle: String, warning: Boolean = false) {
-  SupportSimpleXBanner(
-    title = title,
-    subtitle = subtitle,
-    warning = warning,
-    onTap = { ModalManager.start.showCustomModal(id = ModalViewId.BADGES) { close -> BadgesView(ModalManager.start, close) } },
-    onDismiss = { showBadgeAlertDismissAlert(title) }
-  )
-}
-
-private fun showBadgeAlertDismissAlert(title: String) {
-  AlertManager.shared.showAlertDialogButtonsColumn(
-    title = title,
-    buttons = {
-      Column {
-        SectionItemView({
-          AlertManager.shared.hideAlert()
-          withBGApi { chatModel.controller.ackBadgeAlert(snooze = true) }
-        }) {
-          Text(stringResource(MR.strings.badges_remind_me_later), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
-        }
-        SectionItemView({
-          AlertManager.shared.hideAlert()
-          withBGApi { chatModel.controller.ackBadgeAlert(snooze = false) }
-        }) {
-          Text(stringResource(MR.strings.badges_dismiss), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
-        }
-        SectionItemView({
-          AlertManager.shared.hideAlert()
-        }) {
-          Text(stringResource(MR.strings.cancel_verb), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
-        }
-      }
-    }
-  )
-}
-
-private fun showSupportSimpleXDismissAlert() {
-  AlertManager.shared.showAlertMsg(
-    title = generalGetString(MR.strings.badges_banner_title),
-    text = generalGetString(MR.strings.badges_banner_dismiss_message),
-    onConfirm = { appPrefs.supporterBannerShown.set(true) }
-  )
 }
 
 private fun showNewChatSheet(oneHandUI: State<Boolean>) {
@@ -240,15 +182,10 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
 
   LaunchedEffect(Unit) {
     if (noticesShown) return@LaunchedEffect
-    val showWhatsNew = shouldShowWhatsNew(chatModel)
-    val showUpdatedConditions = chatModel.conditions.value.conditionsAction?.shouldShowNotice ?: false
-    if (showWhatsNew || showUpdatedConditions) {
-      // Requested here, so that the country is known by the time the modal opens
-      platform.androidLoadPlayStoreCountry()
-      delay(1000L)
-      noticesShown = true
-      ModalManager.center.showCustomModal { close -> WhatsNewView(close = close, updatedConditions = showUpdatedConditions) }
-    }
+    // SimpleGo: no automatic What's New after updates; the call still records the current version
+    shouldShowWhatsNew(chatModel)
+    // SimpleGo: no "updated conditions" notice; the operators are off, the app uses only its
+    // built-in servers and accepts no operator conditions
   }
 
   if (appPlatform.isDesktop) {
@@ -263,7 +200,10 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
   val searchText = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
   val listState = rememberLazyListState(lazyListState.first, lazyListState.second)
   Box(Modifier.fillMaxSize()) {
-    if (oneHandUI.value) {
+    if (appPlatform.isAndroid) {
+      // SimpleGo: the chat list of the approved design, with the Start button and its menu
+      SentinelChatListScreen(listState)
+    } else if (oneHandUI.value) {
       ChatListWithLoadingScreen(searchText, listState)
       Column(Modifier.align(Alignment.BottomCenter)) {
         ChatListToolbar(
@@ -283,20 +223,12 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
           setPerformLA,
         )
       }
-      if (searchText.value.text.isEmpty() && !chatModel.desktopNoUserNoRemote && chatModel.chatRunning.value == true) {
+      if (!appPlatform.isAndroid && searchText.value.text.isEmpty() && !chatModel.desktopNoUserNoRemote && chatModel.chatRunning.value == true) {
         NewChatSheetFloatingButton(oneHandUI, stopped)
       }
     }
   }
 
-  if (searchText.value.text.isEmpty()) {
-    if (appPlatform.isDesktop && !oneHandUI.value) {
-      val call = remember { chatModel.activeCall }.value
-      if (call != null) {
-        ActiveCallInteractiveArea(call)
-      }
-    }
-  }
   if (appPlatform.isAndroid) {
     val wasAllowedToSetupNotifications = rememberSaveable { mutableStateOf(false) }
     val canEnableNotifications = remember { derivedStateOf { chatModel.chatRunning.value == true } }
@@ -304,13 +236,7 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
       SetNotificationsModeAdditions()
       LaunchedEffect(Unit) { wasAllowedToSetupNotifications.value = true }
     }
-    tryOrShowError("UserPicker", error = {}) {
-      UserPicker(
-        chatModel = chatModel,
-        userPickerState = userPickerState,
-        setPerformLA = AppLock::setPerformLA
-      )
-    }
+    // SimpleGo: no user picker; the menu of the Start button replaces it (SentinelStartArea)
   }
 }
 
@@ -518,8 +444,8 @@ private fun BoxScope.NewChatSheetFloatingButton(oneHandUI: State<Boolean>, stopp
       hoveredElevation = 0.dp,
       focusedElevation = 0.dp,
     ),
-    backgroundColor = if (!stopped) MaterialTheme.colors.primary else MaterialTheme.colors.secondary,
-    contentColor = Color.White
+    backgroundColor = if (!stopped) SentinelGold else MaterialTheme.colors.secondary,
+    contentColor = if (!stopped) SentinelOnGold else Color.White
   ) {
     Icon(painterResource(MR.images.ic_edit_filled), stringResource(MR.strings.add_contact_or_create_group), Modifier.size(22.dp * fontSizeSqrtMultiplier))
   }
@@ -531,13 +457,13 @@ private fun ConnectButton(text: String, onClick: () -> Unit) {
     onClick,
     shape = RoundedCornerShape(21.dp),
     colors = ButtonDefaults.textButtonColors(
-      backgroundColor = MaterialTheme.colors.primaryVariant
+      backgroundColor = SentinelGold
     ),
     elevation = null,
     contentPadding = PaddingValues(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF),
     modifier = Modifier.height(42.dp)
   ) {
-    Text(text, color = Color.White)
+    Text(text, color = SentinelOnGold)
   }
 }
 
@@ -569,10 +495,15 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
   if (stopped) {
     barButtons.add {
       IconButton(onClick = {
-        AlertManager.shared.showAlertMsg(
-          generalGetString(MR.strings.chat_is_stopped_indication),
-          generalGetString(MR.strings.you_can_start_chat_via_setting_or_by_restarting_the_app)
-        )
+        // SimpleGo: after a failed server check its own message, with "Erneut versuchen"
+        if (SentinelServerCheck.showsMessage(chatStopped = true, SentinelServerCheck.failed.value)) {
+          SentinelServerCheck.showMessage()
+        } else {
+          AlertManager.shared.showAlertMsg(
+            generalGetString(MR.strings.chat_is_stopped_indication),
+            generalGetString(MR.strings.you_can_start_chat_via_setting_or_by_restarting_the_app)
+          )
+        }
       }) {
         Icon(
           painterResource(MR.images.ic_report_filled),
@@ -590,21 +521,9 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
       }
     }
 
-    if (oneHandUI.value) {
+    if (oneHandUI.value && !appPlatform.isAndroid) {
       val sp16 = with(LocalDensity.current) { 16.sp.toDp() }
 
-      if (appPlatform.isDesktop && oneHandUI.value) {
-        val call = remember { chatModel.activeCall }
-        if (call.value != null) {
-          barButtons.add {
-            val c = call.value
-            if (c != null) {
-              ActiveCallInteractiveArea(c)
-              Spacer(Modifier.width(5.dp))
-            }
-          }
-        }
-      }
 
       barButtons.add {
         IconButton(
@@ -615,14 +534,14 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
           Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-              .background(MaterialTheme.colors.primary, shape = CircleShape)
+              .background(SentinelGold, shape = CircleShape)
               .size(33.dp * fontSizeSqrtMultiplier)
           ) {
             Icon(
               painterResource(MR.images.ic_edit_filled),
               stringResource(MR.strings.add_contact_or_create_group),
               Modifier.size(sp16),
-              tint = Color.White
+              tint = SentinelOnGold
             )
           }
         }
@@ -633,6 +552,24 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
   val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
   val canScrollToZero = remember { derivedStateOf { listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0 } }
+  val showServersSummary = {
+    ModalManager.start.closeModals()
+    val summary = serversSummary.value
+    ModalManager.start.showModalCloseable(
+      endButtons = {
+        // SimpleGo: no share button on Android, it would export the server addresses
+        if (summary != null && !appPlatform.isAndroid) {
+          ShareButton {
+            val json = Json {
+              prettyPrint = true
+            }
+            val text = json.encodeToString(PresentedServersSummary.serializer(), summary)
+            clipboard.shareText(text)
+          }
+        }
+      }
+    ) { ServersSummaryView(chatModel.currentRemoteHost.value, serversSummary) }
+  }
   DefaultAppBar(
     navigationButton = {
       if (chatModel.users.isEmpty() && !chatModel.desktopNoUserNoRemote) {
@@ -659,25 +596,7 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
             color = MaterialTheme.colors.onBackground,
             fontWeight = FontWeight.SemiBold,
           )
-          SubscriptionStatusIndicator(
-            click = {
-              ModalManager.start.closeModals()
-              val summary = serversSummary.value
-              ModalManager.start.showModalCloseable(
-                endButtons = {
-                  if (summary != null) {
-                    ShareButton {
-                      val json = Json {
-                        prettyPrint = true
-                      }
-                      val text = json.encodeToString(PresentedServersSummary.serializer(), summary)
-                      clipboard.shareText(text)
-                    }
-                  }
-                }
-              ) { ServersSummaryView(chatModel.currentRemoteHost.value, serversSummary) }
-            }
-          )
+          SubscriptionStatusIndicator(click = showServersSummary)
         }
       }
     },
@@ -793,17 +712,13 @@ private fun ToggleFilterEnabledButton() {
   }
 }
 
-@Composable
-expect fun ActiveCallInteractiveArea(call: Call)
-
 fun connectIfOpenedViaUri(rhId: Long?, uri: String, chatModel: ChatModel) {
   Log.d(TAG, "connectIfOpenedViaUri: opened via link")
   if (chatModel.currentUser.value == null) {
     chatModel.appOpenUrl.value = rhId to uri
   } else if (isAppLink(uri)) {
     // branched on the scheme before the connection dispatch, which an app link must never reach
-    // an app link must not tear down a redemption in flight
-    if (!isBadgeLinkIssuing()) openAppLink(rhId, uri)
+    openAppLink(uri)
   } else {
     withBGApi {
       chatModel.appOpenUrlConnecting.value = true
@@ -815,7 +730,6 @@ fun connectIfOpenedViaUri(rhId: Long?, uri: String, chatModel: ChatModel) {
 // the app's own scheme, for every link that is not a connection link, which stays on simplex:
 internal const val appLinkScheme = "simplexchat"
 internal const val connectionLinkScheme = "simplex"
-private const val badgeLinkPath = "/badge/code/"
 
 // the prefix of the raw text, not a parsed URI: a link that does not parse is still an app link
 fun isAppLink(uri: String): Boolean =
@@ -825,20 +739,15 @@ fun isConnectionLink(uri: String): Boolean =
   uri.startsWith("$connectionLinkScheme:", ignoreCase = true)
 
 // a link type added in a later version reaches this build too, so an unknown path asks for an update
-private fun openAppLink(rhId: Long?, uri: String) {
-  // a link that does not parse is dropped, as iOS never receives one; one that parses without
-  // a path, such as simplexchat:badge/code/X, is an unknown link on both platforms
-  val parsed = uriCreateOrNull(uri) ?: return
-  val path = parsed.path ?: ""
-  if (path.startsWith(badgeLinkPath)) {
-    openBadgeLink(rhId, path.removePrefix(badgeLinkPath))
-  } else {
-    AlertManager.shared.showAlertMsg(title = generalGetString(MR.strings.app_link_not_supported))
-  }
+private fun openAppLink(uri: String) {
+  // a link that does not parse is dropped, as iOS never receives one; any app link that parses
+  // has no known path in this build, so it is an unknown link that asks for an update
+  uriCreateOrNull(uri) ?: return
+  AlertManager.shared.showAlertMsg(title = generalGetString(MR.strings.app_link_not_supported))
 }
 
 @Composable
-private fun ChatListSearchBar(listState: LazyListState, searchText: MutableState<TextFieldValue>, searchShowingSimplexLink: MutableState<Boolean>, searchChatFilteredBySimplexLink: MutableState<Set<String>>, connectNameCandidate: MutableState<String?>) {
+private fun ChatListSearchBar(listState: LazyListState, searchText: MutableState<TextFieldValue>, searchShowingSimplexLink: MutableState<Boolean>, searchChatFilteredBySimplexLink: MutableState<Set<String>>) {
   Box {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       val focusRequester = remember { FocusRequester() }
@@ -893,41 +802,20 @@ private fun ChatListSearchBar(listState: LazyListState, searchText: MutableState
               searchText.value = searchText.value.copy(target.linkText, selection = TextRange.Zero)
               searchShowingSimplexLink.value = true
               searchChatFilteredBySimplexLink.value = emptySet()
-              connectNameCandidate.value = null
               connect(target.text, searchChatFilteredBySimplexLink) { searchText.value = TextFieldValue() }
-            } else {
-              val candidate = nameSearchCandidate(it.trim())
-              connectNameCandidate.value = candidate
-              if (candidate != null) {
-                // clear the previous match immediately so the list falls back to text search during the debounce,
-                // instead of showing a stale filtered chat while the new search runs
-                searchChatFilteredBySimplexLink.value = emptySet()
-                // resolve the name locally on each keystroke, debounced; collectLatest cancels the in-flight
-                // search when the next keystroke arrives. A bare name can be a contact or a channel, so search
-                // both and filter every known chat found; drop the row only when both types are already known.
-                delay(NAME_SEARCH_DEBOUNCE_MS)
-                val rhId = chatModel.remoteHostId()
-                val inProgress = mutableStateOf(false) // background search: no spinner, no error alerts
-                val targets = if (candidate.startsWith("@") || candidate.startsWith("#")) listOf(candidate) else listOf("@$candidate", "#$candidate")
-                val ids = targets.mapNotNull { name ->
-                  knownChatId(rhId, chatModel.controller.apiConnectPlan(rhId, name, PlanResolveMode.PRMNever, inProgress = inProgress))
+            } else if (!searchShowingSimplexLink.value || it.isEmpty()) {
+              if (it.isNotEmpty()) {
+                focusRequester.requestFocus()
+              } else {
+                if (!chatModel.appOpenUrlConnecting.value) {
+                  connectProgressManager.cancelConnectProgress()
                 }
-                searchChatFilteredBySimplexLink.value = ids.toSet()
-                if (ids.size == targets.size) connectNameCandidate.value = null
-              } else if (!searchShowingSimplexLink.value || it.isEmpty()) {
-                if (it.isNotEmpty()) {
-                  focusRequester.requestFocus()
-                } else {
-                  if (!chatModel.appOpenUrlConnecting.value) {
-                    connectProgressManager.cancelConnectProgress()
-                  }
-                  if (listState.layoutInfo.totalItemsCount > 0) {
-                    listState.scrollToItem(0)
-                  }
+                if (listState.layoutInfo.totalItemsCount > 0) {
+                  listState.scrollToItem(0)
                 }
-                searchShowingSimplexLink.value = false
-                searchChatFilteredBySimplexLink.value = emptySet()
               }
+              searchShowingSimplexLink.value = false
+              searchChatFilteredBySimplexLink.value = emptySet()
             }
           }
       }
@@ -1003,12 +891,6 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
   val oneHandUI = remember { appPrefs.oneHandUI.state }
   val oneHandUICardShown = remember { appPrefs.oneHandUICardShown.state }
   val addressCreationCardShown = remember { appPrefs.addressCreationCardShown.state }
-  val supporterBannerShown = remember { appPrefs.supporterBannerShown.state }
-  val supporterBannerTapped = remember { appPrefs.supporterBannerTapped.state }
-  val getStakeBannerTapped = remember { appPrefs.getStakeBannerTapped.state }
-  val getStakeBannerDismissed = remember { appPrefs.getStakeBannerDismissed.state }
-  // read here rather than in the LazyColumn: it launches an effect, so it needs a composable scope
-  val crowdfunding = crowdfundingAvailable()
   val activeFilter = remember { chatModel.activeChatTagFilter }
 
   LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
@@ -1038,7 +920,6 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
   // val chats by remember(search, showUnreadAndFavorites) { derivedStateOf { filteredChats(showUnreadAndFavorites, search, allChats.toList()) } }
   val searchShowingSimplexLink = remember { mutableStateOf(false) }
   val searchChatFilteredBySimplexLink = remember { mutableStateOf<Set<String>>(emptySet()) }
-  val connectNameCandidate = remember { mutableStateOf<String?>(null) }
   val chats = filteredChats(searchShowingSimplexLink, searchChatFilteredBySimplexLink, searchText.value.text, allChats.value.toList(), activeFilter.value)
   val topPaddingToContent = topPaddingToContent(false)
   val blankSpaceSize = if (oneHandUI.value) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + AppBarHeight * fontSizeSqrtMultiplier else topPaddingToContent
@@ -1071,85 +952,22 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
         if (oneHandUI.value) {
           Column(Modifier.consumeWindowInsets(WindowInsets.navigationBars).consumeWindowInsets(PaddingValues(bottom = AppBarHeight))) {
             Divider()
-            // bottom toolbar: search bar below, so on desktop the connect row goes below the tags
-            TagsOrConnectByName(searchText, connectNameCandidate) { candidate ->
-              TagsView(searchText)
-              Divider()
-              ConnectByNameRow(candidate, searchText, connectNameCandidate, close = null)
-            }
-            ChatListSearchBar(listState, searchText, searchShowingSimplexLink, searchChatFilteredBySimplexLink, connectNameCandidate)
+            TagsView(searchText)
+            ChatListSearchBar(listState, searchText, searchShowingSimplexLink, searchChatFilteredBySimplexLink)
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
           }
         } else {
-          ChatListSearchBar(listState, searchText, searchShowingSimplexLink, searchChatFilteredBySimplexLink, connectNameCandidate)
-          // top toolbar: search bar above, so on desktop the connect row goes above the tags
-          TagsOrConnectByName(searchText, connectNameCandidate) { candidate ->
-            ConnectByNameRow(candidate, searchText, connectNameCandidate, close = null)
-            Divider()
-            TagsView(searchText)
-          }
+          ChatListSearchBar(listState, searchText, searchShowingSimplexLink, searchChatFilteredBySimplexLink)
+          TagsView(searchText)
           Divider()
         }
       }
     }
-    if (!oneHandUICardShown.value) {
+    // SimpleGo: no upstream hint cards on Android: the toolbar position is not offered as a
+    // feature, and the one-time link is in the "Start" menu
+    if (!oneHandUICardShown.value && !appPlatform.isAndroid) {
       item {
         ToggleChatListCard()
-      }
-    }
-    // one slot: an alert about a badge the user paid for outranks the pitch to get one
-    val alert = bannerBadgeAlert()
-    if (alert != null) {
-      item {
-        SideEffect { chatModel.chatListBanner = ChatListBanner.BadgeAlert }
-        Box(Modifier.zIndex(1f).padding(16.dp)) {
-          when (alert.kind) {
-            is BadgeAlertKind.SupportEnded ->
-              BadgeAlertBanner(stringResource(MR.strings.badges_support_ended), String.format(stringResource(MR.strings.badges_support_ended_on), alert.dateText))
-            is BadgeAlertKind.IssueFailed ->
-              BadgeAlertBanner(stringResource(MR.strings.badges_renewal_failed), renewalFailure(), warning = true)
-            is BadgeAlertKind.SubscriptionEnded ->
-              BadgeAlertBanner(stringResource(MR.strings.badges_subscription_ended_title), String.format(stringResource(MR.strings.badges_subscription_ended_on), alert.dateText))
-            is BadgeAlertKind.PaymentIssue ->
-              BadgeAlertBanner(stringResource(MR.strings.badges_payment_problem_title), stringResource(MR.strings.badges_payment_problem_subtitle), warning = true)
-            is BadgeAlertKind.SubscriptionCancelled ->
-              BadgeAlertBanner(stringResource(MR.strings.badges_subscription_cancelled_title), String.format(stringResource(MR.strings.badges_stays_until), alert.dateText))
-            is BadgeAlertKind.RenewalApproaching -> {
-              val price = renewalPrice()
-              if (price != null) {
-                BadgeAlertBanner(stringResource(MR.strings.badges_renews_soon), String.format(stringResource(MR.strings.badges_renews_on_for), alert.dateText, price))
-              } else {
-                BadgeAlertBanner(stringResource(MR.strings.badges_renews_soon), String.format(stringResource(MR.strings.badges_renews_on), alert.dateText))
-              }
-            }
-            is BadgeAlertKind.PrepaidEnding, is BadgeAlertKind.Unknown -> {}
-          }
-        }
-      }
-    } else if (chatModel.bannerSlotFree(ChatListBanner.BadgePitch) && !supporterBannerShown.value && noShownBadge() && chatModel.chats.value.size > 3) {
-      item {
-        SideEffect { chatModel.chatListBanner = ChatListBanner.BadgePitch }
-        Box(Modifier.zIndex(1f).padding(16.dp)) {
-          SupportSimpleXBanner(
-            showDismiss = supporterBannerTapped.value,
-            onTap = {
-              appPrefs.supporterBannerTapped.set(true)
-              ModalManager.start.showCustomModal(id = ModalViewId.BADGES) { close -> BadgesView(ModalManager.start, close) }
-            },
-            onDismiss = ::showSupportSimpleXDismissAlert
-          )
-        }
-      }
-    } else if (chatModel.bannerSlotFree(ChatListBanner.GetStake) && crowdfunding && !getStakeBannerDismissed.value) {
-      item {
-        SideEffect { chatModel.chatListBanner = ChatListBanner.GetStake }
-        Box(Modifier.zIndex(1f).padding(16.dp)) {
-          GetStakeBanner(
-            showDismiss = getStakeBannerTapped.value && chatModel.chats.value.isNotEmpty(),
-            onTap = { openGetStake(ModalManager.start) },
-            onDismiss = { appPrefs.getStakeBannerDismissed.set(true) }
-          )
-        }
       }
     }
     itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
@@ -1158,7 +976,7 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
       } }
       ChatListNavLinkView(chat, nextChatSelected)
     }
-    if (!addressCreationCardShown.value) {
+    if (!addressCreationCardShown.value && !appPlatform.isAndroid) {
       item {
         ChatListFeatureCards()
       }
@@ -1187,105 +1005,6 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
 
   LaunchedEffect(activeFilter.value) {
     searchText.value = TextFieldValue("")
-  }
-}
-
-// Default top-level part used to complete a bare name typed in the search field (search field only;
-// the message parser and the wire format are unchanged).
-private const val DEFAULT_NAME_TLD = "testing"
-// Shortest name that offers the button, so it is discoverable but does not flash on short prefixes.
-private const val MIN_NAME_LENGTH = 5
-// Wait this long after the last keystroke before the local name search runs.
-internal const val NAME_SEARCH_DEBOUNCE_MS = 300L
-
-private val nameLabelRegex = Regex("[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*")
-private fun isNameLabel(s: String): Boolean = s.length in 1..63 && nameLabelRegex.matches(s)
-
-// On-device candidate for connecting by SimpleX name: the string sent to the core to resolve it.
-// Mirrors the domain grammar (nameLabelP/mkDomain in SimplexName.hs): an optional @/# prefix, then
-// dot-separated ASCII labels; a dotless word is completed with the default top-level part. Returns
-// the string to send (keeping @/# so the type is preserved), or null when the text is not a name.
-internal fun nameSearchCandidate(str: String): String? {
-  val text = str.trim()
-  val prefix = text.firstOrNull()?.takeIf { it == '@' || it == '#' }
-  val core = if (prefix != null) text.substring(1) else text
-  val labels = core.split(".")
-  if (core.isEmpty() || labels.any { !isNameLabel(it) }) return null
-  return when {
-    labels.size > 1 -> text                                            // already has a top-level part
-    core.length >= MIN_NAME_LENGTH -> "${prefix ?: ""}$core.$DEFAULT_NAME_TLD"
-    else -> null
-  }
-}
-
-// The chat id a local (PRMNever) search resolved to — a contact, a business, or a channel — or null on a miss.
-// The core returns the correct type for @ vs # (getContactToConnect / type-filtered getGroupToConnect), so no
-// client-side type check is needed.
-internal suspend fun knownChatId(rhId: Long?, result: ConnectionPlanResult?): String? = when (val plan = result?.connectionPlan) {
-  is ConnectionPlan.ContactAddress -> (plan.contactAddressPlan as? ContactAddressPlan.Known)?.contact?.let { contact ->
-    // a name-resolved chat may be prepared in the store but not yet listed, so add it (as the tap path does)
-    if (chatModel.getContactChat(contact.contactId) == null) {
-      chatModel.chatsContext.addChat(Chat(remoteHostId = rhId, chatInfo = ChatInfo.Direct(contact), chatItems = emptyList()))
-    }
-    contact.id
-  }
-  is ConnectionPlan.GroupLink -> (when (val g = plan.groupLinkPlan) {
-    is GroupLinkPlan.Known -> g.groupInfo
-    is GroupLinkPlan.OwnLink -> g.groupInfo
-    else -> null
-  })?.let { gInfo ->
-    if (chatModel.getGroupChat(gInfo.groupId) == null) {
-      chatModel.chatsContext.addChat(Chat(remoteHostId = rhId, chatInfo = ChatInfo.Group(gInfo, groupChatScope = null), chatItems = emptyList()))
-    }
-    gInfo.id
-  }
-  else -> null
-}
-
-// The list tags and the connect-by-name row share one slot. When there is no name, the tags show; on
-// mobile the row replaces the tags while shown. On desktop both show, arranged by the caller (which
-// knows whether the search bar is above or below), passed as desktopView.
-@Composable
-private fun TagsOrConnectByName(
-  searchText: MutableState<TextFieldValue>,
-  connectNameCandidate: MutableState<String?>,
-  desktopView: @Composable (candidate: String) -> Unit,
-) {
-  val candidate = connectNameCandidate.value
-  when {
-    candidate == null -> TagsView(searchText)
-    !appPlatform.isDesktop -> ConnectByNameRow(candidate, searchText, connectNameCandidate, close = null)
-    else -> desktopView(candidate)
-  }
-}
-
-@Composable
-internal fun ConnectByNameRow(name: String, searchText: MutableState<TextFieldValue>, connectNameCandidate: MutableState<String?>, close: (() -> Unit)?) {
-  val view = LocalMultiplatformView()
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .clickable {
-        hideKeyboard(view)
-        withBGApi {
-          planAndConnect(
-            chatModel.remoteHostId(),
-            name,
-            close = close,
-            cleanup = {
-              searchText.value = TextFieldValue()
-              connectNameCandidate.value = null
-            },
-          )
-        }
-      }
-      .padding(vertical = DEFAULT_PADDING_HALF),
-    verticalAlignment = Alignment.CenterVertically
-  ) {
-    // icon and text aligned with the search bar's icon and text (same paddings and icon size)
-    val icon = if (name.startsWith("@")) MR.images.ic_at else MR.images.ic_tag
-    Icon(painterResource(icon), null, Modifier.padding(start = DEFAULT_PADDING, end = DEFAULT_PADDING_HALF).size(22.dp * fontSizeSqrtMultiplier), tint = MaterialTheme.colors.primary)
-    Text(String.format(generalGetString(MR.strings.connect_plan_connect_to_name), name), color = MaterialTheme.colors.primary)
   }
 }
 
@@ -1643,15 +1362,16 @@ fun presetTagMatchesChat(tag: PresetTagKind, chatInfo: ChatInfo, chatStats: Chat
       is ChatInfo.Group -> chatInfo.groupInfo.businessChat?.chatType == BusinessChatType.Customer
       else -> false
     }
-    PresetTagKind.GROUPS -> when (chatInfo) {
+    // No filters for groups, channels and businesses while groups are off
+    PresetTagKind.GROUPS -> GROUPS_ENABLED && when (chatInfo) {
       is ChatInfo.Group -> chatInfo.groupInfo.businessChat == null && !chatInfo.groupInfo.isChannel
       else -> false
     }
-    PresetTagKind.CHANNELS -> when (chatInfo) {
+    PresetTagKind.CHANNELS -> GROUPS_ENABLED && when (chatInfo) {
       is ChatInfo.Group -> chatInfo.groupInfo.isChannel
       else -> false
     }
-    PresetTagKind.BUSINESS -> when (chatInfo) {
+    PresetTagKind.BUSINESS -> GROUPS_ENABLED && when (chatInfo) {
       is ChatInfo.Group -> chatInfo.groupInfo.businessChat?.chatType == BusinessChatType.Business
       else -> false
     }

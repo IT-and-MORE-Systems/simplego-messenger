@@ -210,7 +210,7 @@ fun UserPicker(
         }
       } else if (currentUser != null) {
         SectionItemView({ onUserClicked(currentUser) }, 80.dp, padding = PaddingValues(start = 16.dp, end = DEFAULT_PADDING), disabled = stopped) {
-          ProfilePreview(currentUser.profile, iconColor = iconColor, stopped = stopped, badge = currentUser.profile.localBadge)
+          ProfilePreview(currentUser.profile, iconColor = iconColor, stopped = stopped)
         }
       }
     }
@@ -375,7 +375,7 @@ private fun GlobalSettingsSection(
 ) {
   val stopped = remember { chatModel.chatRunning }.value == false
 
-  if (appPlatform.isAndroid) {
+  if (appPlatform.isAndroid && LAPTOP_LINK_ENABLED) {
     val text = generalGetString(MR.strings.settings_section_title_use_from_desktop).lowercase().capitalize(Locale.current)
 
     UserPickerOptionRow(
@@ -388,7 +388,7 @@ private fun GlobalSettingsSection(
       },
       disabled = stopped
     )
-  } else {
+  } else if (!appPlatform.isAndroid) {
     UserPickerOptionRow(
       icon = painterResource(MR.images.ic_smartphone_300),
       text = stringResource(if (remember { chat.simplex.common.platform.chatModel.remoteHosts }.isEmpty()) MR.strings.link_a_mobile else MR.strings.linked_mobiles),
@@ -455,7 +455,7 @@ fun UserProfilePickerItem(
           ) {
             Text(
               unreadCountStr(unreadCount),
-              color = Color.White,
+              color = if (u.showNtfs) MaterialTheme.colors.onPrimary else Color.White,
               fontSize = 10.sp,
               modifier = Modifier
                 .background(if (u.showNtfs) MaterialTheme.colors.primaryVariant else MaterialTheme.colors.secondary, shape = CircleShape)
@@ -492,10 +492,8 @@ fun UserProfileRow(u: User, enabled: Boolean = remember { chatModel.chatRunning 
       image = u.image,
       size = 54.dp * fontSizeSqrtMultiplier
     )
-    // the end padding is on the row, not the name, so the badge stays right after the name
-    NameWithBadge(
+    Text(
       u.displayName,
-      u.profile.localBadge,
       Modifier.padding(start = 10.dp, end = 8.dp),
       color = if (enabled) MenuTextColor else MaterialTheme.colors.secondary,
       fontWeight = if (u.activeUser) FontWeight.Medium else FontWeight.Normal
@@ -663,7 +661,7 @@ fun HostDisconnectButton(onClick: (() -> Unit)?) {
 fun BoxScope.userUnreadBadge(unreadCount: Int, userMuted: Boolean, hasPadding: Boolean) {
   Text(
     if (unreadCount > 0) unreadCountStr(unreadCount) else "",
-    color = Color.White,
+    color = if (userMuted) MaterialTheme.colors.onPrimary else Color.White,
     fontSize = 10.sp,
     style = TextStyle(textAlign = TextAlign.Center),
     modifier = Modifier
