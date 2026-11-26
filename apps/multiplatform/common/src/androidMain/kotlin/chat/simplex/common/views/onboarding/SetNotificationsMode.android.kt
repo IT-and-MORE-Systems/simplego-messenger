@@ -21,7 +21,9 @@ actual fun SetNotificationsModeAdditions() {
           }
           Log.w(TAG, "Notifications are disabled and nobody will ask to enable them")
         } else {
-          notificationsPermissionState.launchPermissionRequest()
+          // SimpleGo: only the setup assistant asks for the permission (its Mitteilungen page),
+          // never the messenger on start or unlock; it is turned on later in the Android settings
+          Log.w(TAG, "Notifications are disabled; only the setup asks for them")
         }
       } else {
         if (!canAsk) {
