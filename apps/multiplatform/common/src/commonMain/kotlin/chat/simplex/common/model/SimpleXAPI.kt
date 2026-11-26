@@ -4401,10 +4401,11 @@ data class ServerOperatorInfo(
   val description: List<String>,
   val website: String,
   val selfhost: Pair<String, String>? = null,
-  val logo: ImageResource,
-  val largeLogo: ImageResource,
-  val logoDarkMode: ImageResource,
-  val largeLogoDarkMode: ImageResource
+  // SimpleGo: null where no logo may be shown; the views show the operator's name instead
+  val logo: ImageResource?,
+  val largeLogo: ImageResource?,
+  val logoDarkMode: ImageResource?,
+  val largeLogoDarkMode: ImageResource?
 )
 val operatorsInfo: Map<OperatorTag, ServerOperatorInfo> = mapOf(
   OperatorTag.SimpleX to ServerOperatorInfo(
@@ -4425,10 +4426,11 @@ val operatorsInfo: Map<OperatorTag, ServerOperatorInfo> = mapOf(
       "Flux operates servers in SimpleX network to improve its privacy and decentralization."
     ),
     website = "https://runonflux.com",
-    logo = MR.images.flux_logo_symbol,
-    largeLogo = MR.images.flux_logo,
-    logoDarkMode = MR.images.flux_logo_symbol,
-    largeLogoDarkMode = MR.images.flux_logo_light
+    // SimpleGo: no logo; Flux's logo is a third-party trademark without a licence
+    logo = null,
+    largeLogo = null,
+    logoDarkMode = null,
+    largeLogoDarkMode = null
   ),
 )
 
@@ -4569,13 +4571,13 @@ data class ServerOperator(
       }
     }
 
-  val logo: ImageResource
+  val logo: ImageResource?
     @Composable
     get() {
       return if (isInDarkTheme()) info.logoDarkMode else info.logo
     }
 
-  val largeLogo: ImageResource
+  val largeLogo: ImageResource?
     @Composable
     get() {
       return if (isInDarkTheme()) info.largeLogoDarkMode else info.largeLogo

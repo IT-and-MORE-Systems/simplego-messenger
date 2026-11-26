@@ -244,7 +244,8 @@ private fun OperatorCheckView(serverOperator: ServerOperator, selectedOperatorId
     shape = RoundedCornerShape(18.dp)
   ) {
     Row(Modifier.padding(DEFAULT_PADDING_HALF), verticalAlignment = Alignment.CenterVertically) {
-      Image(painterResource(serverOperator.largeLogo), null, Modifier.height(48.dp))
+      val largeLogo = serverOperator.largeLogo
+      if (largeLogo != null) Image(painterResource(largeLogo), null, Modifier.height(48.dp)) else Text(serverOperator.tradeName, style = MaterialTheme.typography.h3)
       Spacer(Modifier.width(DEFAULT_PADDING_HALF).weight(1f))
       CircleCheckbox(checked)
     }
@@ -393,12 +394,15 @@ private fun ServerOperatorRow(
       }
     }
   ) {
-    Image(
-      painterResource(operator.logo),
-      operator.tradeName,
-      modifier = Modifier.size(24.dp)
-    )
-    TextIconSpaced()
+    val logo = operator.logo
+    if (logo != null) {
+      Image(
+        painterResource(logo),
+        operator.tradeName,
+        modifier = Modifier.size(24.dp)
+      )
+      TextIconSpaced()
+    }
     Text(operator.tradeName)
   }
 }

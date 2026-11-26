@@ -184,14 +184,19 @@ private fun ConfigureRoutersButton(serverOperators: State<List<ServerOperator>>,
         color = MaterialTheme.colors.primary
       )
       serverOperators.value.forEach { op ->
-        Image(
-          painterResource(op.logo),
-          contentDescription = null,
-          modifier = Modifier.size(22.dp),
-          colorFilter = if (selectedOperatorIds.value.contains(op.operatorId)) null else ColorFilter.colorMatrix(ColorMatrix().apply {
-            setToSaturation(0f)
-          })
-        )
+        val logo = op.logo
+        if (logo != null) {
+          Image(
+            painterResource(logo),
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            colorFilter = if (selectedOperatorIds.value.contains(op.operatorId)) null else ColorFilter.colorMatrix(ColorMatrix().apply {
+              setToSaturation(0f)
+            })
+          )
+        } else {
+          Text(op.tradeName, color = if (selectedOperatorIds.value.contains(op.operatorId)) MaterialTheme.colors.onBackground else MaterialTheme.colors.secondary)
+        }
       }
     }
   }

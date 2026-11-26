@@ -698,15 +698,18 @@ private fun ServerOperatorRow(
       }
     }
   ) {
-    Image(
-      painterResource(operator.logo),
-      operator.tradeName,
-      modifier = Modifier.size(24.dp),
-      colorFilter = if (operator.enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply {
-        setToSaturation(0f)
-      })
-    )
-    TextIconSpaced()
+    val logo = operator.logo
+    if (logo != null) {
+      Image(
+        painterResource(logo),
+        operator.tradeName,
+        modifier = Modifier.size(24.dp),
+        colorFilter = if (operator.enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply {
+          setToSaturation(0f)
+        })
+      )
+      TextIconSpaced()
+    }
     Text(operator.tradeName, color = if (operator.enabled) MaterialTheme.colors.onBackground else MaterialTheme.colors.secondary)
 
     if (currUserServers.value.getOrNull(index) != userServers.value.getOrNull(index)) {

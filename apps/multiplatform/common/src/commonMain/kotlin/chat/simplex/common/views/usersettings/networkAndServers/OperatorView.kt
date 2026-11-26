@@ -192,14 +192,19 @@ fun OperatorViewLayout(
           Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Image(
-            painterResource(operator.largeLogo),
-            operator.tradeName,
-            modifier = Modifier.height(48.dp),
-            colorFilter = if (operator.enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply {
-              setToSaturation(0f)
-            })
-          )
+          val largeLogo = operator.largeLogo
+          if (largeLogo != null) {
+            Image(
+              painterResource(largeLogo),
+              operator.tradeName,
+              modifier = Modifier.height(48.dp),
+              colorFilter = if (operator.enabled) null else ColorFilter.colorMatrix(ColorMatrix().apply {
+                setToSaturation(0f)
+              })
+            )
+          } else {
+            Text(operator.tradeName, style = MaterialTheme.typography.h3, color = if (operator.enabled) MaterialTheme.colors.onBackground else MaterialTheme.colors.secondary)
+          }
           Spacer(Modifier.fillMaxWidth().weight(1f))
           Box(Modifier.padding(horizontal = 2.dp)) {
             Icon(painterResource(MR.images.ic_info), null, Modifier.size(24.dp), tint = MaterialTheme.colors.primaryVariant)
@@ -511,7 +516,8 @@ fun OperatorInfoView(serverOperator: ServerOperator) {
     SectionView {
       SectionItemView {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Image(painterResource(serverOperator.largeLogo), null, Modifier.height(48.dp))
+          val largeLogo = serverOperator.largeLogo
+          if (largeLogo != null) Image(painterResource(largeLogo), null, Modifier.height(48.dp)) else Text(serverOperator.tradeName, style = MaterialTheme.typography.h3)
           if (serverOperator.legalName != null) {
             Text(serverOperator.legalName)
           }
