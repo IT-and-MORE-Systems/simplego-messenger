@@ -31,6 +31,7 @@ import chat.simplex.common.views.helpers.DatabaseUtils.ksSelfDestructPassword
 import chat.simplex.common.views.isValidDisplayName
 import chat.simplex.common.views.localauth.SetAppPasscodeView
 import chat.simplex.common.views.onboarding.ReadableText
+import chat.simplex.common.views.remote.GROUPS_ENABLED
 import chat.simplex.common.model.ChatModel
 import chat.simplex.common.platform.*
 import kotlinx.coroutines.*
@@ -85,7 +86,8 @@ fun PrivacySettingsView(
     }
 
     val currentUser = chatModel.currentUser.value
-    if (currentUser != null && !chatModel.desktopNoUserNoRemote) {
+    // Both items of this section are about groups
+    if (GROUPS_ENABLED && currentUser != null && !chatModel.desktopNoUserNoRemote) {
       SectionDividerSpaced()
       AutoAcceptSection(
         currentUser = currentUser,
@@ -140,11 +142,6 @@ fun MorePrivacyView(chatModel: ChatModel) {
             chatModel.draftChatId.value = null
           }
         })
-      SettingsPreferenceItem(
-        painterResource(MR.images.ic_tag),
-        stringResource(MR.strings.verify_simplex_names),
-        chatModel.controller.appPrefs.privacyVerifySimplexNames
-      )
       // hidden until message signing is user-facing (recipient-only stage)
 //      SettingsPreferenceItem(
 //        painterResource(MR.images.ic_verified),
@@ -168,29 +165,32 @@ fun MorePrivacyView(chatModel: ChatModel) {
         stringResource(MR.strings.without_tor_or_vpn_ip_address_will_be_visible_to_file_servers)
       }
     )
-    SectionDividerSpaced()
+    // SimpleGo: no preview choice on Android, every notification there shows only the calculator's name
+    if (!appPlatform.isAndroid) {
+      SectionDividerSpaced()
 
-    SectionView(stringResource(MR.strings.notifications)) {
-      val previewModes = remember { notificationPreviewModes() }
-      val notificationPreviewMode = remember { chatModel.notificationPreviewMode }
-      SettingsActionItemWithContent(
-        painterResource(MR.images.ic_visibility_off),
-        stringResource(MR.strings.settings_notification_preview_mode_title),
-        click = {
-          ModalManager.start.showModalCloseable(true) {
-            NotificationPreviewView(notificationPreviewMode) { mode ->
-              chatModel.controller.appPrefs.notificationPreviewMode.set(mode.name)
-              chatModel.notificationPreviewMode.value = mode
+      SectionView(stringResource(MR.strings.notifications)) {
+        val previewModes = remember { notificationPreviewModes() }
+        val notificationPreviewMode = remember { chatModel.notificationPreviewMode }
+        SettingsActionItemWithContent(
+          painterResource(MR.images.ic_visibility_off),
+          stringResource(MR.strings.settings_notification_preview_mode_title),
+          click = {
+            ModalManager.start.showModalCloseable(true) {
+              NotificationPreviewView(notificationPreviewMode) { mode ->
+                chatModel.controller.appPrefs.notificationPreviewMode.set(mode.name)
+                chatModel.notificationPreviewMode.value = mode
+              }
             }
           }
+        ) {
+          Text(
+            previewModes.firstOrNull { it.value == notificationPreviewMode.value }?.title ?: "",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colors.secondary
+          )
         }
-      ) {
-        Text(
-          previewModes.firstOrNull { it.value == notificationPreviewMode.value }?.title ?: "",
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          color = MaterialTheme.colors.secondary
-        )
       }
     }
 
@@ -391,13 +391,15 @@ private fun DeliveryReceiptsSection(
         }
       )
     }
-    SettingsActionItemWithContent(painterResource(MR.images.ic_group), stringResource(MR.strings.receipts_section_groups)) {
-      DefaultSwitch(
-        checked = currentUser.sendRcptsSmallGroups,
-        onCheckedChange = { enable ->
-          setOrAskSendReceiptsGroups(enable)
-        }
-      )
+    if (GROUPS_ENABLED) {
+      SettingsActionItemWithContent(painterResource(MR.images.ic_group), stringResource(MR.strings.receipts_section_groups)) {
+        DefaultSwitch(
+          checked = currentUser.sendRcptsSmallGroups,
+          onCheckedChange = { enable ->
+            setOrAskSendReceiptsGroups(enable)
+          }
+        )
+      }
     }
   }
   SectionTextFooter(

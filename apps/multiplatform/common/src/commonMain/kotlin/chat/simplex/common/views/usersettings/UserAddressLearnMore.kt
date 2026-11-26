@@ -16,6 +16,8 @@ import chat.simplex.common.platform.ColumnWithScrollBar
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.ui.theme.DEFAULT_PADDING
 import chat.simplex.common.ui.theme.DEFAULT_PADDING_HALF
+import chat.simplex.common.ui.theme.SentinelGold
+import chat.simplex.common.ui.theme.SentinelOnGold
 import dev.icerock.moko.resources.compose.stringResource
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.*
@@ -31,17 +33,17 @@ fun UserAddressLearnMore(showCreateAddressButton: Boolean = false) {
     Row {
       Icon(painterResource(MR.images.ic_mail), null, tint = MaterialTheme.colors.secondary)
       Spacer(Modifier.width(DEFAULT_PADDING_HALF))
-      ReadableText(MR.strings.share_address_publicly, style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold))
+      ReadableText(MR.strings.sx_address_learn_title, style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold))
     }
-    ReadableText(MR.strings.share_simplex_address_on_social_media)
-    ReadableText(MR.strings.you_wont_lose_your_contacts_if_delete_address)
+    ReadableText(MR.strings.sx_address_learn_text)
+    ReadableText(MR.strings.sx_address_learn_delete)
 
     Row(Modifier.padding(top = DEFAULT_PADDING_HALF)) {
       Icon(painterResource(MR.images.ic_add_link), null, tint = MaterialTheme.colors.secondary)
       Spacer(Modifier.width(DEFAULT_PADDING_HALF))
-      ReadableText(MR.strings.share_1_time_link_with_a_friend, style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold))
+      ReadableText(MR.strings.sx_one_time_learn_title, style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold))
     }
-    ReadableText(MR.strings.one_time_link_can_be_used_with_one_contact_only)
+    ReadableText(MR.strings.sx_one_time_learn_text)
     ReadableText(MR.strings.you_can_set_connection_name_to_remember)
 
     if (!showCreateAddressButton) {
@@ -52,7 +54,6 @@ fun UserAddressLearnMore(showCreateAddressButton: Boolean = false) {
       }
       ReadableText(MR.strings.simplex_address_and_1_time_links_are_safe_to_share)
       ReadableText(MR.strings.to_protect_against_your_link_replaced_compare_codes)
-      ReadableTextWithLink(MR.strings.read_more_in_user_guide_with_link, "https://simplex.chat/docs/guide/making-connections.html#comparison-of-1-time-invitation-links-and-simplex-contact-addresses")
     }
 
     if (showCreateAddressButton) {
@@ -66,9 +67,9 @@ fun UserAddressLearnMore(showCreateAddressButton: Boolean = false) {
           },
           shape = CircleShape,
           contentPadding = PaddingValues(horizontal =  DEFAULT_PADDING * 2, vertical = DEFAULT_PADDING),
-          colors = ButtonDefaults.buttonColors(MaterialTheme.colors.primary, disabledBackgroundColor = MaterialTheme.colors.secondary)
+          colors = ButtonDefaults.buttonColors(SentinelGold, disabledBackgroundColor = MaterialTheme.colors.secondary)
         ) {
-          Text(stringResource(MR.strings.create_simplex_address), style = MaterialTheme.typography.h2, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+          Text(stringResource(MR.strings.create_simplex_address), style = MaterialTheme.typography.h2, color = SentinelOnGold, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
 
         val closeAll = { ModalManager.start.closeModals() }

@@ -306,12 +306,13 @@ private fun UserAddressLayout(
     ) {
       if (userAddress == null) {
         if (!onboarding) {
-          SectionView(generalGetString(MR.strings.for_social_media)) {
+          SectionView(generalGetString(MR.strings.sx_address_for_trusted_people)) {
             CreateAddressButton(createAddress)
           }
+          SectionTextFooter(stringResource(MR.strings.sx_menu_address_desc)) // SimpleGo
 
           SectionDividerSpaced()
-          SectionView(generalGetString(MR.strings.or_to_share_privately)) {
+          SectionView(generalGetString(MR.strings.sx_address_or_one_person)) {
             CreateOneTimeLinkButton()
           }
 
@@ -325,23 +326,24 @@ private fun UserAddressLayout(
 
         if (onboarding) {
           Text(
-            stringResource(MR.strings.onboarding_post_address),
+            stringResource(MR.strings.sx_address_pass_on_personally),
             Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF),
             style = MaterialTheme.typography.body1
           )
           LinkTextView(userAddress.connLinkContact.simplexChatUri(short = showShortLink.value), true)
           Text(
-            stringResource(MR.strings.onboarding_or_use_qr_code),
+            stringResource(MR.strings.sx_address_or_show_qr),
             Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF),
             style = MaterialTheme.typography.body1
           )
           SimpleXCreatedLinkQRCode(userAddress.connLinkContact, short = showShortLink.value)
+          SectionTextFooter(stringResource(MR.strings.sx_menu_address_desc)) // SimpleGo
         } else {
           val addressSettingsState = remember { mutableStateOf(AddressSettingsState(settings = userAddress.addressSettings)) }
           val savedAddressSettingsState = remember { mutableStateOf(addressSettingsState.value) }
 
           SectionViewWithButton(
-            stringResource(MR.strings.for_social_media),
+            stringResource(MR.strings.sx_address_for_trusted_people),
             titleButton = if (userAddress.connLinkContact.connShortLink != null) {{ ToggleShortLinkButton(showShortLink) }} else null
           ) {
             SimpleXCreatedLinkQRCode(userAddress.connLinkContact, short = showShortLink.value)
@@ -364,48 +366,20 @@ private fun UserAddressLayout(
               if (userAddress.shouldBeUpgraded) showAddShortLinkAlert { shareViaChat() } else shareViaChat()
             }
             // ShareViaEmailButton { sendEmail(userAddress) }
-            BusinessAddressToggle(addressSettingsState) { saveAddressSettings(addressSettingsState.value, savedAddressSettingsState) }
+            // SimpleGo: no group creation; a business address turns each new contact into a group chat.
+            // The toggle stays visible while it is on, so an existing business address can be turned off.
+            if (addressSettingsState.value.businessAddress) {
+              BusinessAddressToggle(addressSettingsState) { saveAddressSettings(addressSettingsState.value, savedAddressSettingsState) }
+            }
             AddressSettingsButton(user, userAddress, shareViaProfile, setProfileAddress, saveAddressSettings)
           }
+          SectionTextFooter(stringResource(MR.strings.sx_menu_address_desc)) // SimpleGo
           if (addressSettingsState.value.businessAddress) {
             SectionTextFooter(stringResource(MR.strings.add_your_team_members_to_conversations))
           }
 
           SectionDividerSpaced()
-          val domain = user?.profile?.contactDomain?.domain
-          SectionView(title = if (domain != null) generalGetString(MR.strings.your_simplex_name) else null) {
-            SettingsActionItem(
-              painterResource(MR.images.ic_at),
-              if (domain != null) "$domain" else generalGetString(MR.strings.get_simplex_name_beta),
-              click = {
-                ModalManager.start.showCustomModal { close ->
-                  SetSimplexDomainView(
-                    title = generalGetString(MR.strings.set_simplex_name),
-                    footer = generalGetString(MR.strings.set_user_simplex_name_footer),
-                    placeholder = "@yourname.testing",
-                    simplexName = if (domain == null) "" else "@$domain",
-                    registerBackgroundClose = true,
-                    broadcastWarning = generalGetString(MR.strings.profile_update_will_be_sent_to_contacts),
-                    save = { simplexDomain ->
-                      try {
-                        val u = chatModel.controller.apiSetUserDomain(user?.remoteHostId, simplexDomain)
-                        withContext(Dispatchers.Main) { chatModel.updateUser(u) }
-                        true
-                      } catch (e: Exception) {
-                        Log.e(TAG, "apiSetUserDomain: ${e.message}")
-                        false
-                      }
-                    },
-                    close = close
-                  )
-                }
-              },
-              iconColor = MaterialTheme.colors.secondary
-            )
-          }
-
-          SectionDividerSpaced()
-          SectionView(generalGetString(MR.strings.or_to_share_privately)) {
+          SectionView(generalGetString(MR.strings.sx_address_or_one_person)) {
             CreateOneTimeLinkButton()
           }
           SectionDividerSpaced()
