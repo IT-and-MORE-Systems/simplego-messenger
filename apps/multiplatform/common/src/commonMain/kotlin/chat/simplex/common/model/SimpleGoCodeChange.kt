@@ -1,9 +1,13 @@
 package chat.simplex.common.model
 
 import androidx.compose.runtime.mutableStateOf
+import chat.simplex.common.platform.appVersionInfo
 
-/** The version of SimpleGo, shown on the About page and in the title of What's New. */
-const val SIMPLEGO_VERSION = "1.0"
+/**
+ * The version of SimpleGo Messenger as the app shows it, from gradle.properties, for example
+ * "0.1.0 alpha (build 400)": in the settings, on the About page and in the title of What's New.
+ */
+val SIMPLEGO_VERSION: String = "${appVersionInfo.first.replace('-', ' ')} (build ${appVersionInfo.second})"
 
 /**
  * SimpleGo: the change of the calculator code as the settings see it. The settings show the

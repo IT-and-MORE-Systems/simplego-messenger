@@ -30,8 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
-import chat.simplex.common.platform.appVersionInfo
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
@@ -335,7 +335,7 @@ private fun AboutPage(bottomInset: Dp) {
     SettingsCard {
       ValueRow(stringResource(MR.strings.sx_settings_about_version), SIMPLEGO_VERSION)
       SettingsDivider(start = 16.dp)
-      ValueRow(stringResource(MR.strings.sx_settings_about_base), "SimpleX Chat " + appVersionInfo.first)
+      ValueRow(stringResource(MR.strings.sx_settings_about_base), "SimpleX Chat " + BuildConfigCommon.SIMPLEX_VERSION_NAME)
       SettingsDivider(start = 16.dp)
       ValueRow(stringResource(MR.strings.sx_settings_about_license), "AGPL-3.0")
     }

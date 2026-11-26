@@ -220,7 +220,7 @@ private data class VersionDescription(
 
 private val versionDescriptions: List<VersionDescription> = listOf(
   VersionDescription(
-    version = "SimpleGo $SIMPLEGO_VERSION",
+    version = "SimpleGo Messenger $SIMPLEGO_VERSION",
     features = listOf(
       VersionFeature(
         icon = MR.images.ic_dns,
