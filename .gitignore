@@ -89,3 +89,11 @@ apps/android/app/release
 apps/multiplatform/.kotlin/sessions
 # anywhere in the tree: this file holds a real BTCPay api_key and webhook_secret
 badge_service.ini
+
+# SimpleGo: local configuration and files that can hold secrets, never committed
+local.properties
+apps/multiplatform/local.properties
+CLAUDE.local.md
+.claude/
+*.jks
+*.keystore
