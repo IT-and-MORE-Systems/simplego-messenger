@@ -35,12 +35,39 @@ How to build and test SimpleGo Messenger.
 | Key | Required | Value |
 |:----|:---------|:------|
 | `sdk.dir` | yes | path of the Android SDK |
-| `simplego.secretsDir` | yes | folder outside the repository with `servers.txt` (one `smp://` or `xftp://` server address with its password per line) and `support-address.txt` (one SimpleX contact address); empty lines and lines starting with `#` are ignored |
+| `simplego.secretsDir` | yes | folder outside the repository with `servers.txt` and `support-address.txt`, see below |
 | `simplego.applicationId` | no | application id, default `dev.simplego.messenger`; the provider authorities follow it |
 | `simplego.allowScreenCapture` | no | `true` lets the calculator and the setup be captured, for test recordings; debug and staging builds only |
 | `simplego.failServerCheck` | no | `true` fails every server check after a chat start, `once` only the first one in a new app process; debug and staging builds only |
 
-A build that includes a release variant fails while one of the two test switches is on. `buildSrc` writes the servers into a generated source in the build directory; an error names the file and the line, never its content.
+A build that includes a release variant fails while one of the two test switches is on.
+
+### The servers folder
+
+The folder named by `simplego.secretsDir` holds the servers the app is built for. `buildSrc` reads it on every build and writes the servers into a generated source in the build directory; nothing of it goes into the repository. An error names the file, the line and the reason, never the content of the line. The example values below are fake and only show the format.
+
+**`servers.txt`**: one server per line, at least one `smp://` (messages) and one `xftp://` (files) server, no line twice.
+
+```text
+# scheme://<server fingerprint>:<password>@<host>[,<second host>][:<port>]
+smp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexampleexampleexampleexampleexampleexampleexample.onion
+xftp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexampleexampleexampleexampleexampleexampleexample.onion:443
+```
+
+| Part | Rule |
+|:-----|:-----|
+| fingerprint | the SHA-256 fingerprint of the server's CA certificate, base64url, 43 characters (with or without `=`) |
+| password | the server password; not empty, no `/` |
+| host | a v3 `.onion` address (56 characters before `.onion`); one or two hosts separated by `,` |
+| port | optional, 1 to 65535 |
+
+**`support-address.txt`**: exactly one SimpleX contact address, starting with `simplex:/` or `https://` and containing `#`; after the setup the app sends a contact request to it. For example:
+
+```text
+simplex:/contact#/?v=2-7&smp=EXAMPLE-ONLY
+```
+
+In both files empty lines and lines starting with `#` are ignored, and only printable ASCII characters are allowed. The fake values above pass the checks of the build; an app built with them cannot connect.
 
 ### Build
 
@@ -74,7 +101,7 @@ Flavors: `foss` (default, without Google Play dependencies) and `google`. Build 
 
 The desktop app shares the code of `common/` (`:common:compileKotlinDesktop`). It is not packaged in version 0.1.0-alpha: packaging needs the desktop core libraries (built with `scripts/desktop/build-lib-linux.sh`).
 
-Known issue: Compose Desktop accepts only packaging versions with a major number above 0. With `desktop.version_name=0.1.0-alpha`, Gradle stops while it configures the `:desktop` project, which every build of `apps/multiplatform` configures, the Android builds included. Until this is solved, add `-Pdesktop.version_name=1.0.0` to the Gradle commands; it changes only the desktop's version name.
+The app shows `desktop.version_name` (0.1.0-alpha). The native installers carry `desktop.package_version` (1.0.0) instead, because Compose Desktop accepts only installer versions with a major number above 0.
 
 ---
 

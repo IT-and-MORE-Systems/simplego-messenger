@@ -58,7 +58,23 @@ SimpleGo Messenger is in alpha. Phones are prepared and delivered by IT & MORE S
 Requirements: JDK 17, the Android SDK, and the submodules of this repository (`git submodule update --init`).
 
 1. **Native libraries.** The core is a native library that is not in the repository. Put `libsimplex.so` and `libsupport.so` for arm64-v8a into `apps/multiplatform/common/src/commonMain/cpp/android/libs/arm64-v8a/`. They are built from the core of this repository with nix, as `scripts/android/build-android.sh` does (the flake outputs `aarch64-android:lib:simplex-chat` and `aarch64-android:lib:support`).
-2. **Servers.** The relays of the app are built in from two files in a folder outside the repository: `servers.txt` has one `smp://` or `xftp://` address with its password per line, and `support-address.txt` has one SimpleX contact address. Empty lines and lines starting with `#` are ignored. Without this folder the build stops.
+2. **Servers.** The relays of the app are built in from two files in a folder outside the repository; without them the build stops. Use your own SMP and XFTP servers, reachable as v3 `.onion` addresses. The values below are fake and only show the format:
+
+   `servers.txt`, at least one `smp://` and one `xftp://` line:
+
+   ```text
+   # scheme://<server fingerprint, 43 characters>:<password>@<v3 onion host>[,<second onion host>][:<port>]
+   smp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexampleexampleexampleexampleexampleexampleexample.onion
+   xftp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexampleexampleexampleexampleexampleexampleexample.onion:443
+   ```
+
+   `support-address.txt`, exactly one SimpleX contact address (`simplex:/` or `https://`, with the part after `#`), for example the address of your support profile:
+
+   ```text
+   simplex:/contact#/?v=2-7&smp=EXAMPLE-ONLY
+   ```
+
+   Empty lines and lines starting with `#` are ignored. Details are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#the-servers-folder).
 3. **`apps/multiplatform/local.properties`** (git-ignored, never committed):
 
    | Key | Value |
@@ -74,7 +90,7 @@ Requirements: JDK 17, the Android SDK, and the submodules of this repository (`g
    ./gradlew --max-workers=1 :android:assembleFossStaging
    ```
 
-   On Windows use `gradlew.bat`. Gradle needs JDK 17 (`JAVA_HOME`). In 0.1.0-alpha, add `-Pdesktop.version_name=1.0.0` to every Gradle command (known issue, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#desktop)).
+   On Windows use `gradlew.bat`. Gradle needs JDK 17 (`JAVA_HOME`).
 
 Further commands, the tests and the desktop build are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
