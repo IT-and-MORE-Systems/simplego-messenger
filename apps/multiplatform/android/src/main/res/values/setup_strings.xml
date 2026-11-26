@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Setup assistant, started with the activation code in the calculator. -->
+<resources>
+    <string name="setup_language">Language</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_try_again">Try again</string>
+
+    <string name="setup_welcome_title">Welcome</string>
+    <string name="setup_welcome_text">Your secure messenger will be ready in a few minutes.</string>
+    <string name="setup_welcome_button">Let\'s go</string>
+
+    <string name="setup_protection_title">How your conversations are protected</string>
+    <string name="setup_protection_text">Four things you should know.</string>
+    <string name="setup_protection_calculator_title">Looks like a calculator</string>
+    <string name="setup_protection_calculator_text">And it calculates normally, too.</string>
+    <string name="setup_protection_code_title">Opens only with your code</string>
+    <string name="setup_protection_code_text">A calculation only you know.</string>
+    <string name="setup_protection_lock_title">Locks itself</string>
+    <string name="setup_protection_lock_text">When you leave the app or the screen turns off.</string>
+    <string name="setup_protection_network_title">Invisible on the network</string>
+    <string name="setup_protection_network_text">Everything runs over Tor to our own servers, additionally protected by Vanguards.</string>
+    <string name="setup_protection_button">Got it</string>
+
+    <string name="setup_name_title">How should your contacts see you?</string>
+    <string name="setup_name_text">A first name is enough. You can change it later.</string>
+    <string name="setup_name_label">Your name</string>
+    <string name="setup_name_invalid">This name contains characters that cannot be used.</string>
+
+    <string name="setup_code_title">Your secret code</string>
+    <string name="setup_code_text">A calculation only you know.</string>
+    <string name="setup_code_example">For example</string>
+    <string name="setup_code_hint_digits">Safest: 6 digits per number</string>
+    <string name="setup_code_hint_activation">Not the code on the activation card</string>
+    <string name="setup_code_button">Enter the code in the calculator</string>
+
+    <string name="setup_weak_title">Your code is short</string>
+    <string name="setup_weak_text">Short codes are easier to guess. The safest is 6 digits per number.</string>
+    <string name="setup_weak_use_anyway">Use this code anyway</string>
+    <string name="setup_weak_longer">Choose a longer code</string>
+    <string name="setup_mismatch_title">The codes do not match</string>
+    <string name="setup_mismatch_text">Please type the same calculation as the first time.</string>
+    <string name="setup_mismatch_retry">Confirm again</string>
+    <string name="setup_mismatch_new_code">Choose a new code</string>
+    <string name="setup_activation_title">This is the activation code</string>
+    <string name="setup_activation_text">Please choose your own calculation that only you know.</string>
+    <string name="setup_activation_button">Choose your own code</string>
+
+    <string name="setup_notifications_title">Never miss a message</string>
+    <string name="setup_notifications_text">Allow notifications so you notice new messages right away. Android will ask you next.</string>
+    <string name="setup_notifications_later">Later in the settings</string>
+    <string name="setup_notifications_allow">Allow notifications</string>
+
+    <string name="setup_finish_title">All set, %1$s</string>
+    <string name="setup_finish_text">How to use SimpleGo from now on:</string>
+    <string name="setup_finish_open">Open: type your code in the calculator and press =</string>
+    <string name="setup_finish_close">Close: just leave the app, it locks at once</string>
+    <string name="setup_finish_remember">Remember your code. Nobody can restore it.</string>
+    <string name="setup_finish_button">Open messenger</string>
+
+    <string name="setup_error_title">Setup not completed</string>
+    <string name="setup_error_text">The setup could not be completed. Please try again.</string>
+
+    <!-- The calculator display in setup mode -->
+    <string name="setup_close">Cancel</string>
+    <string name="setup_step">Step %1$d of 2</string>
+    <string name="setup_calc_set_title">Set your code</string>
+    <string name="setup_calc_set_text">Type your calculation, then =</string>
+    <string name="setup_calc_confirm_title">Confirm your code</string>
+    <string name="setup_calc_confirm_text">Type the same calculation again, then =</string>
+    <string name="setup_strength_label">Strength:</string>
+    <string name="setup_strength_weak">Weak</string>
+    <string name="setup_strength_medium">Medium</string>
+    <string name="setup_strength_strong">Strong</string>
+    <string name="setup_calc_first_hidden">For your security, your first code is not shown</string>
+</resources>
