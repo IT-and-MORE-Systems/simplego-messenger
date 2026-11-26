@@ -34,6 +34,12 @@ SimpleX names that remain in the source code (package names such as `chat.simple
 
 ---
 
+## Our Trademarks
+
+"SimpleGo", the SimpleGo mark and the SimpleGo wordmark (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) are trademarks of IT & MORE Systems. They are not licensed under the AGPL-3.0; the code is. Whoever distributes a modified version must use their own name and logo.
+
+---
+
 ## What We Do NOT Claim
 
 - No ownership of third-party trademarks
@@ -55,6 +61,8 @@ SimpleX names that remain in the source code (package names such as `chat.simple
 ## Deutsch
 
 SimpleGo Messenger ist ein unabhängiges Open-Source-Projekt, ein Fork von SimpleX Chat, und steht in keiner Verbindung zu SimpleX Chat Ltd, The Tor Project, der GrapheneOS Foundation, Google LLC oder den anderen oben genannten Markeninhabern. Fremde Marken werden nur beschreibend genannt (Grundlage der App, verwendete Software, unterstützte Geräte), ohne Logos und ohne den Eindruck einer Partnerschaft oder Billigung. SimpleX-Namen im Quellcode (Paketnamen wie `chat.simplex.app`, Datei- und Klassennamen) stammen aus dem übernommenen Code und bezeichnen nicht unser Produkt.
+
+"SimpleGo", das SimpleGo-Zeichen und der SimpleGo-Schriftzug (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) sind Marken von IT & MORE Systems. Sie stehen nicht unter der AGPL-3.0; der Code steht unter der AGPL-3.0. Wer eine veränderte Fassung verbreitet, muss einen eigenen Namen und ein eigenes Logo verwenden.
 
 ---
 

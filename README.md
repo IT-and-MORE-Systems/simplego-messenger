@@ -121,6 +121,7 @@ Security vulnerabilities should be reported privately via GitHub's [vulnerabilit
 | Calculator module (`apps/multiplatform/calculator`, from the GrapheneOS calculator) | Apache License 2.0, see [THIRD_PARTY_NOTICES.md](apps/multiplatform/android/THIRD_PARTY_NOTICES.md) |
 | Fonts Space Grotesk and Inter | SIL Open Font License 1.1 |
 | Graphic assets of SimpleX Chat Ltd in this repository | see [assets/ASSETS_LICENSE.md](assets/ASSETS_LICENSE.md) |
+| "SimpleGo", the SimpleGo mark and wordmark | Trademarks of IT & MORE Systems, not licensed under the AGPL-3.0; a modified version must use its own name and logo (see [docs/TRADEMARK.md](docs/TRADEMARK.md)) |
 
 Every third-party component is listed in [docs/LEGAL.md](docs/LEGAL.md).
 
