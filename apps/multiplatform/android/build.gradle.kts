@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.compose")
@@ -8,11 +10,28 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// SimpleGo keys of the git-ignored local.properties (buildSrc, package simplego.build)
+val simplegoLocalProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+// The application id, also the base of the provider authorities: simplego.applicationId of
+// local.properties, so that a delivery build keeps the id of the installed app.
+val simplegoApplicationId: String =
+    simplegoLocalProperties.getProperty("simplego.applicationId")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "dev.simplego.messenger"
+val simplegoAllowScreenCapture = simplego.build.ScreenCapture.parse(
+    simplegoLocalProperties.getProperty(simplego.build.ScreenCapture.KEY)
+)
+val simplegoFailServerCheck = simplego.build.FailServerCheck.parse(
+    simplegoLocalProperties.getProperty(simplego.build.FailServerCheck.KEY)
+)
+
 android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "chat.simplex.app"
+        applicationId = simplegoApplicationId
         namespace = "chat.simplex.app"
         minSdk = 26
         targetSdk = 36
@@ -30,12 +49,12 @@ android {
                 cppFlags("")
             }
         }
-        manifestPlaceholders["app_name"] = "@string/app_name"
-        manifestPlaceholders["provider_authorities"] = "chat.simplex.app.provider"
+        manifestPlaceholders["app_name"] = "@string/calculator_label"
+        manifestPlaceholders["provider_authorities"] = "$simplegoApplicationId.provider"
         manifestPlaceholders["extract_native_libs"] = rootProject.extra["compression.level"] as Int != 0
     }
 
-    // `google` is distributed via Google Play as an app bundle and includes Play Billing.
+    // `google` is distributed via Google Play as an app bundle.
     // `foss` is distributed via F-Droid and as APKs on GitHub, without Play dependencies.
     flavorDimensions += "store"
     productFlavors {
@@ -56,11 +75,27 @@ android {
             isDebuggable = rootProject.extra["enable_debuggable"] as Boolean
             manifestPlaceholders["app_name"] = rootProject.extra["app.name"] as String
             // Provider can"t be the same for different apps on the same device
-            manifestPlaceholders["provider_authorities"] = "chat.simplex.app${rootProject.extra["application_id.suffix"]}.provider"
+            manifestPlaceholders["provider_authorities"] = "$simplegoApplicationId${rootProject.extra["application_id.suffix"]}.provider"
+            // Also staging, which starts from debug
+            buildConfigField("boolean", "SIMPLEGO_ALLOW_SCREEN_CAPTURE", "$simplegoAllowScreenCapture")
+            buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"${simplegoFailServerCheck.value}\"")
         }
         release {
+            buildConfigField("boolean", "SIMPLEGO_ALLOW_SCREEN_CAPTURE", "false")
+            buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"off\"")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // For device tests that behave like the release: same application id and signature as
+        // debug (the local debug key), but not debuggable. No release signing key here.
+        create("staging") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isJniDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            // The library modules have only debug and release; use their release variant
+            matchingFallbacks += listOf("release")
         }
     }
     kotlinOptions {
@@ -85,6 +120,11 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    // SimpleGo: the unit tests of the notifications build real notifications with Robolectric,
+    // which needs the merged resources (the calculator label and the channel names)
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
     packaging {
         resources {
@@ -126,20 +166,32 @@ android {
     )
     ndkVersion = "23.1.7779620"
     if (isBundle) {
-        defaultConfig.ndk.abiFilters("arm64-v8a", "armeabi-v7a")
+        defaultConfig.ndk.abiFilters("arm64-v8a")
     } else {
         splits {
             abi {
                 isEnable = true
                 reset()
                 if (isRelease) {
-                    include("arm64-v8a", "armeabi-v7a")
+                    include("arm64-v8a")
                 } else {
-                    include("arm64-v8a", "armeabi-v7a")
+                    include("arm64-v8a")
                     isUniversalApk = false
                 }
             }
         }
+    }
+}
+
+// SimpleGo: the built-in servers and the support address, read from the secret files of
+// simplego.secretsDir into a generated source in the build directory, per variant
+androidComponents {
+    onVariants { variant ->
+        val name = "generate${variant.name.replaceFirstChar { it.uppercase() }}BuiltInSecrets"
+        val generate = tasks.register<simplego.build.GenerateBuiltInSecrets>(name) {
+            secretsDir.set(simplegoLocalProperties.getProperty(simplego.build.GenerateBuiltInSecrets.KEY) ?: "")
+        }
+        variant.sources.java?.addGeneratedSourceDirectory(generate) { it.outputDir }
     }
 }
 
@@ -153,18 +205,22 @@ gradle.taskGraph.whenReady {
     if (hasTask("$projectPath:packageGoogleRelease")) {
         throw GradleException("A release apk must not include Play Billing, use assembleFossRelease or bundleGoogleRelease")
     }
-    if (hasTask("$projectPath:packageFossReleaseBundle")) {
-        throw GradleException("An app bundle must include Play Billing, use bundleGoogleRelease or assembleFossRelease")
-    }
     // `isBundle` above is derived from the whole invocation, so a bundle in it disables abi splits
     if (apkTaskPaths.any { hasTask(it) } && bundleTaskPaths.any { hasTask(it) }) {
         throw GradleException("Build the apks and the bundle in separate invocations, the bundle disables abi splits")
+    }
+    val buildsRelease = allTasks.any { it.project.path == projectPath && it.name.contains("Release") }
+    try {
+        simplego.build.ScreenCapture.checkRelease(simplegoAllowScreenCapture, buildsRelease)
+        simplego.build.FailServerCheck.checkRelease(simplegoFailServerCheck, buildsRelease)
+    } catch (e: IllegalStateException) {
+        throw GradleException(e.message ?: "", e)
     }
 }
 
 dependencies {
     implementation(project(":common"))
-    "googleImplementation"("com.android.billingclient:billing:9.1.0")
+    implementation(project(":calculator"))
     implementation("androidx.core:core-ktx:1.13.1")
     //implementation("androidx.compose.ui:ui:${rootProject.extra["compose.version"] as String}")
     //implementation("androidx.compose.material:material:$compose_version")
@@ -179,6 +235,9 @@ dependencies {
 
     implementation("com.jakewharton:process-phoenix:3.0.0")
 
+    // Argon2id for the unlock code: reference C implementation through JNI
+    implementation("com.lambdapioneer.argon2kt:argon2kt:1.6.0")
+
     //Camera Permission
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")
 
@@ -186,6 +245,11 @@ dependencies {
     //implementation("androidx.compose.ui:ui-util:$compose_version")
 
     testImplementation("junit:junit:4.13.2")
+    // Argon2id on the JVM for the unit tests, which cannot load the Android native library
+    testImplementation("org.bouncycastle:bcprov-jdk18on:1.86")
+    // Notifications built and read on the JVM (CalculatorNotificationTest)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     //androidTestImplementation("androidx.compose.ui:ui-test-junit4:$compose_version")
