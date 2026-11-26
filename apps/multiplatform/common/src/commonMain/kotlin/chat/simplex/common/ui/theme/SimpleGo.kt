@@ -93,7 +93,7 @@ fun Modifier.simpleGoGlow(radius: Dp, color: Color, shape: Shape = CircleShape):
  * #F7E7A6 with a small gold glow.
  */
 @Composable
-fun Leuchtring(icon: SentinelIcon, size: Dp, iconSize: Dp = if (size >= 52.dp) 24.dp else if (size >= 42.dp) 22.dp else 20.dp, modifier: Modifier = Modifier) {
+fun Leuchtring(icon: SimpleGoIcon, size: Dp, iconSize: Dp = if (size >= 52.dp) 24.dp else if (size >= 42.dp) 22.dp else 20.dp, modifier: Modifier = Modifier) {
   val ring = if (size >= 52.dp) 2.5.dp else 2.dp
   Box(
     modifier
@@ -109,11 +109,11 @@ fun Leuchtring(icon: SentinelIcon, size: Dp, iconSize: Dp = if (size >= 52.dp) 2
 
 /** A line icon with a small gold glow (CSS "drop-shadow 0 0 4px gold 80 %"). */
 @Composable
-fun GlowingLineIcon(icon: SentinelIcon, size: Dp, color: Color, modifier: Modifier = Modifier) {
+fun GlowingLineIcon(icon: SimpleGoIcon, size: Dp, color: Color, modifier: Modifier = Modifier) {
   Box(modifier.size(size), contentAlignment = Alignment.Center) {
     // The glow: the icon drawn wider in gold at low alpha, behind the icon itself
-    SentinelIconView(SentinelIcon(icon.strokeWidth * 3.2f, icon.paths, icon.viewport), size, SimpleGo.Gold.copy(alpha = 0.28f))
-    SentinelIconView(icon, size, color)
+    SimpleGoIconView(SimpleGoIcon(icon.strokeWidth * 3.2f, icon.paths, icon.viewport), size, SimpleGo.Gold.copy(alpha = 0.28f))
+    SimpleGoIconView(icon, size, color)
   }
 }
 

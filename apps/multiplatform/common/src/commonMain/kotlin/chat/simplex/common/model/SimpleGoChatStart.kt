@@ -7,7 +7,7 @@ package chat.simplex.common.model
  * it to check (and if needed apply) its built-in servers; when it returns false, startChat stops
  * the chat again. The desktop keeps the default.
  */
-object SentinelChatStart {
+object SimpleGoChatStart {
   @Volatile
   var serversInUse: suspend () -> Boolean = { true }
 }

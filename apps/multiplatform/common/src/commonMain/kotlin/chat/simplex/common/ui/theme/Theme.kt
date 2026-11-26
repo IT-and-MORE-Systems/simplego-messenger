@@ -669,8 +669,8 @@ val DEFAULT_END_MODAL_WIDTH = 388.dp
 val DEFAULT_MAX_IMAGE_WIDTH = 500.dp
 
 val DarkColorPalette = darkColors(
-  primary = SentinelGold,  // If this value changes also need to update #0088ff in string resource files
-  primaryVariant = SentinelGold,
+  primary = SimpleGoGold,  // If this value changes also need to update #0088ff in string resource files
+  primaryVariant = SimpleGoGold,
   secondary = HighOrLowlight,
   secondaryVariant = Color(0xFF2C3235),
   background = Color(0xFF111217),
@@ -683,7 +683,7 @@ val DarkColorPalette = darkColors(
 //  onError: Color = Color.Black,
 )
 val DarkColorPaletteApp = AppColors(
-  title = SentinelGold,
+  title = SimpleGoGold,
   primaryVariant2 = Color(0xFF2A2416),
   sentMessage = Color(0xFF2A2416),
   sentQuote = Color(0xFF3A321C),
@@ -692,8 +692,8 @@ val DarkColorPaletteApp = AppColors(
 )
 
 val LightColorPalette = lightColors(
-  primary = SentinelGoldDark,  // If this value changes also need to update #0088ff in string resource files
-  primaryVariant = SentinelGoldDark,
+  primary = SimpleGoGoldDark,  // If this value changes also need to update #0088ff in string resource files
+  primaryVariant = SimpleGoGoldDark,
   secondary = HighOrLowlight,
   secondaryVariant = LightGray,
   error = Color.Red,
@@ -705,7 +705,7 @@ val LightColorPalette = lightColors(
 //  onSurface = Color.Black,
 )
 val LightColorPaletteApp = AppColors(
-  title = SentinelGoldDark,
+  title = SimpleGoGoldDark,
   primaryVariant2 = Color(0xFFF6EFD9),
   sentMessage = Color(0xFFF6EFD9),
   sentQuote = Color(0xFFEDE2C0),
@@ -714,8 +714,8 @@ val LightColorPaletteApp = AppColors(
 )
 
 val SimplexColorPalette = darkColors(
-  primary = SentinelGold,  // If this value changes also need to update #0088ff in string resource files
-  primaryVariant = SentinelGold,
+  primary = SimpleGoGold,  // If this value changes also need to update #0088ff in string resource files
+  primaryVariant = SimpleGoGold,
   secondary = HighOrLowlight,
   secondaryVariant = Color(0xFF2A2A2D),
   background = Color(0xFF0A0A0B),
@@ -729,7 +729,7 @@ val SimplexColorPalette = darkColors(
   //  onError: Color = Color.Black,
 )
 val SimplexColorPaletteApp = AppColors(
-  title = SentinelGold,
+  title = SimpleGoGold,
   primaryVariant2 = Color(0xFF2A2416),
   sentMessage = Color(0xFF2A2416),
   sentQuote = Color(0xFF3A321C),
@@ -738,8 +738,8 @@ val SimplexColorPaletteApp = AppColors(
 )
 
 val BlackColorPalette = darkColors(
-  primary = SentinelGold,  // If this value changes also need to update #0088ff in string resource files
-  primaryVariant = SentinelGold,
+  primary = SimpleGoGold,  // If this value changes also need to update #0088ff in string resource files
+  primaryVariant = SimpleGoGold,
   secondary = HighOrLowlight,
   secondaryVariant = Color(0xFF1F1F21),
   background = Color(0xff000000),
@@ -753,7 +753,7 @@ val BlackColorPalette = darkColors(
   //  onError: Color = Color.Black,
 )
 val BlackColorPaletteApp = AppColors(
-  title = SentinelGold,
+  title = SimpleGoGold,
   primaryVariant2 = Color(0xff211C10),
   sentMessage = Color(0xFF211C10),
   sentQuote = Color(0xFF2E2716),

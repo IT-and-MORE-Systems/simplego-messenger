@@ -31,7 +31,7 @@ All under `apps/multiplatform/android/src/main/java/chat/simplex/app/`:
 | `servers/` | The built-in servers, the network mode, the test switch for a failed server check. |
 | `support/` | The contact request to the built-in support address. |
 
-In the shared code, the SimpleGo parts are mostly in files named `SimpleGo*` and `Sentinel*`: the chat list, dock and menu (`views/chatlist/`), the conversation (`views/chat/SimpleGoConversation.kt`, `SimpleGoReactionEffects.kt`), the settings (`views/usersettings/SimpleGoSettings.kt`), the security centre (`model/SimpleGoSecurity.kt`, `views/chatlist/SimpleGoSecurityBoard.kt`), the theme (`ui/theme/`), and the server check after a chat start (`model/SentinelChatStart.kt`, `model/SentinelServerCheck.kt`).
+In the shared code, the SimpleGo parts are mostly in files named `SimpleGo*`: the chat list, dock and menu (`views/chatlist/`), the conversation (`views/chat/SimpleGoConversation.kt`, `SimpleGoReactionEffects.kt`), the settings (`views/usersettings/SimpleGoSettings.kt`), the security centre (`model/SimpleGoSecurity.kt`, `views/chatlist/SimpleGoSecurityBoard.kt`), the theme (`ui/theme/`), and the server check after a chat start (`model/SimpleGoChatStart.kt`, `model/SimpleGoServerCheck.kt`).
 
 The Android namespace stays `chat.simplex.app` and the Kotlin packages stay `chat.simplex.*`, so that SimpleX Chat releases can be merged. The application id is set at build time (`simplego.applicationId`, default `dev.simplego.messenger`).
 

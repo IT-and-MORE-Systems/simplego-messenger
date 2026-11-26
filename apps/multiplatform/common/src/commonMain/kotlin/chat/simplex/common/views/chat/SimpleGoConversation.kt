@@ -37,7 +37,7 @@ import chat.simplex.common.platform.hideKeyboard
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.DefaultDropdownMenu
 import chat.simplex.common.views.helpers.ProfileImage
-import chat.simplex.common.views.chatlist.sentinelInitials
+import chat.simplex.common.views.chatlist.simpleGoInitials
 import chat.simplex.common.views.helpers.AttachmentOption
 import chat.simplex.res.*
 import dev.icerock.moko.resources.StringResource
@@ -125,7 +125,7 @@ fun SimpleGoMenuHost(showMenu: MutableState<Boolean>, picker: Boolean, content: 
 }
 
 /** The eight reactions of the artboard, in the order of the picker. */
-enum class SimpleGoReaction(val emoji: MREmojiChar, val icon: SentinelIcon, val label: StringResource) {
+enum class SimpleGoReaction(val emoji: MREmojiChar, val icon: SimpleGoIcon, val label: StringResource) {
   UP(MREmojiChar.ThumbsUp, SimpleGoIcons.ReactionUp, MR.strings.sx_reaction_up),
   DOWN(MREmojiChar.ThumbsDown, SimpleGoIcons.ReactionDown, MR.strings.sx_reaction_down),
   SMILE(MREmojiChar.Smile, SimpleGoIcons.ReactionSmile, MR.strings.sx_reaction_smile),
@@ -168,7 +168,7 @@ fun SimpleGoChatHeader(chatInfo: ChatInfo, back: () -> Unit, info: () -> Unit, s
       verticalAlignment = Alignment.CenterVertically
     ) {
       SimpleGoHeaderButton(stringResource(MR.strings.sx_settings_back), back) {
-        SentinelIconView(SimpleGoIcons.BackChevron, 20.dp, SimpleGo.Gold)
+        SimpleGoIconView(SimpleGoIcons.BackChevron, 20.dp, SimpleGo.Gold)
       }
       Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         SimpleGoHeaderAvatar(chatInfo)
@@ -176,15 +176,15 @@ fun SimpleGoChatHeader(chatInfo: ChatInfo, back: () -> Unit, info: () -> Unit, s
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(1.dp)) {
           Text(
             if (chatInfo is ChatInfo.Local) stringResource(MR.strings.sx_vault) else chatInfo.chatViewName,
-            style = sentinelTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / 16f),
+            style = simpleGoTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / 16f),
             maxLines = 1, overflow = TextOverflow.Ellipsis
           )
           if (chatInfo is ChatInfo.Direct) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              SentinelIconView(SimpleGoIcons.LockSmall, 12.dp, SimpleGo.Gold)
+              SimpleGoIconView(SimpleGoIcons.LockSmall, 12.dp, SimpleGo.Gold)
               Text(
                 stringResource(if (simpleGoOverTor()) MR.strings.sx_chat_status_encrypted_tor else MR.strings.sx_chat_status_encrypted),
-                style = sentinelTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f),
+                style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis
               )
             }
@@ -193,11 +193,11 @@ fun SimpleGoChatHeader(chatInfo: ChatInfo, back: () -> Unit, info: () -> Unit, s
       }
       if (chatInfo is ChatInfo.Local) {
         SimpleGoHeaderButton(stringResource(MR.strings.search_verb), search) {
-          SentinelIconView(SentinelIcons.Search, 22.dp, SimpleGo.Gold)
+          SimpleGoIconView(SimpleGoDesignIcons.Search, 22.dp, SimpleGo.Gold)
         }
       } else {
         SimpleGoHeaderButton(stringResource(MR.strings.sx_chat_contact_info), info) {
-          SentinelIconView(SimpleGoIcons.Info, 22.dp, SimpleGo.Gold)
+          SimpleGoIconView(SimpleGoIcons.Info, 22.dp, SimpleGo.Gold)
         }
       }
     }
@@ -216,9 +216,9 @@ private fun SimpleGoHeaderAvatar(chatInfo: ChatInfo) {
   }
   Box(Modifier.size(36.dp).clip(CircleShape).background(SimpleGo.DiscTop), contentAlignment = Alignment.Center) {
     if (chatInfo is ChatInfo.Local) {
-      SentinelIconView(SentinelIcons.Vault, 22.dp, SimpleGo.Gold)
+      SimpleGoIconView(SimpleGoDesignIcons.Vault, 22.dp, SimpleGo.Gold)
     } else {
-      Text(sentinelInitials(chatInfo.chatViewName), style = sentinelTextStyle(15f, SimpleGo.Gold, FontWeight.SemiBold, SpaceGrotesk, align = TextAlign.Center))
+      Text(simpleGoInitials(chatInfo.chatViewName), style = simpleGoTextStyle(15f, SimpleGo.Gold, FontWeight.SemiBold, SpaceGrotesk, align = TextAlign.Center))
     }
   }
 }
@@ -265,7 +265,7 @@ fun SimpleGoDateChip(date: Instant, modifier: Modifier = Modifier) {
       .clip(RoundedCornerShape(50))
       .background(SimpleGo.Surface)
       .padding(horizontal = 12.dp, vertical = 4.dp),
-    style = sentinelTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, align = TextAlign.Center),
+    style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, align = TextAlign.Center),
     maxLines = 1
   )
 }
@@ -377,12 +377,12 @@ private fun SimpleGoReactionPill(r: CIReactionCount, who: String, fresh: Boolean
     horizontalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     if (sg != null) {
-      SentinelIconView(sg.icon, 14.dp, SimpleGo.Gold)
+      SimpleGoIconView(sg.icon, 14.dp, SimpleGo.Gold)
     } else {
-      Text(r.reaction.text, style = sentinelTextStyle(11f, SimpleGo.Gold))
+      Text(r.reaction.text, style = simpleGoTextStyle(11f, SimpleGo.Gold))
     }
     if (who.isNotEmpty()) {
-      Text(who, style = sentinelTextStyle(11f, SimpleGo.SecondaryStrong), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(who, style = simpleGoTextStyle(11f, SimpleGo.SecondaryStrong), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -502,7 +502,7 @@ private fun SimpleGoPickerButton(r: SimpleGoReaction, index: Int, open: Boolean,
       .semantics { contentDescription = label },
     contentAlignment = Alignment.Center
   ) {
-    SentinelIconView(r.icon, 24.dp, SimpleGo.Gold)
+    SimpleGoIconView(r.icon, 24.dp, SimpleGo.Gold)
   }
 }
 
@@ -558,7 +558,7 @@ private fun SimpleGoPlusButton(enabled: Boolean) {
       .semantics { contentDescription = label },
     contentAlignment = Alignment.Center
   ) {
-    SentinelIconView(SimpleGoIcons.Plus, 18.dp, if (enabled || open) SimpleGo.Gold else SimpleGo.Gold.copy(alpha = 0.45f), Modifier.graphicsLayer { rotationZ = rotation })
+    SimpleGoIconView(SimpleGoIcons.Plus, 18.dp, if (enabled || open) SimpleGo.Gold else SimpleGo.Gold.copy(alpha = 0.45f), Modifier.graphicsLayer { rotationZ = rotation })
   }
 }
 
@@ -581,11 +581,11 @@ fun SimpleGoSendButton(enabled: Boolean, arrow: Boolean, onClick: () -> Unit, on
       .semantics { contentDescription = label },
     contentAlignment = Alignment.Center
   ) {
-    if (arrow) SentinelIconView(SimpleGoIcons.SendArrow, 18.dp, fg) else otherIcon(fg)
+    if (arrow) SimpleGoIconView(SimpleGoIcons.SendArrow, 18.dp, fg) else otherIcon(fg)
   }
 }
 
-private class TrayTile(val icon: SentinelIcon, val label: StringResource, val option: AttachmentOption)
+private class TrayTile(val icon: SimpleGoIcon, val label: StringResource, val option: AttachmentOption)
 
 /**
  * The attachment tray of the artboard. It rises behind the composer with the spring "stage"; its
@@ -670,7 +670,7 @@ private fun SimpleGoTrayTile(tile: TrayTile, index: Int, open: Boolean, modifier
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
     Leuchtring(tile.icon, 42.dp, iconSize = 20.dp)
-    Text(stringResource(tile.label), style = sentinelTextStyle(13f, Color(0xFFEDEDEF), FontWeight.Medium, align = TextAlign.Center), maxLines = 1)
+    Text(stringResource(tile.label), style = simpleGoTextStyle(13f, Color(0xFFEDEDEF), FontWeight.Medium, align = TextAlign.Center), maxLines = 1)
   }
 }
 

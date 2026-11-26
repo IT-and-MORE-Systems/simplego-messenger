@@ -49,8 +49,8 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.SettingsPreferenceItem
-import chat.simplex.common.views.usersettings.networkAndServers.sentinelShownAddress
-import chat.simplex.common.views.usersettings.networkAndServers.sentinelShownHost
+import chat.simplex.common.views.usersettings.networkAndServers.simpleGoShownAddress
+import chat.simplex.common.views.usersettings.networkAndServers.simpleGoShownHost
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
@@ -170,7 +170,7 @@ private fun ServerSessionsView(sess: ServerSessions) {
 }
 
 // SimpleGo: masked on Android, as in the server screen
-private fun serverAddress(server: String): String = sentinelShownHost(server)
+private fun serverAddress(server: String): String = simpleGoShownHost(server)
 
 @Composable
 private fun SMPServerView(srvSumm: SMPServerSummary, statsStartedAt: Instant, rh: RemoteHostInfo?) {
@@ -530,7 +530,7 @@ fun XFTPServerSummaryLayout(summary: XFTPServerSummary, statsStartedAt: Instant,
   SectionView(generalGetString(MR.strings.server_address)) {
     SelectionContainer {
       Text(
-        sentinelShownAddress(summary.xftpServer),
+        simpleGoShownAddress(summary.xftpServer),
         Modifier.padding(start = DEFAULT_PADDING, top = 5.dp, end = DEFAULT_PADDING, bottom = 10.dp),
         style = TextStyle(
           fontFamily = FontFamily.Monospace, fontSize = 16.sp,
@@ -558,7 +558,7 @@ fun SMPServerSummaryLayout(summary: SMPServerSummary, statsStartedAt: Instant, r
   SectionView(generalGetString(MR.strings.server_address)) {
     SelectionContainer {
       Text(
-        sentinelShownAddress(summary.smpServer),
+        simpleGoShownAddress(summary.smpServer),
         Modifier.padding(start = DEFAULT_PADDING, top = 5.dp, end = DEFAULT_PADDING, bottom = 10.dp),
         style = TextStyle(
           fontFamily = FontFamily.Monospace, fontSize = 16.sp,

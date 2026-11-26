@@ -16,11 +16,11 @@ import java.security.MessageDigest
  * its servers and chat relays, our servers are the only enabled custom servers, every SMP
  * server for storage and proxy, every XFTP server for storage. No operator conditions are
  * accepted. Everything goes through the existing core commands (get, validate, set user
- * servers), sent without the chat console ([SentinelApi]).
+ * servers), sent without the chat console ([SimpleGoApi]).
  *
  * The core accepts the server commands only while the chat runs. So on every start of the chat,
  * at the commit point of the setup too, [ensureApplied] runs right after the core started and
- * before anything else (SentinelChatStart): it applies the servers again if the built-in list
+ * before anything else (SimpleGoChatStart): it applies the servers again if the built-in list
  * changed (a new APK, for example with a new password) or the profile does not use exactly
  * them, and the chat stops again if that fails. Only a hash of the applied list is stored,
  * never the list.
@@ -47,12 +47,12 @@ object BuiltInServers {
 
   /**
    * Checks that exactly the built-in servers are in use and applies them again if not; true if
-   * they are in use. Called on every start of the chat (SentinelChatStart), right after the core
+   * they are in use. Called on every start of the chat (SimpleGoChatStart), right after the core
    * started, and before the support request. Logs only the result.
    */
   suspend fun ensureApplied(): Boolean = mutex.withLock {
     val userId = chatModel.currentUser.value?.userId
-    val current = userId?.let { SentinelApi.getUserServers(it) }
+    val current = userId?.let { SimpleGoApi.getUserServers(it) }
     if (current == null) {
       logResult("failed")
       return@withLock false
@@ -73,16 +73,16 @@ object BuiltInServers {
 
   private suspend fun applyLocked(): Boolean {
     val userId = chatModel.currentUser.value?.userId ?: return false
-    val current = SentinelApi.getUserServers(userId) ?: return false
+    val current = SimpleGoApi.getUserServers(userId) ?: return false
     val target = target(current)
-    val (errors, _) = SentinelApi.validateServers(userId, target) ?: return false
+    val (errors, _) = SimpleGoApi.validateServers(userId, target) ?: return false
     if (errors.isNotEmpty()) {
       Log.e(TAG, "BuiltInServers: validation errors ${errors.map { it.javaClass.simpleName }}")
       return false
     }
-    if (!SentinelApi.setUserServers(userId, target)) return false
+    if (!SimpleGoApi.setUserServers(userId, target)) return false
     // Read back: exactly our servers, the operators off
-    val after = SentinelApi.getUserServers(userId) ?: return false
+    val after = SimpleGoApi.getUserServers(userId) ?: return false
     if (!isApplied(after)) return false
     prefs().edit().putString(PREF_HASH, BuiltInServerRules.hash(servers)).apply()
     ChatController.getServerOperators(null)?.let { chatModel.conditions.value = it }

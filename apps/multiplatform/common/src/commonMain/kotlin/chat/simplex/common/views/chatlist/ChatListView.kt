@@ -202,7 +202,7 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
   Box(Modifier.fillMaxSize()) {
     if (appPlatform.isAndroid) {
       // SimpleGo: the chat list of the approved design, with the Start button and its menu
-      SentinelChatListScreen(listState)
+      SimpleGoChatListScreen(listState)
     } else if (oneHandUI.value) {
       ChatListWithLoadingScreen(searchText, listState)
       Column(Modifier.align(Alignment.BottomCenter)) {
@@ -236,7 +236,7 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
       SetNotificationsModeAdditions()
       LaunchedEffect(Unit) { wasAllowedToSetupNotifications.value = true }
     }
-    // SimpleGo: no user picker; the menu of the Start button replaces it (SentinelStartArea)
+    // SimpleGo: no user picker; the menu of the Start button replaces it (SimpleGoStartArea)
   }
 }
 
@@ -444,8 +444,8 @@ private fun BoxScope.NewChatSheetFloatingButton(oneHandUI: State<Boolean>, stopp
       hoveredElevation = 0.dp,
       focusedElevation = 0.dp,
     ),
-    backgroundColor = if (!stopped) SentinelGold else MaterialTheme.colors.secondary,
-    contentColor = if (!stopped) SentinelOnGold else Color.White
+    backgroundColor = if (!stopped) SimpleGoGold else MaterialTheme.colors.secondary,
+    contentColor = if (!stopped) SimpleGoOnGold else Color.White
   ) {
     Icon(painterResource(MR.images.ic_edit_filled), stringResource(MR.strings.add_contact_or_create_group), Modifier.size(22.dp * fontSizeSqrtMultiplier))
   }
@@ -457,13 +457,13 @@ private fun ConnectButton(text: String, onClick: () -> Unit) {
     onClick,
     shape = RoundedCornerShape(21.dp),
     colors = ButtonDefaults.textButtonColors(
-      backgroundColor = SentinelGold
+      backgroundColor = SimpleGoGold
     ),
     elevation = null,
     contentPadding = PaddingValues(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF),
     modifier = Modifier.height(42.dp)
   ) {
-    Text(text, color = SentinelOnGold)
+    Text(text, color = SimpleGoOnGold)
   }
 }
 
@@ -496,8 +496,8 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
     barButtons.add {
       IconButton(onClick = {
         // SimpleGo: after a failed server check its own message, with "Erneut versuchen"
-        if (SentinelServerCheck.showsMessage(chatStopped = true, SentinelServerCheck.failed.value)) {
-          SentinelServerCheck.showMessage()
+        if (SimpleGoServerCheck.showsMessage(chatStopped = true, SimpleGoServerCheck.failed.value)) {
+          SimpleGoServerCheck.showMessage()
         } else {
           AlertManager.shared.showAlertMsg(
             generalGetString(MR.strings.chat_is_stopped_indication),
@@ -534,14 +534,14 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
           Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-              .background(SentinelGold, shape = CircleShape)
+              .background(SimpleGoGold, shape = CircleShape)
               .size(33.dp * fontSizeSqrtMultiplier)
           ) {
             Icon(
               painterResource(MR.images.ic_edit_filled),
               stringResource(MR.strings.add_contact_or_create_group),
               Modifier.size(sp16),
-              tint = SentinelOnGold
+              tint = SimpleGoOnGold
             )
           }
         }

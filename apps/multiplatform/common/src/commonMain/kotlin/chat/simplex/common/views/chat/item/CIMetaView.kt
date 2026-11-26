@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.appPreferences
 import chat.simplex.common.ui.theme.isInDarkTheme
-import chat.simplex.common.ui.theme.SentinelIconView
+import chat.simplex.common.ui.theme.SimpleGoIconView
 import chat.simplex.common.ui.theme.SimpleGo
 import chat.simplex.common.ui.theme.SimpleGoIcons
 import chat.simplex.common.views.chat.LocalSimpleGoChat
@@ -125,7 +125,7 @@ private fun CIMetaText(
   } else null
   if (showStatus && tick != null) {
     Spacer(Modifier.width(4.dp))
-    SentinelIconView(tick, 16.dp, SimpleGo.Gold)
+    SimpleGoIconView(tick, 16.dp, SimpleGo.Gold)
   } else if (showStatus) {
     Spacer(Modifier.width(4.dp))
     val statusIcon = meta.statusIcon(MaterialTheme.colors.primary, color, paleColor)

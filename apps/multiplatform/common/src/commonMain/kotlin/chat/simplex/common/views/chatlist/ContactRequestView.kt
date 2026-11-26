@@ -21,8 +21,8 @@ import chat.simplex.res.*
 @Composable
 fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
   // SimpleGo: the row of the chat list design
-  if (LocalSentinelChatRows.current) {
-    SentinelContactRequestRow(contactRequest)
+  if (LocalSimpleGoChatRows.current) {
+    SimpleGoContactRequestRow(contactRequest)
     return
   }
   Row {

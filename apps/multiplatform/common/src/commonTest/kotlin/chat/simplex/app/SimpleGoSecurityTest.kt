@@ -72,6 +72,6 @@ class SimpleGoSecurityTest {
     val groups = listOf(
       UserOperatorServers(operator = null, smpServers = listOf(server("smp://a"), server("smp://b", enabled = false), server("smp://c", deleted = true)), xftpServers = listOf(server("xftp://d"))),
     )
-    assertEquals(listOf("smp://a", "xftp://d"), sentinelActiveServersOf(groups))
+    assertEquals(listOf("smp://a", "xftp://d"), simpleGoActiveServersOf(groups))
   }
 }

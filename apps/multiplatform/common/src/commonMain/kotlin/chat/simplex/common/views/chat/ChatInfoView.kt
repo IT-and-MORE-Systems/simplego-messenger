@@ -37,7 +37,7 @@ import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.*
-import chat.simplex.common.views.usersettings.networkAndServers.sentinelMaskedHost
+import chat.simplex.common.views.usersettings.networkAndServers.simpleGoMaskedHost
 import chat.simplex.common.platform.*
 import chat.simplex.common.views.chat.group.ChatTTLOption
 import chat.simplex.common.views.chat.item.LocalTerminalLayout
@@ -1010,7 +1010,7 @@ private fun ServerImage(subStatus: SubscriptionStatus) {
 @Composable
 fun SimplexServers(text: String, servers: List<String>) {
   // SimpleGo: on Android the masked hosts, and a tap copies only what is shown
-  val info = servers.joinToString(separator = ", ") { if (appPlatform.isAndroid) sentinelMaskedHost(it) else it.substringAfter("@") }
+  val info = servers.joinToString(separator = ", ") { if (appPlatform.isAndroid) simpleGoMaskedHost(it) else it.substringAfter("@") }
   val clipboardManager: ClipboardManager = LocalClipboardManager.current
   InfoRowEllipsis(text, info) {
     clipboardManager.setText(AnnotatedString(if (appPlatform.isAndroid) info else servers.joinToString(separator = ",")))

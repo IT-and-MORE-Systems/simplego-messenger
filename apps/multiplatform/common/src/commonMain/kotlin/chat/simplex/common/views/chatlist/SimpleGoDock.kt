@@ -73,7 +73,7 @@ fun goRevealOffset(reveal: GoReveal): Dp = REVEAL_SIDE * reveal.side
  */
 @Composable
 fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset: Dp, onAction: (GoAction) -> Unit) {
-  val palette = sentinelPalette()
+  val palette = simpleGoPalette()
   val density = LocalDensity.current
   val haptic = LocalHapticFeedback.current
   val scope = rememberCoroutineScope()
@@ -376,7 +376,7 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
       horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       Text(stringResource(MR.strings.sx_go_scan), style = labelStyle, maxLines = 1)
-      GlowingLineIcon(SentinelIcons.ScanBold, 20.dp, SimpleGo.GoldLight)
+      GlowingLineIcon(SimpleGoDesignIcons.ScanBold, 20.dp, SimpleGo.GoldLight)
     }
   }
   // Left: "Link erzeugen" with the link symbol, wiping in from the left end
@@ -391,14 +391,14 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-      GlowingLineIcon(SentinelIcons.LinkBold, 20.dp, SimpleGo.GoldLight)
+      GlowingLineIcon(SimpleGoDesignIcons.LinkBold, 20.dp, SimpleGo.GoldLight)
       Text(stringResource(MR.strings.sx_go_link), style = labelStyle, maxLines = 1)
     }
   }
   // Down: the search symbol
   if (down > 0f) {
     GlowingLineIcon(
-      SentinelIcons.Search, 22.dp, SimpleGo.GoldLight,
+      SimpleGoDesignIcons.Search, 22.dp, SimpleGo.GoldLight,
       Modifier.graphicsLayer {
         translationY = with(density) { -(1f - down) * 18.dp.toPx() }
         val s = 0.6f + 0.4f * down

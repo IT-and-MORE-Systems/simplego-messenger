@@ -35,7 +35,7 @@ import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
-import chat.simplex.common.views.chatlist.sentinelTopPadding
+import chat.simplex.common.views.chatlist.simpleGoTopPadding
 import chat.simplex.common.views.chatlist.simpleGoBelowStatusBar
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_HEIGHT
 import chat.simplex.common.views.helpers.ModalManager
@@ -237,11 +237,11 @@ private fun ProfileRow() {
       Modifier.size(56.dp).clip(CircleShape).background(SimpleGo.DiscTop).border(2.dp, SimpleGo.Gold, CircleShape),
       contentAlignment = Alignment.Center
     ) {
-      Text(user.displayName.take(1).uppercase(), style = sentinelTextStyle(22f, SimpleGo.Gold, FontWeight.SemiBold, SpaceGrotesk, align = TextAlign.Center))
+      Text(user.displayName.take(1).uppercase(), style = simpleGoTextStyle(22f, SimpleGo.Gold, FontWeight.SemiBold, SpaceGrotesk, align = TextAlign.Center))
     }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(user.displayName, style = sentinelTextStyle(18f, SimpleGo.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(stringResource(MR.strings.sx_settings_edit_profile), style = sentinelTextStyle(13f, SimpleGo.Secondary))
+      Text(user.displayName, style = simpleGoTextStyle(18f, SimpleGo.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(stringResource(MR.strings.sx_settings_edit_profile), style = simpleGoTextStyle(13f, SimpleGo.Secondary))
     }
   }
 }
@@ -299,7 +299,7 @@ private fun TorPage(shown: Boolean, bottomInset: Dp) {
     Text(
       stringResource(MR.strings.sx_settings_tor_hint),
       Modifier.fillMaxWidth(),
-      style = sentinelTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f, align = TextAlign.Center)
+      style = simpleGoTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f, align = TextAlign.Center)
     )
     Box(
       Modifier
@@ -312,7 +312,7 @@ private fun TorPage(shown: Boolean, bottomInset: Dp) {
     ) {
       Text(
         stringResource(if (running) MR.strings.sx_security_checking else MR.strings.sx_settings_tor_check),
-        style = sentinelTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold, align = TextAlign.Center),
+        style = simpleGoTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold, align = TextAlign.Center),
         maxLines = 1
       )
     }
@@ -340,7 +340,7 @@ private fun AboutPage(bottomInset: Dp) {
       ValueRow(stringResource(MR.strings.sx_settings_about_license), "AGPL-3.0")
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      val style = sentinelTextStyle(13f, SimpleGo.Secondary, lineHeight = 19f / 13f, align = TextAlign.Center)
+      val style = simpleGoTextStyle(13f, SimpleGo.Secondary, lineHeight = 19f / 13f, align = TextAlign.Center)
       Text(stringResource(MR.strings.about_app_license_notice), Modifier.fillMaxWidth(), style = style)
       Text(stringResource(MR.strings.about_app_third_party_notice), Modifier.fillMaxWidth(), style = style)
     }
@@ -354,8 +354,8 @@ private fun ValueRow(title: String, value: String) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
-    Text(title, Modifier.weight(1f), style = sentinelTextStyle(16f, SimpleGo.Text))
-    Text(value, style = sentinelTextStyle(15f, SimpleGo.Secondary), maxLines = 1)
+    Text(title, Modifier.weight(1f), style = simpleGoTextStyle(16f, SimpleGo.Text))
+    Text(value, style = simpleGoTextStyle(15f, SimpleGo.Secondary), maxLines = 1)
   }
 }
 
@@ -385,15 +385,15 @@ private fun CodeHintPage(bottomInset: Dp) {
 @Composable
 private fun CodeDonePage(bottomInset: Dp) {
   CodePane(bottomInset, back = null, plate = stringResource(MR.strings.sx_code_change_done), onPlate = { SimpleGoSettingsNav.back() }) {
-    Leuchtring(SentinelIcons.Check, 96.dp, iconSize = 40.dp, modifier = Modifier.align(Alignment.CenterHorizontally).simpleGoGlow(26.dp, SimpleGo.Gold.copy(alpha = 0.3f)))
+    Leuchtring(SimpleGoDesignIcons.Check, 96.dp, iconSize = 40.dp, modifier = Modifier.align(Alignment.CenterHorizontally).simpleGoGlow(26.dp, SimpleGo.Gold.copy(alpha = 0.3f)))
     Spacer(Modifier.height(6.dp))
     PaneTitle(stringResource(MR.strings.sx_code_change_done_title))
     PaneText(stringResource(MR.strings.sx_code_change_done_text))
   }
 }
 
-private val KeyIcon = SentinelIcon(1.8f, listOf(SentinelIcons.circle(8f, 14f, 4f), "M11 11l8-8M16 6l2 2M14 8l2 2"))
-private val PlateArrow = SentinelIcon(2.4f, listOf("M5 12h13M13 6l6 6-6 6"))
+private val KeyIcon = SimpleGoIcon(1.8f, listOf(SimpleGoDesignIcons.circle(8f, 14f, 4f), "M11 11l8-8M16 6l2 2M14 8l2 2"))
+private val PlateArrow = SimpleGoIcon(2.4f, listOf("M5 12h13M13 6l6 6-6 6"))
 
 /**
  * A pane of Rechnercode.dc.html: the two soft gold lights at the top, the content centred
@@ -441,8 +441,8 @@ private fun CodePane(bottomInset: Dp, back: (() -> Unit)?, plate: String, onPlat
       contentAlignment = Alignment.Center
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(plate, style = sentinelTextStyle(17f, SimpleGo.OnGold, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
-        SentinelIconView(PlateArrow, 18.dp, SimpleGo.OnGold)
+        Text(plate, style = simpleGoTextStyle(17f, SimpleGo.OnGold, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
+        SimpleGoIconView(PlateArrow, 18.dp, SimpleGo.OnGold)
       }
     }
   }
@@ -450,12 +450,12 @@ private fun CodePane(bottomInset: Dp, back: (() -> Unit)?, plate: String, onPlat
 
 @Composable
 private fun PaneTitle(text: String) {
-  Text(text, Modifier.fillMaxWidth(), style = sentinelTextStyle(28f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 34f / 28f, align = TextAlign.Center))
+  Text(text, Modifier.fillMaxWidth(), style = simpleGoTextStyle(28f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 34f / 28f, align = TextAlign.Center))
 }
 
 @Composable
 private fun PaneText(text: String) {
-  Text(text, Modifier.fillMaxWidth(), style = sentinelTextStyle(15f, SimpleGo.Secondary, lineHeight = 22f / 15f, align = TextAlign.Center))
+  Text(text, Modifier.fillMaxWidth(), style = simpleGoTextStyle(15f, SimpleGo.Secondary, lineHeight = 22f / 15f, align = TextAlign.Center))
 }
 
 @Composable
@@ -464,13 +464,13 @@ private fun StepRow(n: Int, title: String, text: String) {
     Box(Modifier.size(40.dp).simpleGoGlow(14.dp, SimpleGo.Gold.copy(alpha = 0.25f)).simpleGoDisc().border(2.dp, SimpleGo.Gold, CircleShape), contentAlignment = Alignment.Center) {
       Text(
         n.toString(),
-        style = sentinelTextStyle(18f, SimpleGo.GoldLight, FontWeight.Bold, SpaceGrotesk, align = TextAlign.Center)
+        style = simpleGoTextStyle(18f, SimpleGo.GoldLight, FontWeight.Bold, SpaceGrotesk, align = TextAlign.Center)
           .copy(shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.8f), blurRadius = 20f))
       )
     }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(title, style = sentinelTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 21f / 16f))
-      Text(text, style = sentinelTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f))
+      Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 21f / 16f))
+      Text(text, style = simpleGoTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f))
     }
   }
 }
@@ -576,7 +576,7 @@ private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, optio
         .padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 10.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-      Text(title, Modifier.fillMaxWidth(), style = sentinelTextStyle(20f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 26f / 20f, align = TextAlign.Center))
+      Text(title, Modifier.fillMaxWidth(), style = simpleGoTextStyle(20f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 26f / 20f, align = TextAlign.Center))
       Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SimpleGo.Surface)) {
         options.forEachIndexed { i, (value, label) ->
           if (i > 0) SettingsDivider(start = 16.dp)
@@ -590,7 +590,7 @@ private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, optio
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
           ) {
-            Text(label, Modifier.weight(1f), style = sentinelTextStyle(16f, SimpleGo.Text))
+            Text(label, Modifier.weight(1f), style = simpleGoTextStyle(16f, SimpleGo.Text))
             RadioMark(on)
           }
         }
@@ -614,7 +614,7 @@ private fun RadioMark(on: Boolean) {
       .border(2.dp, border, CircleShape),
     contentAlignment = Alignment.Center
   ) {
-    SentinelIconView(SimpleGoIcons.CheckSmall, 14.dp, SimpleGo.OnGold, Modifier.graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
+    SimpleGoIconView(SimpleGoIcons.CheckSmall, 14.dp, SimpleGo.OnGold, Modifier.graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha })
   }
 }
 
@@ -631,8 +631,8 @@ private fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topG
         .verticalScroll(rememberScrollState())
         .padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)
     ) {
-      Box(Modifier.fillMaxWidth().padding(top = sentinelTopPadding(56.dp)).height(44.dp), contentAlignment = Alignment.TopCenter) {
-        Text(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = sentinelTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center), maxLines = 1)
+      Box(Modifier.fillMaxWidth().padding(top = simpleGoTopPadding(56.dp)).height(44.dp), contentAlignment = Alignment.TopCenter) {
+        Text(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center), maxLines = 1)
       }
       Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topGap, bottom = 28.dp),
@@ -649,21 +649,21 @@ private fun BackButton(onClick: () -> Unit) {
   val description = stringResource(MR.strings.sx_settings_back)
   Box(
     Modifier
-      .padding(start = 10.dp, top = sentinelTopPadding(48.dp))
+      .padding(start = 10.dp, top = simpleGoTopPadding(48.dp))
       .size(44.dp)
       .clip(CircleShape)
       .clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = description },
     contentAlignment = Alignment.Center
   ) {
-    SentinelIconView(SimpleGoIcons.BackChevron, 20.dp, SimpleGo.Gold)
+    SimpleGoIconView(SimpleGoIcons.BackChevron, 20.dp, SimpleGo.Gold)
   }
 }
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(title, Modifier.padding(start = 14.dp), style = sentinelTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
+    Text(title, Modifier.padding(start = 14.dp), style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
     SettingsCard(content)
   }
 }
@@ -679,7 +679,7 @@ private fun SettingsDivider(start: Dp = 58.dp) {
 }
 
 @Composable
-private fun RowIcon(icon: SentinelIcon) {
+private fun RowIcon(icon: SimpleGoIcon) {
   Box(
     Modifier
       .size(34.dp)
@@ -694,12 +694,12 @@ private fun RowIcon(icon: SentinelIcon) {
 
 @Composable
 private fun SettingsRow(
-  icon: SentinelIcon,
+  icon: SimpleGoIcon,
   title: String,
   value: String,
   valueColor: Color = SimpleGo.Secondary,
   chevron: Boolean = false,
-  valueIcon: SentinelIcon? = null,
+  valueIcon: SimpleGoIcon? = null,
   onClick: (() -> Unit)? = null,
 ) {
   val color by animateColorAsState(valueColor, tween(300), label = "rowValue")
@@ -713,19 +713,19 @@ private fun SettingsRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     RowIcon(icon)
-    Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = sentinelTextStyle(16f, SimpleGo.Text))
+    Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = simpleGoTextStyle(16f, SimpleGo.Text))
     if (value.isNotEmpty() || valueIcon != null) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (valueIcon != null) SentinelIconView(valueIcon, 14.dp, SimpleGo.Gold)
-        Text(value, style = sentinelTextStyle(15f, color), maxLines = 1)
+        if (valueIcon != null) SimpleGoIconView(valueIcon, 14.dp, SimpleGo.Gold)
+        Text(value, style = simpleGoTextStyle(15f, color), maxLines = 1)
       }
     }
-    if (chevron) SentinelIconView(SimpleGoIcons.RowChevron, 14.dp, Chevron)
+    if (chevron) SimpleGoIconView(SimpleGoIcons.RowChevron, 14.dp, Chevron)
   }
 }
 
 @Composable
-private fun SwitchRow(icon: SentinelIcon, title: String, on: Boolean, onToggle: () -> Unit) {
+private fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, onToggle: () -> Unit) {
   val bg by animateColorAsState(if (on) SimpleGo.Gold else SwitchOff, tween(220), label = "switchBg")
   val x by animateDpAsState(if (on) 20.dp else 0.dp, knobSpring(), label = "switchKnob")
   Row(
@@ -738,7 +738,7 @@ private fun SwitchRow(icon: SentinelIcon, title: String, on: Boolean, onToggle: 
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     RowIcon(icon)
-    Text(title, Modifier.weight(1f), style = sentinelTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+    Text(title, Modifier.weight(1f), style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
     Box(Modifier.size(51.dp, 31.dp).clip(RoundedCornerShape(16.dp)).background(bg)) {
       Box(
         Modifier

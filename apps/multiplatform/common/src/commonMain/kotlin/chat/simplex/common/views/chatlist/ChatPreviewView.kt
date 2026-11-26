@@ -221,12 +221,12 @@ fun ChatPreviewView(
     }
   }
 
-  // SimpleGo: [sentinelStyle] and one line for the chat list design (LocalSentinelChatRows)
+  // SimpleGo: [simpleGoStyle] and one line for the chat list design (LocalSimpleGoChatRows)
   @Composable
-  fun chatPreviewText(sentinelStyle: TextStyle? = null) {
+  fun chatPreviewText(simpleGoStyle: TextStyle? = null) {
     val previewText = chatPreviewInfoText()
     val ci = chat.chatItems.lastOrNull()
-    val maxLines = if (sentinelStyle != null) 1 else 2
+    val maxLines = if (simpleGoStyle != null) 1 else 2
     if (chatModelDraftChatId == chat.id && chatModelDraft != null) {
       val sp20 = with(LocalDensity.current) { 20.sp.toDp() }
       val (text: CharSequence, inlineTextContent) = remember(chatModelDraft) { chatModelDraft.message.text to messageDraft(chatModelDraft, sp20) }
@@ -238,7 +238,7 @@ fun ChatPreviewView(
         linkMode = linkMode,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        style = sentinelStyle ?: TextStyle(
+        style = simpleGoStyle ?: TextStyle(
           fontFamily = Inter,
           fontSize = 15.sp,
           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
@@ -248,7 +248,7 @@ fun ChatPreviewView(
         modifier = Modifier.fillMaxWidth()
       )
     } else if (ci?.content?.hasMsgContent != true && previewText != null) {
-      if (sentinelStyle != null) SentinelPreviewText(previewText.first, previewText.second)
+      if (simpleGoStyle != null) SimpleGoPreviewText(previewText.first, previewText.second)
       else Text(previewText.first, color = previewText.second)
     } else if (ci != null && showChatPreviews) {
       val (text: CharSequence, inlineTextContent) = when {
@@ -294,7 +294,7 @@ fun ChatPreviewView(
         senderBold = true,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        style = sentinelStyle ?: TextStyle(
+        style = simpleGoStyle ?: TextStyle(
           fontFamily = Inter,
           fontSize = 15.sp,
           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
@@ -403,20 +403,20 @@ fun ChatPreviewView(
   }
 
   // SimpleGo: the row of the chat list design; the private notes are the vault ("Tresor")
-  if (LocalSentinelChatRows.current && cInfo is ChatInfo.Local) {
-    SentinelVaultRow()
+  if (LocalSimpleGoChatRows.current && cInfo is ChatInfo.Local) {
+    SimpleGoVaultRow()
     return
   }
-  if (LocalSentinelChatRows.current) {
+  if (LocalSimpleGoChatRows.current) {
     val n = chat.chatStats.unreadCount
-    SentinelChatRowLayout(
-      disc = { SentinelChatDisc(cInfo) },
+    SimpleGoChatRowLayout(
+      disc = { SimpleGoChatDisc(cInfo) },
       name = cInfo.chatViewName,
       time = getTimestampText(chat.chatItems.lastOrNull()?.takeIf { it.content !is CIContent.ChatBanner }?.meta?.itemTs ?: chat.chatInfo.chatTs),
       unread = if (n > 0) unreadCountStr(n) else if (chat.chatStats.unreadChat) "" else null,
       unreadMuted = disabled || (!chat.chatInfo.ntfsEnabled(false) && (cInfo is ChatInfo.Direct || cInfo is ChatInfo.Group)),
     ) {
-      chatPreviewText(sentinelPreviewStyle())
+      chatPreviewText(simpleGoPreviewStyle())
     }
     return
   }

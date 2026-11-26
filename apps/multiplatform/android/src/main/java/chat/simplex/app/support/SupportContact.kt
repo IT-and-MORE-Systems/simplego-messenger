@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * and nothing is shown if it fails. Until the request was sent once it is retried quietly
  * with a back-off, and again at every start of the chat (for example while Tor is not ready).
  * The address is never shown, shared or logged; the core commands go without the chat
- * console ([SentinelApi]).
+ * console ([SimpleGoApi]).
  */
 object SupportContact {
   // The name of the existing preferences file. It is not renamed: phones that update in
@@ -37,7 +37,7 @@ object SupportContact {
 
   fun ensureRequested() {
     val p = prefs()
-    if (p.contains(PREF_CONN_ID)) SentinelSupport.pendingConnectionId.value = p.getLong(PREF_CONN_ID, 0)
+    if (p.contains(PREF_CONN_ID)) SimpleGoSupport.pendingConnectionId.value = p.getLong(PREF_CONN_ID, 0)
     renameOldName(if (p.contains(PREF_CONN_ID)) p.getLong(PREF_CONN_ID, 0) else null)
     if (p.getBoolean(PREF_SENT, false) && p.getBoolean(PREF_ALIAS_SET, false)) return
     if (!running.compareAndSet(false, true)) return
@@ -60,13 +60,13 @@ object SupportContact {
     CoroutineScope(Dispatchers.Default).launch {
       if (chatModel.chatRunning.value != true) return@launch
       val chats = withContext(Dispatchers.Main) { chatModel.chats.value.map { it.chatInfo } }
-      val renamed = when (val target = SentinelSupport.oldNameTarget(chats, supportConnId)) {
-        is SentinelSupport.OldNameTarget.Connection ->
-          SentinelApi.setConnectionAlias(target.connId, SentinelSupport.LOCAL_NAME)?.also {
+      val renamed = when (val target = SimpleGoSupport.oldNameTarget(chats, supportConnId)) {
+        is SimpleGoSupport.OldNameTarget.Connection ->
+          SimpleGoApi.setConnectionAlias(target.connId, SimpleGoSupport.LOCAL_NAME)?.also {
             withContext(Dispatchers.Main) { chatModel.chatsContext.updateContactConnection(null, it) }
           } != null
-        is SentinelSupport.OldNameTarget.Contact ->
-          SentinelApi.setContactAlias(target.contactId, SentinelSupport.LOCAL_NAME)?.also {
+        is SimpleGoSupport.OldNameTarget.Contact ->
+          SimpleGoApi.setContactAlias(target.contactId, SimpleGoSupport.LOCAL_NAME)?.also {
             withContext(Dispatchers.Main) { chatModel.chatsContext.updateContact(null, it) }
           } != null
         null -> false
@@ -83,13 +83,13 @@ object SupportContact {
     if (!p.getBoolean(PREF_SENT, false)) {
       // The request creates a connection: only with exactly the built-in servers in use
       if (!BuiltInServers.ensureApplied()) return false
-      val plan = SentinelApi.connectPlan(userId, BuiltInSecrets.SUPPORT_ADDRESS) ?: return false
+      val plan = SimpleGoApi.connectPlan(userId, BuiltInSecrets.SUPPORT_ADDRESS) ?: return false
       val addressPlan = (plan.connectionPlan as? ConnectionPlan.ContactAddress)?.contactAddressPlan
       when (addressPlan) {
         is ContactAddressPlan.Ok -> {
-          val pcc = SentinelApi.connect(userId, plan.connLink) ?: return false
+          val pcc = SimpleGoApi.connect(userId, plan.connLink) ?: return false
           p.edit().putBoolean(PREF_SENT, true).putLong(PREF_CONN_ID, pcc.pccConnId).apply()
-          SentinelSupport.pendingConnectionId.value = pcc.pccConnId
+          SimpleGoSupport.pendingConnectionId.value = pcc.pccConnId
           withContext(Dispatchers.Main) { chatModel.chatsContext.updateContactConnection(null, pcc) }
           Log.i(TAG, "SupportContact: request sent")
         }
@@ -114,7 +114,7 @@ object SupportContact {
     if (!p.getBoolean(PREF_ALIAS_SET, false)) {
       val connId = p.getLong(PREF_CONN_ID, -1)
       if (connId < 0) return true
-      val pcc = SentinelApi.setConnectionAlias(connId, SentinelSupport.LOCAL_NAME) ?: return false
+      val pcc = SimpleGoApi.setConnectionAlias(connId, SimpleGoSupport.LOCAL_NAME) ?: return false
       p.edit().putBoolean(PREF_ALIAS_SET, true).apply()
       withContext(Dispatchers.Main) { chatModel.chatsContext.updateContactConnection(null, pcc) }
     }

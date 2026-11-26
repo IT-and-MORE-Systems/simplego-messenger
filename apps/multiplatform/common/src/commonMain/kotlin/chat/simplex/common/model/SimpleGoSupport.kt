@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
  * While it waits for the support to accept it, the chat list shows it calmly as "waiting for
  * confirmation". The support address itself is never in the UI.
  */
-object SentinelSupport {
+object SimpleGoSupport {
   const val LOCAL_NAME = "SimpleGo Support"
 
   /**

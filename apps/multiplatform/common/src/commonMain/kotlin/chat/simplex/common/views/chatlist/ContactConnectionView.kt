@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.model.PendingContactConnection
-import chat.simplex.common.model.SentinelSupport
+import chat.simplex.common.model.SimpleGoSupport
 import chat.simplex.common.model.getTimestampText
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
@@ -24,8 +24,8 @@ import dev.icerock.moko.resources.compose.stringResource
 @Composable
 fun ContactConnectionView(contactConnection: PendingContactConnection) {
   // SimpleGo: the row of the chat list design
-  if (LocalSentinelChatRows.current) {
-    SentinelContactConnectionRow(contactConnection)
+  if (LocalSimpleGoChatRows.current) {
+    SimpleGoContactConnectionRow(contactConnection)
     return
   }
   Row {
@@ -47,7 +47,7 @@ fun ContactConnectionView(contactConnection: PendingContactConnection) {
       )
       Text(
         // SimpleGo: the pending support request waits calmly for the confirmation
-        if (contactConnection.pccConnId == SentinelSupport.pendingConnectionId.value) stringResource(MR.strings.sx_support_waiting)
+        if (contactConnection.pccConnId == SimpleGoSupport.pendingConnectionId.value) stringResource(MR.strings.sx_support_waiting)
         else contactConnection.description,
         Modifier.heightIn(min = 46.sp.toDp()).padding(top = 3.sp.toDp()),
         maxLines = 2,

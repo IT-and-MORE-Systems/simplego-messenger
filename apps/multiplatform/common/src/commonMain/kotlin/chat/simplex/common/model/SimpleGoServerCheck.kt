@@ -28,13 +28,13 @@ import dev.icerock.moko.resources.compose.stringResource
 
 /**
  * SimpleGo: the chat was stopped because the server check after its start failed
- * ([SentinelChatStart]). Only then does "Keine Verbindung zu Ihren Servern" replace the upstream
+ * ([SimpleGoChatStart]). Only then does "Keine Verbindung zu Ihren Servern" replace the upstream
  * "Der Chat wurde beendet": once automatically when the check fails, and again on a tap on the
  * red warning icon of the chat list or on the database item of the settings. "Erneut versuchen"
  * runs the chat start again, and with it the server check. Every other reason for a stopped
  * chat keeps the upstream text.
  */
-object SentinelServerCheck {
+object SimpleGoServerCheck {
   /** True from a failed server check until the next check. */
   val failed = mutableStateOf(false)
 
@@ -95,7 +95,7 @@ object SentinelServerCheck {
         .padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF)
         .height(56.dp)
         .clip(RoundedCornerShape(16.dp))
-        .background(SentinelGold)
+        .background(SimpleGoGold)
         .clickable(role = Role.Button) {
           messageQueued = false
           AlertManager.shared.hideAlert()
@@ -105,7 +105,7 @@ object SentinelServerCheck {
     ) {
       Text(
         stringResource(MR.strings.sx_server_check_failed_retry),
-        color = SentinelOnGold,
+        color = SimpleGoOnGold,
         fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold
       )
@@ -127,7 +127,7 @@ object SentinelServerCheck {
       chatModel.controller.startChat(user)
       if (chatModel.chatRunning.value == true) platform.androidChatStartedAfterBeingOff()
     } catch (e: Throwable) {
-      Log.e(TAG, "SentinelServerCheck: chat start failed: ${e.javaClass.simpleName}")
+      Log.e(TAG, "SimpleGoServerCheck: chat start failed: ${e.javaClass.simpleName}")
       chatModel.chatRunning.value = false
       AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_starting_chat), e.toString())
     }

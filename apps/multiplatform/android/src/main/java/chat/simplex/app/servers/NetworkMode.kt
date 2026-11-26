@@ -42,7 +42,7 @@ object NetworkModeStore {
 }
 
 /**
- * Applies the stored network mode on every start of the chat (SentinelChatStart), right after
+ * Applies the stored network mode on every start of the chat (SimpleGoChatStart), right after
  * the built-in servers, and reads it back from the core. When it cannot be applied, the chat
  * stops again, as for the servers. The upstream screens that change the SOCKS proxy or the host
  * mode are not reachable on Android, so nothing changes the mode during a session.
@@ -61,17 +61,17 @@ object NetworkModeApply {
   /** The stored mode is in force in the core, without changing anything. */
   suspend fun isApplied(): Boolean {
     val mode = NetworkModeStore.get() ?: return false
-    val cfg = SentinelApi.getNetworkConfig() ?: return false
+    val cfg = SimpleGoApi.getNetworkConfig() ?: return false
     return NetworkModeRules.isApplied(mode, cfg)
   }
 
   private suspend fun apply(mode: NetworkMode): Boolean {
-    val current = SentinelApi.getNetworkConfig() ?: return false
+    val current = SimpleGoApi.getNetworkConfig() ?: return false
     if (!NetworkModeRules.isApplied(mode, current)) {
       val target = NetworkModeRules.target(mode, current)
-      if (!SentinelApi.setNetworkConfig(target)) return false
+      if (!SimpleGoApi.setNetworkConfig(target)) return false
     }
-    val after = SentinelApi.getNetworkConfig() ?: return false
+    val after = SimpleGoApi.getNetworkConfig() ?: return false
     if (!NetworkModeRules.isApplied(mode, after)) return false
     // The app's own preferences say the same, so that the next start sets it before the chat runs
     val prefs = ChatController.appPrefs

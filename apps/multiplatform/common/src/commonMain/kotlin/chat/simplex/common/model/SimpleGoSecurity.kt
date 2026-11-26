@@ -141,7 +141,7 @@ object SimpleGoSecurityCentre {
   private suspend fun runTorAndServers() {
     var servers: SecurityResult.Servers? = null
     step(SecurityCheck.TOR) {
-      val running = chatModel.chatRunning.value == true || SentinelServerCheck.restartChat()
+      val running = chatModel.chatRunning.value == true || SimpleGoServerCheck.restartChat()
       val socks = withContext(Dispatchers.IO) { SocksCheck.handshake(SocksCheck.HOST, SocksCheck.PORT) }
       val s = if (running) testServers() else SecurityResult.Servers(0, 0)
       servers = s
@@ -153,11 +153,11 @@ object SimpleGoSecurityCentre {
   /** The existing server test of B08 for every configured SMP and XFTP server. */
   private suspend fun testServers(): SecurityResult.Servers {
     val userId = chatModel.currentUser.value?.userId ?: return SecurityResult.Servers(0, 0)
-    val list = SentinelApi.getUserServers(userId)?.let(::sentinelActiveServersOf) ?: return SecurityResult.Servers(0, 0)
+    val list = SimpleGoApi.getUserServers(userId)?.let(::simpleGoActiveServersOf) ?: return SecurityResult.Servers(0, 0)
     var reachable = 0
     for (address in list) {
       val ok = try {
-        val failure = SentinelApi.testServer(userId, address)
+        val failure = SimpleGoApi.testServer(userId, address)
         // Only the protocol, the test step and the kind of error: an error can carry the address
         if (failure != null) Log.e(TAG, "SimpleGoSecurityCentre: ${address.substringBefore("://")} server test failed at ${failure.testStep.name}: ${failure.testError.javaClass.simpleName}")
         failure == null
@@ -197,7 +197,7 @@ object SimpleGoSecurityCentre {
 }
 
 /** The addresses of the servers the profile uses (as the server list of B08 shows them). */
-fun sentinelActiveServersOf(groups: List<UserOperatorServers>): List<String> =
+fun simpleGoActiveServersOf(groups: List<UserOperatorServers>): List<String> =
   groups.filter { it.operator == null || it.operator.enabled }.flatMap { g ->
     g.smpServers.filter { it.enabled && !it.deleted }.map { it.server } +
       g.xftpServers.filter { it.enabled && !it.deleted }.map { it.server }

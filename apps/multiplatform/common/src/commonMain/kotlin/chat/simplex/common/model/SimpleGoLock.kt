@@ -6,7 +6,7 @@ package chat.simplex.common.model
  * calculator, the root of the task, is shown. The desktop keeps the default, which does
  * nothing. Called on the main thread.
  */
-object SentinelLock {
+object SimpleGoLock {
   @Volatile
   var lockNow: () -> Unit = {}
 }

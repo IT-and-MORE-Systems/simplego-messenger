@@ -46,7 +46,7 @@ fun SendMsgView(
   nextConnect: Boolean,
   needToAllowVoiceToContact: Boolean,
   allowedVoiceByPrefs: Boolean,
-  sendButtonColor: Color = SentinelGold,
+  sendButtonColor: Color = SimpleGoGold,
   allowVoiceToContact: () -> Unit,
   timedMessageAllowed: Boolean = false,
   showSign: Boolean = false,
@@ -497,7 +497,7 @@ private fun SendMsgButton(
     Icon(
       icon,
       stringResource(MR.strings.icon_descr_send_message),
-      tint = if (enabled && sendButtonColor == SentinelGold) SentinelOnGold else Color.White,
+      tint = if (enabled && sendButtonColor == SimpleGoGold) SimpleGoOnGold else Color.White,
       modifier = Modifier
         .size(sizeDp.value.dp)
         .padding(4.dp)

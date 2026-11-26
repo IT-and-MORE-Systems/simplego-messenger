@@ -85,11 +85,11 @@ fun SimpleGoSecurityBoard(shown: Boolean, bottomInset: Dp) {
       .background(SimpleGo.Background)
       .simpleGoBelowStatusBar()
       .verticalScroll(rememberScrollState())
-      .padding(top = sentinelTopPadding(56.dp), start = 16.dp, end = 16.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 24.dp),
+      .padding(top = simpleGoTopPadding(56.dp), start = 16.dp, end = 16.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 24.dp),
     verticalArrangement = Arrangement.spacedBy(18.dp)
   ) {
     Column(Modifier.fillMaxWidth().simpleGoRise(shown, 0), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(stringResource(MR.strings.sx_security_title), style = sentinelTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center))
+      Text(stringResource(MR.strings.sx_security_title), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center))
       StatusChip(running || !SimpleGoSecurityCentre.complete, anyBad)
     }
     Ring(Modifier.align(Alignment.CenterHorizontally).simpleGoRise(shown, 80), shown, running, results.size, passed, anyBad, halo)
@@ -121,7 +121,7 @@ private fun StatusChip(running: Boolean, anyBad: Boolean) {
   )
   val fg by animateColorAsState(if (anyBad) SimpleGo.Warning else SimpleGo.Gold, tween(300), label = "chipFg")
   Box(Modifier.height(26.dp).clip(CircleShape).background(bg).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-    Text(text, style = sentinelTextStyle(13f, fg, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
+    Text(text, style = simpleGoTextStyle(13f, fg, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
   }
 }
 
@@ -178,10 +178,10 @@ private fun Ring(modifier: Modifier, shown: Boolean, running: Boolean, done: Int
       }
       Text(
         stringResource(MR.strings.sx_security_score, passed, total),
-        style = sentinelTextStyle(26f, SimpleGo.GoldLight, FontWeight.Bold, SpaceGrotesk, lineHeight = 30f / 26f, align = TextAlign.Center)
+        style = simpleGoTextStyle(26f, SimpleGo.GoldLight, FontWeight.Bold, SpaceGrotesk, lineHeight = 30f / 26f, align = TextAlign.Center)
           .copy(shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.6f), blurRadius = 24f))
       )
-      Text(stringResource(MR.strings.sx_security_passed_label), style = sentinelTextStyle(11f, SimpleGo.Secondary, lineHeight = 14f / 11f, align = TextAlign.Center))
+      Text(stringResource(MR.strings.sx_security_passed_label), style = simpleGoTextStyle(11f, SimpleGo.Secondary, lineHeight = 14f / 11f, align = TextAlign.Center))
     }
   }
 }
@@ -249,7 +249,7 @@ fun SimpleGoRoute(modifier: Modifier, shown: Boolean, running: Boolean, bad: Boo
       Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      val style = sentinelTextStyle(12f, SimpleGo.Secondary)
+      val style = simpleGoTextStyle(12f, SimpleGo.Secondary)
       Text(stringResource(MR.strings.sx_security_route_phone), style = style, maxLines = 1)
       Text(stringResource(MR.strings.sx_security_route_tor), style = style, maxLines = 1)
       Text(stringResource(MR.strings.sx_security_route_server), style = style, maxLines = 1)
@@ -331,13 +331,13 @@ private fun CheckRow(check: SecurityCheck, result: SecurityResult?, checking: Bo
   ) {
     Leuchtring(checkIcon(check), 38.dp, iconSize = 20.dp)
     Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(checkTitle(check), style = sentinelTextStyle(15f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / 15f))
+      Text(checkTitle(check), style = simpleGoTextStyle(15f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / 15f))
       val sub = when {
         checking -> stringResource(MR.strings.sx_security_checking)
         result == null -> stringResource(MR.strings.sx_security_waiting)
         else -> resultText(result)
       }
-      Text(sub, style = sentinelTextStyle(12f, if (result?.passed == false && !checking) SimpleGo.Warning else SimpleGo.Secondary, lineHeight = 16f / 12f))
+      Text(sub, style = simpleGoTextStyle(12f, if (result?.passed == false && !checking) SimpleGo.Warning else SimpleGo.Secondary, lineHeight = 16f / 12f))
     }
     Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
       when {
@@ -382,7 +382,7 @@ private fun ResultMark(passed: Boolean, pop: Boolean) {
       .background(fill),
     contentAlignment = Alignment.Center
   ) {
-    SentinelIconView(if (passed) SimpleGoIcons.CheckSmall else SimpleGoIcons.AlertSmall, 14.dp, SimpleGo.OnGold)
+    SimpleGoIconView(if (passed) SimpleGoIcons.CheckSmall else SimpleGoIcons.AlertSmall, 14.dp, SimpleGo.OnGold)
   }
 }
 
@@ -399,13 +399,13 @@ private fun TestButton(modifier: Modifier, running: Boolean) {
   ) {
     Text(
       stringResource(if (running) MR.strings.sx_security_testing else MR.strings.sx_security_test),
-      style = sentinelTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold, align = TextAlign.Center),
+      style = simpleGoTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold, align = TextAlign.Center),
       maxLines = 1
     )
   }
 }
 
-private fun checkIcon(check: SecurityCheck): SentinelIcon = when (check) {
+private fun checkIcon(check: SecurityCheck): SimpleGoIcon = when (check) {
   SecurityCheck.TOR -> SimpleGoIcons.Tor
   SecurityCheck.SERVERS -> SimpleGoIcons.Server
   SecurityCheck.NETWORK_MODE -> SimpleGoIcons.Mode

@@ -57,8 +57,8 @@ enum class GoBoard { NONE, SEARCH, SCAN, LINK, SECURITY, SETTINGS }
  * as a circle from the button. There is no search field and no filter bar in the list.
  */
 @Composable
-fun SentinelChatListScreen(listState: LazyListState) {
-  val palette = sentinelPalette()
+fun SimpleGoChatListScreen(listState: LazyListState) {
+  val palette = simpleGoPalette()
   val menuOpen = remember { mutableStateOf(false) }
   // Saveable: a change of the app language in the settings recreates the activity
   val board = rememberSaveable { mutableStateOf(GoBoard.NONE) }
@@ -142,7 +142,7 @@ fun SentinelChatListScreen(listState: LazyListState) {
         GoAction.LOCK -> {
           menuOpen.value = false
           board.value = GoBoard.NONE
-          SentinelLock.lockNow()
+          SimpleGoLock.lockNow()
         }
         GoAction.SECURITY_CENTRE -> board.value = GoBoard.SECURITY
         GoAction.SEARCH -> board.value = GoBoard.SEARCH
@@ -156,7 +156,7 @@ fun SentinelChatListScreen(listState: LazyListState) {
 
 /** The design's 52 dp from the top edge, but always below the status bar. */
 @Composable
-fun sentinelTopPadding(top: Dp = 52.dp): Dp {
+fun simpleGoTopPadding(top: Dp = 52.dp): Dp {
   val density = LocalDensity.current
   val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
   return max(top, statusBar + 8.dp)
@@ -187,26 +187,26 @@ fun simpleGoBottomInset(): Dp {
 
 /** The title centred, 22 sp Space Grotesk. */
 @Composable
-fun SentinelHeader(title: String, titleSize: Float = 22f) {
-  val palette = sentinelPalette()
+fun SimpleGoHeader(title: String, titleSize: Float = 22f) {
+  val palette = simpleGoPalette()
   Text(
     title,
     Modifier.fillMaxWidth(),
-    style = sentinelTextStyle(titleSize, palette.text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, letterSpacing = 0.2.sp, align = TextAlign.Center),
+    style = simpleGoTextStyle(titleSize, palette.text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, letterSpacing = 0.2.sp, align = TextAlign.Center),
     maxLines = 2,
     overflow = TextOverflow.Ellipsis
   )
 }
 
 /** The three filters of the segmented control and the upstream filter each one sets. */
-enum class SentinelChatFilterKind(val filter: ActiveFilter?) {
+enum class SimpleGoChatFilterKind(val filter: ActiveFilter?) {
   ALL(null),
   CONTACTS(ActiveFilter.PresetTag(PresetTagKind.CONTACTS)),
   DATA(ActiveFilter.PresetTag(PresetTagKind.NOTES));
 
   companion object {
     /** The segment shown as selected for [filter]; none for a list of the user or another upstream filter. */
-    fun of(filter: ActiveFilter?): SentinelChatFilterKind? = entries.firstOrNull { it.filter == filter }
+    fun of(filter: ActiveFilter?): SimpleGoChatFilterKind? = entries.firstOrNull { it.filter == filter }
   }
 }
 
@@ -215,23 +215,23 @@ private fun SimpleGoChatList(listState: LazyListState, bottomInset: Dp) {
   Column(
     Modifier
       .fillMaxSize()
-      .padding(top = sentinelTopPadding(), start = 20.dp, end = 20.dp),
+      .padding(top = simpleGoTopPadding(), start = 20.dp, end = 20.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp)
   ) {
-    SentinelHeader(stringResource(MR.strings.sx_chats_title))
-    SentinelChatFilter()
+    SimpleGoHeader(stringResource(MR.strings.sx_chats_title))
+    SimpleGoChatFilter()
     // The list ends above the dock
     Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)) {
-      SentinelChatListContent(listState)
+      SimpleGoChatListContent(listState)
     }
   }
 }
 
 @Composable
-private fun SentinelChatFilter() {
+private fun SimpleGoChatFilter() {
   val activeFilter = remember { chatModel.activeChatTagFilter }
-  val selected = SentinelChatFilterKind.of(activeFilter.value)
-  SentinelSegmented(
+  val selected = SimpleGoChatFilterKind.of(activeFilter.value)
+  SimpleGoSegmented(
     options = listOf(
       stringResource(MR.strings.sx_chats_filter_all),
       stringResource(MR.strings.sx_chats_filter_contacts),
@@ -240,14 +240,14 @@ private fun SentinelChatFilter() {
     selected = selected?.ordinal,
     description = stringResource(MR.strings.sx_chats_filter)
   ) { i ->
-    chatModel.activeChatTagFilter.value = SentinelChatFilterKind.entries[i].filter
+    chatModel.activeChatTagFilter.value = SimpleGoChatFilterKind.entries[i].filter
   }
 }
 
 /** The segmented control of the design: full width, a pill with 4 dp padding and gap, segments of 36 dp. */
 @Composable
-fun SentinelSegmented(options: List<String>, selected: Int?, description: String, onSelect: (Int) -> Unit) {
-  val palette = sentinelPalette()
+fun SimpleGoSegmented(options: List<String>, selected: Int?, description: String, onSelect: (Int) -> Unit) {
+  val palette = simpleGoPalette()
   val pill = RoundedCornerShape(50)
   Row(
     Modifier
@@ -269,26 +269,26 @@ fun SentinelSegmented(options: List<String>, selected: Int?, description: String
           .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(i) },
         contentAlignment = Alignment.Center
       ) {
-        Text(label, style = sentinelTextStyle(14f, if (isSelected) palette.onGold else palette.secondaryStrong, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
+        Text(label, style = simpleGoTextStyle(14f, if (isSelected) palette.onGold else palette.secondaryStrong, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
       }
     }
   }
 }
 
 @Composable
-private fun BoxScope.SentinelChatListContent(listState: LazyListState) {
-  val palette = sentinelPalette()
+private fun BoxScope.SimpleGoChatListContent(listState: LazyListState) {
+  val palette = simpleGoPalette()
   val allChats = remember { chatModel.chats }
   val activeFilter = remember { chatModel.activeChatTagFilter }
   when {
     chatModel.chatRunning.value == null ->
-      Text(stringResource(MR.strings.loading_chats), Modifier.align(Alignment.Center), style = sentinelTextStyle(14f, palette.secondary, align = TextAlign.Center))
+      Text(stringResource(MR.strings.loading_chats), Modifier.align(Alignment.Center), style = simpleGoTextStyle(14f, palette.secondary, align = TextAlign.Center))
     shouldShowOnboarding() -> ConnectOnboardingView()
     else -> {
       val noLink = remember { mutableStateOf(false) }
       val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
       val chats = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), activeFilter.value)
-      CompositionLocalProvider(LocalSentinelChatRows provides true) {
+      CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
         LazyColumn(Modifier.fillMaxSize(), listState) {
           itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
             val nextChatSelected = remember(chat.id, chats) { derivedStateOf {
@@ -304,7 +304,7 @@ private fun BoxScope.SentinelChatListContent(listState: LazyListState) {
           is ActiveFilter.UserTag -> String.format(stringResource(MR.strings.no_chats_in_list), f.tag.chatTagText)
           else -> stringResource(MR.strings.no_filtered_chats)
         }
-        Text(text, Modifier.align(Alignment.Center), style = sentinelTextStyle(14f, palette.secondary, align = TextAlign.Center))
+        Text(text, Modifier.align(Alignment.Center), style = simpleGoTextStyle(14f, palette.secondary, align = TextAlign.Center))
       }
     }
   }

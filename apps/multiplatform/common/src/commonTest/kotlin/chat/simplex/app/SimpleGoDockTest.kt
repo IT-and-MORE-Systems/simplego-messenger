@@ -3,14 +3,14 @@ package chat.simplex.app
 import chat.simplex.common.model.SMPServerSubs
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.chatlist.GoAction.*
-import chat.simplex.common.views.chatlist.SentinelShieldState.*
+import chat.simplex.common.views.chatlist.SimpleGoShieldState.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The gestures of the GO button (Briefing B13b, 4.3) and the connection state for B14. Made-up times and distances. */
-class SentinelDockTest {
+class SimpleGoDockTest {
   private fun go() = GoGestures()
 
   @Test
@@ -154,13 +154,13 @@ class SentinelDockTest {
 
   @Test
   fun connectionStateFromTheIndicatorData() {
-    assertEquals(CONNECTED, sentinelShieldState(true, false, true, subs(3, 0), hasSess = true))
-    assertEquals(CONNECTED, sentinelShieldState(true, false, true, subs(0, 0), hasSess = true))
-    assertEquals(CONNECTING, sentinelShieldState(null, false, true, subs(0, 0), hasSess = false))
-    assertEquals(CONNECTING, sentinelShieldState(true, false, true, subs(0, 2), hasSess = true))
-    assertEquals(NO_CONNECTION, sentinelShieldState(false, false, true, subs(3, 0), hasSess = true))
-    assertEquals(NO_CONNECTION, sentinelShieldState(true, true, true, subs(3, 0), hasSess = true))
-    assertEquals(NO_CONNECTION, sentinelShieldState(true, false, false, subs(3, 0), hasSess = true))
-    assertEquals(NO_CONNECTION, sentinelShieldState(true, false, true, subs(0, 2), hasSess = false))
+    assertEquals(CONNECTED, simpleGoShieldState(true, false, true, subs(3, 0), hasSess = true))
+    assertEquals(CONNECTED, simpleGoShieldState(true, false, true, subs(0, 0), hasSess = true))
+    assertEquals(CONNECTING, simpleGoShieldState(null, false, true, subs(0, 0), hasSess = false))
+    assertEquals(CONNECTING, simpleGoShieldState(true, false, true, subs(0, 2), hasSess = true))
+    assertEquals(NO_CONNECTION, simpleGoShieldState(false, false, true, subs(3, 0), hasSess = true))
+    assertEquals(NO_CONNECTION, simpleGoShieldState(true, true, true, subs(3, 0), hasSess = true))
+    assertEquals(NO_CONNECTION, simpleGoShieldState(true, false, false, subs(3, 0), hasSess = true))
+    assertEquals(NO_CONNECTION, simpleGoShieldState(true, false, true, subs(0, 2), hasSess = false))
   }
 }

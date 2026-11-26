@@ -23,7 +23,7 @@ import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.setup.SetupSession
 import chat.simplex.app.setup.SetupSession.CalculatorStep
 import chat.simplex.common.model.ChatModel
-import chat.simplex.common.model.SentinelServerCheck
+import chat.simplex.common.model.SimpleGoServerCheck
 import chat.simplex.common.model.SimpleGoCodeChange
 import chat.simplex.common.model.SimpleGoSecurityCentre
 import chat.simplex.common.platform.ForResultLaunch
@@ -151,7 +151,7 @@ object Unlock {
     ModalManager.closeAllModalsEverywhere()
     AlertManager.shared.hideAllAlerts()
     // The failed server check message was among them: the next tap must show it again
-    SentinelServerCheck.messageCleared()
+    SimpleGoServerCheck.messageCleared()
     AlertManager.privacySensitive.hideAllAlerts()
     ChatModel.fullscreenGalleryVisible.value = false
     ChatModel.sharedContent.value = null

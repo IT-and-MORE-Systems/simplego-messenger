@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 
-// SimpleGo: the actions of the Start menu on Android (SentinelStartArea). The menu replaces the
+// SimpleGo: the actions of the Start menu on Android (SimpleGoStartArea). The menu replaces the
 // user picker (profile picture) and the new chat sheet (pencil); both stay in the code for the
 // desktop app.
 

@@ -290,4 +290,4 @@ suspend fun testServerConnection(server: UserServer, m: ChatModel): Pair<UserSer
   }
 
 // SimpleGo: masked on Android, in alerts and in the message info too
-fun serverHostname(srv: String): String = sentinelShownHost(srv)
+fun serverHostname(srv: String): String = simpleGoShownHost(srv)

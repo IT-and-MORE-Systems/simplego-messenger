@@ -10,10 +10,10 @@ import chat.simplex.common.platform.TAG
  * and their passwords, into the chat console of the developer tools, and some show an alert
  * with the response. Here only the response type is logged, never a command or its content.
  */
-object SentinelApi {
+object SimpleGoApi {
   private suspend fun send(cmd: CC): API = ChatController.sendCmd(null, cmd, log = false)
 
-  private fun logBad(name: String, r: API) = Log.e(TAG, "SentinelApi.$name: ${r.responseType}")
+  private fun logBad(name: String, r: API) = Log.e(TAG, "SimpleGoApi.$name: ${r.responseType}")
 
   suspend fun getUserServers(userId: Long): List<UserOperatorServers>? {
     val r = send(CC.ApiGetUserServers(userId))

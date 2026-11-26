@@ -210,7 +210,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
     // SimpleGo: on every start of the chat, exactly the built-in servers before anything else
     // (the test switch of debug and staging builds fails the check without touching any server),
     // then the stored network mode
-    SentinelChatStart.serversInUse = { !FailServerCheck.failsNow() && BuiltInServers.ensureApplied() && NetworkModeApply.ensureApplied() }
+    SimpleGoChatStart.serversInUse = { !FailServerCheck.failsNow() && BuiltInServers.ensureApplied() && NetworkModeApply.ensureApplied() }
     // SimpleGo: what the security centre reads from the phone
     SimpleGoSecurityHooks.networkModeApplied = { NetworkModeApply.isApplied() }
     SimpleGoSecurityHooks.lockInstalled = { Unlock.installed }
@@ -226,7 +226,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoSettingsHooks.torOnly = { NetworkModeStore.get() == NetworkMode.TOR_REQUIRED }
     SimpleGoCodeChange.openCalculator = { Unlock.startCodeChange() }
     // SimpleGo: the double tap on Start locks as leaving the app does
-    SentinelLock.lockNow = { Unlock.lock() }
+    SimpleGoLock.lockNow = { Unlock.lock() }
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
         SimplexService.start()

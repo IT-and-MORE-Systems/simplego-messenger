@@ -79,7 +79,7 @@ object SetupCommit {
     chatModel.currentUser.value = user
     chatModel.localUserCreated.value = true
     // The built-in servers before anything else: startChat applies them right after the core
-    // started (SentinelChatStart) and stops the chat again if that fails
+    // started (SimpleGoChatStart) and stops the chat again if that fails
     if (chatModel.chatRunning.value != true) {
       try {
         controller.startChat(user)

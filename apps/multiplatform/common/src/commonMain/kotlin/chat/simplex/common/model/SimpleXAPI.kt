@@ -592,8 +592,8 @@ object ChatController {
       apiStartChat()
       // SimpleGo: exactly the built-in servers before anything else can use a connection;
       // without them the chat stops again
-      val serversInUse = SentinelChatStart.serversInUse()
-      SentinelServerCheck.checked(serversInUse)
+      val serversInUse = SimpleGoChatStart.serversInUse()
+      SimpleGoServerCheck.checked(serversInUse)
       if (!serversInUse) {
         apiStopChat()
         chatModel.chatRunning.value = false

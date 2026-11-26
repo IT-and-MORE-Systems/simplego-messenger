@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
  * for text and icon accents. The screen background is the one of the current theme, so that
  * the screens match the chats.
  */
-data class SentinelPalette(
+data class SimpleGoPalette(
   val background: Color,
   /** Segments, tiles, the segmented control. */
   val surface: Color,
@@ -61,19 +61,19 @@ data class SentinelPalette(
   val onWarning: Color,
 )
 
-object SentinelDesign {
+object SimpleGoDesign {
   val GoldTop = Color(0xFFE2C25A)
   val Gold = Color(0xFFD4AF37)
   val GoldBottom = Color(0xFFBE9A2C)
 
   /** The background of the route card: radial, 120% x 90% at the top centre. */
-  fun cardGradient(palette: SentinelPalette, width: Float, height: Float): Brush = Brush.radialGradient(
+  fun cardGradient(palette: SimpleGoPalette, width: Float, height: Float): Brush = Brush.radialGradient(
     0f to palette.cardTop, 0.6f to palette.cardBottom, 1f to palette.cardBottom,
     center = Offset(width / 2, 0f),
     radius = maxOf(width * 1.2f, height * 0.9f).coerceAtLeast(1f)
   )
 
-  val Dark = SentinelPalette(
+  val Dark = SimpleGoPalette(
     background = Color(0xFF0A0A0B),
     surface = Color(0xFF161618),
     sheet = Color(0xFF0F0F11),
@@ -106,7 +106,7 @@ object SentinelDesign {
     onWarning = Color(0xFF0A0A0B),
   )
 
-  val Light = SentinelPalette(
+  val Light = SimpleGoPalette(
     background = Color(0xFFFFFFFF),
     surface = Color(0xFFF2F2F3),
     sheet = Color(0xFFFFFFFF),
@@ -114,7 +114,7 @@ object SentinelDesign {
     lineStrong = Color(0xFFE6E6E8),
     tileBorder = Color(0xFFE6E6E8),
     disc = Color(0xFFF6EFD9),
-    gold = SentinelGoldDark,
+    gold = SimpleGoGoldDark,
     goldFill = Gold,
     onGold = Color(0xFF0A0A0B),
     text = Color(0xFF0A0A0B),
@@ -133,7 +133,7 @@ object SentinelDesign {
     cardTop = Color(0xFFFBF6E8),
     cardBottom = Color(0xFFFFFFFF),
     cardBorder = Color(0xFFEDE2C0),
-    ringFilled = SentinelGoldDark,
+    ringFilled = SimpleGoGoldDark,
     ringEmpty = Color(0xFFEDE2C0),
     warning = Color(0xFFC2410C),
     onWarning = Color(0xFFFFFFFF),
@@ -142,8 +142,8 @@ object SentinelDesign {
 
 /** The palette of the current theme, with its background. */
 @Composable
-fun sentinelPalette(): SentinelPalette {
-  val base = if (isInDarkTheme()) SentinelDesign.Dark else SentinelDesign.Light
+fun simpleGoPalette(): SimpleGoPalette {
+  val base = if (isInDarkTheme()) SimpleGoDesign.Dark else SimpleGoDesign.Light
   val background = MaterialTheme.colors.background
   return if (background == base.background) base else base.copy(background = background)
 }
@@ -152,7 +152,7 @@ fun sentinelPalette(): SentinelPalette {
  * A text style of the designs: [size] in sp, [lineHeight] as a multiple of the size as in CSS,
  * centred in its line box as in the browser.
  */
-fun sentinelTextStyle(
+fun simpleGoTextStyle(
   size: Float,
   color: Color,
   weight: FontWeight = FontWeight.Normal,

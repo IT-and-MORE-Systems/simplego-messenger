@@ -10,8 +10,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.ui.theme.Inter
-import chat.simplex.common.ui.theme.SentinelGold
-import chat.simplex.common.ui.theme.SentinelOnGold
+import chat.simplex.common.ui.theme.SimpleGoGold
+import chat.simplex.common.ui.theme.SimpleGoOnGold
 import chat.simplex.common.ui.theme.SpaceGrotesk
 
 /**
@@ -29,8 +29,8 @@ object SetupColors {
   val Secondary = Color(0xFFB4B4BA)
   val Hint = Color(0xFF8E8E95)
   val Warning = Color(0xFFFB923C)
-  val Gold = SentinelGold
-  val OnGold = SentinelOnGold
+  val Gold = SimpleGoGold
+  val OnGold = SimpleGoOnGold
   val Node = Color(0xFFF5D77A)
 
   val LightBackground = Color(0xFFFFFFFF)

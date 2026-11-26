@@ -98,11 +98,11 @@ fun SettingsLayout(
       ChatPreferencesItem(showCustomModal, stopped)
       SettingsActionItem(painterResource(MR.images.ic_info), stringResource(MR.strings.about_simplex_chat), showModal { SimpleXInfo(it, onboarding = false) })
       // SimpleGo: after a failed server check the item shows its message, with "Erneut versuchen"
-      val serverCheckFailed = remember { SentinelServerCheck.failed }.value
+      val serverCheckFailed = remember { SimpleGoServerCheck.failed }.value
       DatabaseItem(
         encrypted,
         passphraseSaved,
-        if (SentinelServerCheck.showsMessage(stopped, serverCheckFailed)) SentinelServerCheck::showMessage else showSettingsModal { DatabaseView() },
+        if (SimpleGoServerCheck.showsMessage(stopped, serverCheckFailed)) SimpleGoServerCheck::showMessage else showSettingsModal { DatabaseView() },
         stopped
       )
     }

@@ -55,7 +55,7 @@ import kotlin.math.max
 /** Bottom padding of a board's content: above the dock (120 dp in the design, over the gesture area). */
 private fun boardBottom(bottomInset: Dp): Dp = 120.dp + bottomInset
 
-private val TitleStyle = sentinelTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center)
+private val TitleStyle = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center)
 
 // The menu board
 
@@ -91,10 +91,10 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
       ) {
         ProfileAvatar(user)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(user.displayName, style = sentinelTextStyle(26f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 32f / 26f, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+          Text(user.displayName, style = simpleGoTextStyle(26f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 32f / 26f, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(MR.strings.sx_start_profile), style = sentinelTextStyle(14f, SimpleGo.Gold, FontWeight.SemiBold))
-            SentinelIconView(SentinelIcons.ChevronRight, 14.dp, SimpleGo.Gold)
+            Text(stringResource(MR.strings.sx_start_profile), style = simpleGoTextStyle(14f, SimpleGo.Gold, FontWeight.SemiBold))
+            SimpleGoIconView(SimpleGoDesignIcons.ChevronRight, 14.dp, SimpleGo.Gold)
           }
         }
       }
@@ -102,13 +102,13 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
     // Delays per tile: top middle, top outer, bottom middle, bottom outer
     val delays = listOf(180, 100, 180, 340, 260, 340)
     val tiles = listOf(
-      Triple(SentinelIcons.Link, stringResource(MR.strings.sx_start_one_time_link)) { openBoard(GoBoard.LINK) },
-      Triple(SentinelIcons.Scan, stringResource(MR.strings.sx_start_scan)) { openBoard(GoBoard.SCAN) },
-      Triple(SentinelIcons.Person, stringResource(MR.strings.sx_start_address)) { close(); showAddressView(chatModel) },
-      Triple(SentinelIcons.Archive, stringResource(MR.strings.sx_start_archive)) { close(); showArchivedContactsView(chatModel) },
-      Triple(SentinelIcons.Lists, stringResource(MR.strings.sx_start_lists)) { close(); showListsView() },
+      Triple(SimpleGoDesignIcons.Link, stringResource(MR.strings.sx_start_one_time_link)) { openBoard(GoBoard.LINK) },
+      Triple(SimpleGoDesignIcons.Scan, stringResource(MR.strings.sx_start_scan)) { openBoard(GoBoard.SCAN) },
+      Triple(SimpleGoDesignIcons.Person, stringResource(MR.strings.sx_start_address)) { close(); showAddressView(chatModel) },
+      Triple(SimpleGoDesignIcons.Archive, stringResource(MR.strings.sx_start_archive)) { close(); showArchivedContactsView(chatModel) },
+      Triple(SimpleGoDesignIcons.Lists, stringResource(MR.strings.sx_start_lists)) { close(); showListsView() },
       // The SimpleGo settings replace the upstream settings page on Android (B14)
-      Triple(SentinelIcons.Settings, stringResource(MR.strings.sx_start_settings)) {
+      Triple(SimpleGoDesignIcons.Settings, stringResource(MR.strings.sx_start_settings)) {
         close()
         SimpleGoSettingsNav.reset()
         openBoard(GoBoard.SETTINGS)
@@ -121,7 +121,7 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
             val i = row * 3 + col
             val (icon, label, action) = tiles[i]
             // Settings stay open while the chat is stopped, as upstream
-            val enabled = !stopped || icon == SentinelIcons.Settings
+            val enabled = !stopped || icon == SimpleGoDesignIcons.Settings
             MenuTile(Modifier.weight(1f).simpleGoRise(shown, delays[i]), icon, label, enabled, action)
           }
         }
@@ -130,7 +130,7 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
     Text(
       stringResource(MR.strings.sx_menu_hint),
       Modifier.simpleGoFadeIn(shown, 300, 300),
-      style = sentinelTextStyle(12f, SimpleGo.Secondary, lineHeight = 1.5f, align = TextAlign.Center)
+      style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 1.5f, align = TextAlign.Center)
     )
   }
 }
@@ -151,7 +151,7 @@ private fun ProfileAvatar(user: User) {
       ProfileImage(size = 82.dp, image = image)
     } else {
       Text(
-        sentinelInitials(user.displayName),
+        simpleGoInitials(user.displayName),
         style = TextStyle(
           fontFamily = SpaceGrotesk, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = SimpleGo.GoldLight,
           shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.7f), Offset.Zero, with(density) { 14.dp.toPx() })
@@ -162,7 +162,7 @@ private fun ProfileAvatar(user: User) {
 }
 
 @Composable
-private fun MenuTile(modifier: Modifier, icon: SentinelIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
   val shape = RoundedCornerShape(22.dp)
   Column(
     modifier
@@ -176,7 +176,7 @@ private fun MenuTile(modifier: Modifier, icon: SentinelIcon, label: String, enab
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
   ) {
     Leuchtring(icon, 52.dp, iconSize = 22.dp)
-    Text(label, style = sentinelTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = 2)
+    Text(label, style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = 2)
   }
 }
 
@@ -257,9 +257,9 @@ fun SimpleGoSearchBoard(shown: Boolean, bottomInset: Dp) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-      SentinelIconView(SentinelIcons.Search, 20.dp, SimpleGo.Gold)
+      SimpleGoIconView(SimpleGoDesignIcons.Search, 20.dp, SimpleGo.Gold)
       Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-        val style = sentinelTextStyle(16f, SimpleGo.Text)
+        val style = simpleGoTextStyle(16f, SimpleGo.Text)
         if (query.isEmpty()) Text(stringResource(MR.strings.sx_search_placeholder), style = style.copy(color = SimpleGo.Secondary), maxLines = 1)
         BasicTextField(
           value = query,
@@ -274,7 +274,7 @@ fun SimpleGoSearchBoard(shown: Boolean, bottomInset: Dp) {
     Text(
       stringResource(if (q.isEmpty()) MR.strings.sx_search_all else if (results.isNotEmpty()) MR.strings.sx_search_hits else MR.strings.sx_search_none),
       Modifier.simpleGoRise(shown, 170),
-      style = sentinelTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = 0.4.sp)
+      style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = 0.4.sp)
     )
     LazyColumn(Modifier.weight(1f).fillMaxWidth().simpleGoRise(shown, 210)) {
       items(results, key = { it.remoteHostId to it.id }) { chat -> SearchRow(chat) }
@@ -296,23 +296,23 @@ private fun SearchRow(chat: Chat) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(14.dp)
   ) {
-    if (vault) Leuchtring(SentinelIcons.Vault, 42.dp, iconSize = 20.dp)
-    else SentinelDisc(icon = null, initials = sentinelInitials(cInfo.chatViewName), image = cInfo.image, size = 42f, initialsSize = 16f)
+    if (vault) Leuchtring(SimpleGoDesignIcons.Vault, 42.dp, iconSize = 20.dp)
+    else SimpleGoDisc(icon = null, initials = simpleGoInitials(cInfo.chatViewName), image = cInfo.image, size = 42f, initialsSize = 16f)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(if (vault) stringResource(MR.strings.sx_vault) else cInfo.chatViewName, style = sentinelTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      val preview = sentinelPlainPreview(chat)
-      if (preview.isNotEmpty()) Text(preview, style = sentinelTextStyle(14f, SimpleGo.Secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(if (vault) stringResource(MR.strings.sx_vault) else cInfo.chatViewName, style = simpleGoTextStyle(16f, SimpleGo.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      val preview = simpleGoPlainPreview(chat)
+      if (preview.isNotEmpty()) Text(preview, style = simpleGoTextStyle(14f, SimpleGo.Secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
 
 /** One line of plain text for a chat: what the chat list shows, without formatting. */
 @Composable
-private fun sentinelPlainPreview(chat: Chat): String = when (val cInfo = chat.chatInfo) {
+private fun simpleGoPlainPreview(chat: Chat): String = when (val cInfo = chat.chatInfo) {
   is ChatInfo.Local -> stringResource(MR.strings.sx_vault_preview)
   is ChatInfo.ContactRequest -> stringResource(MR.strings.contact_wants_to_connect_with_you)
   is ChatInfo.ContactConnection ->
-    if (cInfo.contactConnection.pccConnId == SentinelSupport.pendingConnectionId.value) stringResource(MR.strings.sx_support_waiting)
+    if (cInfo.contactConnection.pccConnId == SimpleGoSupport.pendingConnectionId.value) stringResource(MR.strings.sx_support_waiting)
     else cInfo.contactConnection.description
   else -> chat.chatItems.lastOrNull()?.let { if (it.meta.itemDeleted != null) "" else it.text } ?: ""
 }
@@ -366,7 +366,7 @@ fun SimpleGoScanBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
       ScanLine(shown)
     }
     Column(Modifier.simpleGoRise(shown, 180), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      Text(stringResource(MR.strings.sx_scan_hint), style = sentinelTextStyle(14f, SimpleGo.Secondary, lineHeight = 20f / 14f, align = TextAlign.Center))
+      Text(stringResource(MR.strings.sx_scan_hint), style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 20f / 14f, align = TextAlign.Center))
       Row(
         Modifier
           .height(48.dp)
@@ -383,8 +383,8 @@ fun SimpleGoScanBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
-        SentinelIconView(SentinelIcons.Paste, 20.dp, SimpleGo.Gold)
-        Text(stringResource(MR.strings.sx_scan_paste), style = sentinelTextStyle(15f, SimpleGo.Text, FontWeight.Medium), maxLines = 1)
+        SimpleGoIconView(SimpleGoDesignIcons.Paste, 20.dp, SimpleGo.Gold)
+        Text(stringResource(MR.strings.sx_scan_paste), style = simpleGoTextStyle(15f, SimpleGo.Text, FontWeight.Medium), maxLines = 1)
       }
     }
   }
@@ -521,8 +521,8 @@ fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
       }
     }
     Column(Modifier.simpleGoRise(shown, 180), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(link ?: " ", style = sentinelTextStyle(14f, SimpleGo.SecondaryStrong, family = SpaceGrotesk, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(stringResource(MR.strings.sx_link_text), style = sentinelTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f, align = TextAlign.Center))
+      Text(link ?: " ", style = simpleGoTextStyle(14f, SimpleGo.SecondaryStrong, family = SpaceGrotesk, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(stringResource(MR.strings.sx_link_text), style = simpleGoTextStyle(13f, SimpleGo.Secondary, lineHeight = 18f / 13f, align = TextAlign.Center))
     }
     Row(Modifier.fillMaxWidth().simpleGoRise(shown, 230), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       val shape = RoundedCornerShape(14.dp)
@@ -542,7 +542,7 @@ fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
           },
         contentAlignment = Alignment.Center
       ) {
-        Text(stringResource(MR.strings.sx_link_copy), style = sentinelTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold))
+        Text(stringResource(MR.strings.sx_link_copy), style = simpleGoTextStyle(16f, SimpleGo.Gold, FontWeight.SemiBold))
       }
       Box(
         Modifier
@@ -559,7 +559,7 @@ fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
           },
         contentAlignment = Alignment.Center
       ) {
-        Text(stringResource(MR.strings.sx_link_share), style = sentinelTextStyle(16f, SimpleGo.OnGold, FontWeight.SemiBold))
+        Text(stringResource(MR.strings.sx_link_share), style = simpleGoTextStyle(16f, SimpleGo.OnGold, FontWeight.SemiBold))
       }
     }
   }
@@ -596,7 +596,7 @@ fun BoxScope.SimpleGoToast(state: SimpleGoToastState) {
   Row(
     Modifier
       .align(Alignment.TopCenter)
-      .padding(top = sentinelTopPadding(48.dp), start = 24.dp, end = 24.dp)
+      .padding(top = simpleGoTopPadding(48.dp), start = 24.dp, end = 24.dp)
       .fillMaxWidth()
       .offset { IntOffset(0, with(density) { (-(1f - y.value) * 90.dp.toPx()).toInt() }) }
       .graphicsLayer { alpha = y.value.coerceIn(0f, 1f) }
@@ -607,7 +607,7 @@ fun BoxScope.SimpleGoToast(state: SimpleGoToastState) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
-    if (state.check) SentinelIconView(SentinelIcons.Check, 20.dp, SimpleGo.Gold)
-    Text(text, style = sentinelTextStyle(14f, SimpleGo.Text, lineHeight = 18f / 14f))
+    if (state.check) SimpleGoIconView(SimpleGoDesignIcons.Check, 20.dp, SimpleGo.Gold)
+    Text(text, style = simpleGoTextStyle(14f, SimpleGo.Text, lineHeight = 18f / 14f))
   }
 }

@@ -60,7 +60,7 @@ fun hasConversations(chats: List<Chat>): Boolean =
       is ChatInfo.Group -> true
       is ChatInfo.ContactRequest -> false
       // SimpleGo: the pending support request is shown in the list, not hidden behind the cards
-      is ChatInfo.ContactConnection -> c.contactConnection.pccConnId == SentinelSupport.pendingConnectionId.value
+      is ChatInfo.ContactConnection -> c.contactConnection.pccConnId == SimpleGoSupport.pendingConnectionId.value
       is ChatInfo.InvalidJSON -> false
     }
   }
@@ -221,7 +221,7 @@ private fun PageHeader(title: String, isLandscape: Boolean, onBack: (() -> Unit)
     // SimpleGo: the wordmark of the setup's welcome screen, centred; this page has no back button
     Text(
       title,
-      style = TextStyle(fontFamily = SpaceGrotesk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp, color = SentinelGold),
+      style = TextStyle(fontFamily = SpaceGrotesk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp, color = SimpleGoGold),
       maxLines = 1,
       textAlign = TextAlign.Center,
       modifier = Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF)

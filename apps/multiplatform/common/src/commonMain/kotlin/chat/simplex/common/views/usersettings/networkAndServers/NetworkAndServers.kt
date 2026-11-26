@@ -171,7 +171,7 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
   val scope = rememberCoroutineScope()
 
   LaunchedEffect(Unit) {
-    // SimpleGo: on Android the servers are read only and loaded by SentinelServersSection
+    // SimpleGo: on Android the servers are read only and loaded by SimpleGoServersSection
     if (appPlatform.isAndroid || currUserServers.value.isNotEmpty() || userServers.value.isNotEmpty()) {
       return@LaunchedEffect
     }
@@ -214,7 +214,7 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
     if (appPlatform.isAndroid) {
       // SimpleGo: one read-only list of the servers in use instead of the operators, the
       // preset servers, adding, scanning, editing and deleting servers, and the chat relays
-      SentinelServersSection()
+      SimpleGoServersSection()
       SectionDividerSpaced()
     } else if (!chatModel.desktopNoUserNoRemote) {
       SectionView(generalGetString(MR.strings.network_preset_servers_title)) {

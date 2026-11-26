@@ -10,7 +10,7 @@ package chat.simplex.common.model
  * security centre handle a real loss of the connection. Every other network mode reports
  * Android's state unchanged, as upstream.
  */
-object SentinelNetworkInfo {
+object SimpleGoNetworkInfo {
   /** What the core gets for Android's [info]. */
   fun forCore(info: UserNetworkInfo, torOnly: Boolean): UserNetworkInfo =
     if (!torOnly || info.online) {

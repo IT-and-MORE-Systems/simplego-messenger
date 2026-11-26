@@ -8,7 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.platform.onRightClick
-import chat.simplex.common.ui.theme.sentinelPalette
+import chat.simplex.common.ui.theme.simpleGoPalette
 import chat.simplex.common.views.helpers.*
 
 @Composable
@@ -27,12 +27,12 @@ actual fun ChatListNavLinkLayout(
     .combinedClickable(onClick = click, onLongClick = { showMenu.value = true })
     .onRightClick { showMenu.value = true }
   // SimpleGo: paddings and separators of the chat list design
-  val sentinel = LocalSentinelChatRows.current
+  val simpleGo = LocalSimpleGoChatRows.current
   Box(modifier) {
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .then(if (sentinel) Modifier.padding(SentinelChatRowPadding) else Modifier.padding(start = 8.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)),
+        .then(if (simpleGo) Modifier.padding(SimpleGoChatRowPadding) else Modifier.padding(start = 8.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)),
       verticalAlignment = Alignment.Top
     ) {
       chatLinkPreview()
@@ -41,5 +41,5 @@ actual fun ChatListNavLinkLayout(
       DefaultDropdownMenu(showMenu, dropdownMenuItems = dropdownMenuItems)
     }
   }
-  if (sentinel) Divider(color = sentinelPalette().line) else Divider(Modifier.padding(horizontal = 8.dp))
+  if (simpleGo) Divider(color = simpleGoPalette().line) else Divider(Modifier.padding(horizontal = 8.dp))
 }

@@ -37,8 +37,8 @@ import chat.simplex.common.platform.ntfManager
 import chat.simplex.common.platform.TAG
 import chat.simplex.common.platform.rememberLauncherForResult
 import chat.simplex.common.ui.theme.DEFAULT_PADDING
-import chat.simplex.common.ui.theme.SentinelGold
-import chat.simplex.common.ui.theme.SentinelOnGold
+import chat.simplex.common.ui.theme.SimpleGoGold
+import chat.simplex.common.ui.theme.SimpleGoOnGold
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 
@@ -89,13 +89,13 @@ actual fun NotificationsPermissionHint() {
         .fillMaxWidth()
         .height(56.dp)
         .clip(RoundedCornerShape(16.dp))
-        .background(SentinelGold)
+        .background(SimpleGoGold)
         .clickable(role = Role.Button) { allow() },
       contentAlignment = Alignment.Center
     ) {
       Text(
         stringResource(MR.strings.sx_notifications_permission_allow),
-        color = SentinelOnGold,
+        color = SimpleGoOnGold,
         fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold
       )

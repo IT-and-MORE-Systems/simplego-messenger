@@ -125,7 +125,7 @@ class GoGestures(
 }
 
 /** The state of the security centre (B14). */
-enum class SentinelShieldState { CONNECTED, CONNECTING, NO_CONNECTION }
+enum class SimpleGoShieldState { CONNECTED, CONNECTING, NO_CONNECTION }
 
 /**
  * The connection state from the same data as the upstream subscription indicator
@@ -139,18 +139,18 @@ enum class SentinelShieldState { CONNECTED, CONNECTING, NO_CONNECTION }
  * - Connected: a session is open and at least one subscription is active, or there is nothing
  *   to subscribe.
  */
-fun sentinelShieldState(
+fun simpleGoShieldState(
   chatRunning: Boolean?,
   checkFailed: Boolean,
   online: Boolean,
   subs: SMPServerSubs,
   hasSess: Boolean,
-): SentinelShieldState = when {
-  chatRunning == false || checkFailed -> SentinelShieldState.NO_CONNECTION
-  chatRunning == null -> SentinelShieldState.CONNECTING
-  !online -> SentinelShieldState.NO_CONNECTION
-  hasSess && (subs.ssActive > 0 || subs.total == 0) -> SentinelShieldState.CONNECTED
-  hasSess -> SentinelShieldState.CONNECTING
-  subs.total == 0 -> SentinelShieldState.CONNECTING
-  else -> SentinelShieldState.NO_CONNECTION
+): SimpleGoShieldState = when {
+  chatRunning == false || checkFailed -> SimpleGoShieldState.NO_CONNECTION
+  chatRunning == null -> SimpleGoShieldState.CONNECTING
+  !online -> SimpleGoShieldState.NO_CONNECTION
+  hasSess && (subs.ssActive > 0 || subs.total == 0) -> SimpleGoShieldState.CONNECTED
+  hasSess -> SimpleGoShieldState.CONNECTING
+  subs.total == 0 -> SimpleGoShieldState.CONNECTING
+  else -> SimpleGoShieldState.NO_CONNECTION
 }

@@ -100,7 +100,7 @@ fun FramedItemView(
     if (simpleGo) {
       Column(Modifier.widthIn(max = 50000.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
         if (sender != null) {
-          Text(sender, style = sentinelTextStyle(12f, SimpleGo.Gold, FontWeight.SemiBold, lineHeight = 18f / 12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(sender, style = simpleGoTextStyle(12f, SimpleGo.Gold, FontWeight.SemiBold, lineHeight = 18f / 12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ciQuotedMsgTextView(qi, lines = if (sender != null) 2 else 3, showTimestamp = showTimestamp, stripLink = stripLink, prefix = prefix)
       }
