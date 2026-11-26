@@ -1,5 +1,5 @@
 <resources>
-  <string name="app_name">SimpleX</string>
+  <string name="app_name">SimpleGo</string>
 
   <string name="thousand_abbreviation">k</string>
 
@@ -24,7 +24,7 @@
   <string name="connect_plan_you_are_admin">You are an admin</string>
   <string name="connect_plan_you_are_owner">You are an owner</string>
   <string name="error_parsing_uri_title">Invalid link</string>
-  <string name="error_parsing_uri_desc">Please check that SimpleX link is correct.</string>
+  <string name="error_parsing_uri_desc">Please check that SimpleGo link is correct.</string>
   <string name="app_link_not_supported">Update the app to open this link.</string>
 
   <!-- MainActivity.kt -->
@@ -107,17 +107,16 @@
   <string name="description_via_one_time_link_incognito">incognito via one-time link</string>
 
   <!-- FormattedText, SimpleX links - ChatModel.kt -->
-  <string name="simplex_link_contact">SimpleX contact address</string>
-  <string name="simplex_link_invitation">SimpleX one-time invitation</string>
-  <string name="simplex_link_group">SimpleX group link</string>
-  <string name="simplex_link_channel">SimpleX channel link</string>
-  <string name="simplex_link_relay">SimpleX relay address</string>
+  <string name="simplex_link_contact">SimpleGo contact address</string>
+  <string name="simplex_link_invitation">SimpleGo one-time invitation</string>
+  <string name="simplex_link_group">SimpleGo group link</string>
+  <string name="simplex_link_channel">SimpleGo channel link</string>
+  <string name="simplex_link_relay">SimpleGo relay address</string>
   <string name="simplex_link_connection">via %1$s</string>
-  <string name="simplex_link_mode">SimpleX links</string>
+  <string name="simplex_link_mode">SimpleGo links</string>
   <string name="simplex_link_mode_description">Description</string>
   <string name="simplex_link_mode_full">Full link</string>
   <string name="simplex_link_mode_browser">Via browser</string>
-  <string name="simplex_link_mode_browser_warning">Opening the link in the browser may reduce connection privacy and security. Untrusted SimpleX links will be red.</string>
 
   <!-- Reports - ChatModel.kt -->
   <string name="report_reason_spam">Spam</string>
@@ -198,16 +197,6 @@
   <string name="please_check_correct_link_and_maybe_ask_for_a_new_one">Please check that you used the correct link or ask your contact to send you another one.</string>
   <string name="unsupported_connection_link">Unsupported connection link</string>
   <string name="link_requires_newer_app_version_please_upgrade">This link requires a newer app version. Please upgrade the app or ask your contact to send a compatible link.</string>
-  <string name="simplex_name_error">SimpleX name error</string>
-  <string name="simplex_name_no_servers_desc">None of your servers are set to resolve SimpleX names. Configure servers, or use a connection link.</string>
-  <string name="simplex_name_server_no_resolver_desc">Server %1$s does not support name resolution. Configure servers, or use a connection link.</string>
-  <string name="simplex_name_not_found">Name not found</string>
-  <string name="simplex_name_not_found_desc">This SimpleX name is not registered. Please check the name.</string>
-  <string name="simplex_name_resolver_error_desc">Resolver error: %1$s</string>
-  <string name="simplex_name_no_valid_link">No valid link</string>
-  <string name="simplex_name_no_valid_link_desc">The SimpleX name %1$s is registered, but it has no valid link.</string>
-  <string name="simplex_name_unconfirmed">Unconfirmed name</string>
-  <string name="simplex_name_unconfirmed_desc">The SimpleX name %1$s is registered, but not added to profile. Please add it to your address or channel profile, if you are the owner.</string>
   <string name="channel_temporarily_unavailable">Channel temporarily unavailable</string>
   <string name="channel_no_active_relays_try_later">Channel has no active relays. Please try to join later.</string>
   <string name="app_update_required">App update required</string>
@@ -264,21 +253,18 @@
   <string name="icon_descr_instant_notifications">Instant notifications</string>
   <string name="service_notifications">Instant notifications!</string>
   <string name="service_notifications_disabled">Instant notifications are disabled!</string>
-  <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[To improve privacy, <b>SimpleX runs in background</b> instead of using push notifications.]]></string>
-  <string name="it_can_disabled_via_settings_notifications_still_shown"><![CDATA[<b>It can be disabled via settings</b> – notifications will still be shown while the app is running.]]></string>
+  <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[To improve privacy, <b>SimpleGo runs in background</b> instead of using push notifications.]]></string>
+  <string name="it_can_disabled_via_settings_notifications_still_shown"><![CDATA[<b>It can be disabled via settings</b>: notifications will still be shown while the app is running.]]></string>
   <string name="turn_off_battery_optimization"><![CDATA[<b>Allow it</b> in the next dialog to receive notifications instantly.]]></string>
   <string name="turning_off_service_and_periodic">Battery optimization is active, turning off background service and periodic requests for new messages. You can re-enable them via settings.</string>
   <string name="periodic_notifications">Periodic notifications</string>
   <string name="periodic_notifications_disabled">Periodic notifications are disabled!</string>
-  <string name="periodic_notifications_desc">The app fetches new messages periodically — it uses a few percent of the battery per day. The app doesn\'t use push notifications — data from your device is not sent to the servers.</string>
+  <string name="periodic_notifications_desc">The app fetches new messages periodically. It uses a few percent of the battery per day. The app doesn\'t use push notifications: data from your device is not sent to the servers.</string>
   <string name="turn_off_battery_optimization_button">Allow</string>
   <string name="turn_off_system_restriction_button">Open app settings</string>
   <string name="disable_notifications_button">Disable notifications</string>
-  <string name="system_restricted_background_desc">SimpleX can\'t run in background. You will receive the notifications only when the app is running.</string>
+  <string name="system_restricted_background_desc">SimpleGo can\'t run in background. You will receive the notifications only when the app is running.</string>
   <string name="system_restricted_background_warn"><![CDATA[To enable notifications, please choose <b>App battery usage</b> / <b>Unrestricted</b> in the app settings.]]></string>
-  <string name="system_restricted_background_in_call_title">No background calls</string>
-  <string name="system_restricted_background_in_call_desc">The app may be closed after 1 minute in background.</string>
-  <string name="system_restricted_background_in_call_warn"><![CDATA[To make calls in background, please choose <b>App battery usage</b> / <b>Unrestricted</b> in the app settings.]]></string>
   <string name="enter_passphrase_notification_title">Passphrase is needed</string>
   <string name="enter_passphrase_notification_desc">To receive notifications, please, enter the database passphrase</string>
   <string name="database_initialization_error_title">Can\'t initialize the database</string>
@@ -288,14 +274,10 @@
   <!-- SimpleX Chat foreground Service -->
   <string name="simplex_service_notification_title">SimpleX Chat service</string>
   <string name="simplex_service_notification_text">Receiving messages…</string>
-  <string name="call_service_notification_audio_call">Audio call</string>
-  <string name="call_service_notification_video_call">Video call</string>
-  <string name="call_service_notification_end_call">End call</string>
   <string name="hide_notification">Hide</string>
 
   <!-- Notification channels -->
   <string name="ntf_channel_messages">SimpleX Chat messages</string>
-  <string name="ntf_channel_calls">SimpleX Chat calls</string>
 
   <!-- Notifications -->
   <string name="settings_notifications_mode_title">Notification service</string>
@@ -306,7 +288,7 @@
   <string name="notifications_mode_service">Always on</string>
   <string name="notifications_mode_off_desc">App can receive notifications only when it\'s running, no background service will be started</string>
   <string name="notifications_mode_periodic_desc">Checks new messages every 10 minutes for up to 1 minute</string>
-  <string name="notifications_mode_service_desc">Background service is always running – notifications will be shown as soon as the messages are available.</string>
+  <string name="notifications_mode_service_desc">Background service is always running: notifications will be shown as soon as the messages are available.</string>
   <string name="notification_preview_mode_message">Message text</string>
   <string name="notification_preview_mode_contact">Contact name</string>
   <string name="notification_preview_mode_hidden">Hidden</string>
@@ -320,10 +302,10 @@
   <string name="error_showing_desktop_notification">Error showing notification, contact developers.</string>
 
   <!-- local authentication notice - SimpleXAPI.kt -->
-  <string name="la_notice_title_simplex_lock">SimpleX Lock</string>
-  <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled.</string>
+  <string name="la_notice_title_simplex_lock">SimpleGo Lock</string>
+  <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">To protect your information, turn on SimpleGo Lock.\nYou will be prompted to complete authentication before this feature is enabled.</string>
   <string name="la_notice_turn_on">Turn on</string>
-  <string name="la_lock_mode">SimpleX Lock mode</string>
+  <string name="la_lock_mode">SimpleGo Lock mode</string>
   <string name="la_lock_mode_system">System authentication</string>
   <string name="la_lock_mode_passcode">Passcode entry</string>
   <string name="la_auth_failed">Authentication failed</string>
@@ -339,22 +321,22 @@
   <string name="la_please_remember_to_store_password">Please remember or store it securely - there is no way to recover a lost password!</string>
 
   <!-- LocalAuthentication.kt -->
-  <string name="auth_simplex_lock_turned_on">SimpleX Lock turned on</string>
+  <string name="auth_simplex_lock_turned_on">SimpleGo Lock turned on</string>
   <string name="auth_you_will_be_required_to_authenticate_when_you_start_or_resume">You will be required to authenticate when you start or resume the app after 30 seconds in background.</string>
   <string name="auth_unlock">Unlock</string>
   <string name="auth_log_in_using_credential">Log in using your credential</string>
-  <string name="auth_enable_simplex_lock">Enable SimpleX Lock</string>
-  <string name="auth_disable_simplex_lock">Disable SimpleX Lock</string>
+  <string name="auth_enable_simplex_lock">Enable SimpleGo Lock</string>
+  <string name="auth_disable_simplex_lock">Disable SimpleGo Lock</string>
   <string name="auth_confirm_credential">Confirm your credential</string>
   <string name="auth_unavailable">Authentication unavailable</string>
-  <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication.</string>
-  <string name="auth_device_authentication_is_disabled_turning_off">Device authentication is disabled. Turning off SimpleX Lock.</string>
+  <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">Device authentication is not enabled. You can turn on SimpleGo Lock via Settings, once you enable device authentication.</string>
+  <string name="auth_device_authentication_is_disabled_turning_off">Device authentication is disabled. Turning off SimpleGo Lock.</string>
   <string name="auth_stop_chat">Stop chat</string>
   <string name="auth_open_chat_console">Open chat console</string>
   <string name="auth_open_chat_profiles">Change chat profiles</string>
   <string name="auth_open_migration_to_another_device">Open migration screen</string>
-  <string name="lock_not_enabled">SimpleX Lock not enabled!</string>
-  <string name="you_can_turn_on_lock">You can turn on SimpleX Lock via Settings.</string>
+  <string name="lock_not_enabled">SimpleGo Lock not enabled!</string>
+  <string name="you_can_turn_on_lock">You can turn on SimpleGo Lock via Settings.</string>
 
   <!-- Chat Alerts - ChatItemView.kt -->
   <string name="message_delivery_error_title">Message delivery error</string>
@@ -391,16 +373,6 @@
   <string name="reply_verb">Reply</string>
   <string name="share_verb">Share</string>
   <string name="copy_verb">Copy</string>
-  <string name="save_simplex_name_question">Save SimpleX name?</string>
-  <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
-  <string name="channel_simplex_name">Channel SimpleX name</string>
-  <string name="register_test_name">How to register a test name</string>
-  <string name="simplex_name_sales">SimpleX name sale starts in</string>
-  <string name="until_register_simplex_domain">until you can register a SimpleX domain</string>
-  <string name="update_app_register_simplex_domain">Update the app to register a SimpleX domain</string>
-  <string name="countdown_hrs_min_sec">%1$02d hrs %2$02d min %3$02d sec</string>
-  <string name="simplex_name_sales_footer">Crowdfunding investors can reserve names before the sale starts:</string>
-  <string name="remove_name">Remove name</string>
   <string name="save_verb">Save</string>
   <string name="edit_verb">Edit</string>
   <string name="info_menu">Info</string>
@@ -515,7 +487,7 @@
   <string name="open_to_accept">Open to accept</string>
   <string name="contact_should_accept">contact should accept…</string>
   <string name="connect_with_contact_name_question">Connect with %1$s?</string>
-  <string name="search_or_paste_simplex_link">Search or paste SimpleX link</string>
+  <string name="search_or_paste_simplex_link">Search or paste SimpleGo link</string>
 
   <!-- ChatView.kt -->
   <string name="no_selected_chat">No selected chat</string>
@@ -616,7 +588,7 @@
   <string name="compose_send_direct_message_to_connect">Send direct message to connect</string>
   <string name="compose_forward_messages_n">Forwarding %1$s messages</string>
   <string name="compose_save_messages_n">Saving %1$s messages</string>
-  <string name="simplex_links_not_allowed">SimpleX links not allowed</string>
+  <string name="simplex_links_not_allowed">SimpleGo links not allowed</string>
   <string name="files_and_media_not_allowed">Files and media not allowed</string>
   <string name="voice_messages_not_allowed">Voice messages not allowed</string>
   <string name="compose_message_placeholder">Message</string>
@@ -685,16 +657,7 @@
   <string name="icon_descr_file">File</string>
   <string name="large_file">Large file!</string>
   <string name="contact_sent_large_file">Your contact sent a file that is larger than currently supported maximum size (%1$s).</string>
-  <string name="supporter_badge">supporter badge</string>
-  <string name="legend_badge">legend badge</string>
-  <string name="large_file_requires_badge">You need a %1$s to send files larger than %2$s.</string>
-  <string name="max_file_size_with_badge">Maximum supported file size is %1$s, with a %2$s.</string>
-  <string name="badge_expired">Contact\'s badge expired.</string>
-  <string name="badge_verification_failed">Contact\'s badge verification failed.</string>
-  <string name="badge_no_key">No key to verify contact\'s badge.</string>
-  <string name="your_badge_expired">Your badge expired.</string>
-  <string name="large_file_incognito">Files larger than %1$s cannot be sent in incognito chats.</string>
-  <string name="maximum_supported_file_size">Currently maximum supported file size is %1$s.</string>
+  <string name="maximum_supported_file_size">Maximum supported file size is %1$s.</string>
   <string name="waiting_for_file">Waiting for file</string>
   <string name="file_will_be_received_when_contact_completes_uploading">File will be received when your contact completes uploading it.</string>
   <string name="file_will_be_received_when_contact_is_online">File will be received when your contact is online, please wait or check later!</string>
@@ -729,9 +692,7 @@
 
   <!-- Chat Info Actions - ChatInfoView.kt -->
   <string name="info_view_message_button">message</string>
-  <string name="info_view_call_button">call</string>
   <string name="info_view_search_button">search</string>
-  <string name="info_view_video_button">video</string>
   <string name="delete_contact_question">Delete contact?</string>
   <string name="delete_contact_all_messages_deleted_cannot_undo_warning">Contact and all messages will be deleted - this cannot be undone!</string>
   <string name="delete_contact_cannot_undo_warning">Contact will be deleted - this cannot be undone!</string>
@@ -833,17 +794,12 @@
   <string name="gallery_video_button">Video</string>
 
   <!-- help - ChatHelpView.kt -->
-  <string name="thank_you_for_installing_simplex">Thank you for installing SimpleX Chat!</string>
-  <string name="you_can_connect_to_simplex_chat_founder"><![CDATA[You can <font color="#0088ff">connect to SimpleX Chat developers to ask any questions and to receive updates</font>.]]></string>
+  <string name="thank_you_for_installing_simplex">Thank you for installing SimpleGo!</string>
   <string name="to_start_a_new_chat_help_header">To start a new chat</string>
   <string name="chat_help_tap_button">Tap button</string>
   <string name="above_then_preposition_continuation">above, then:</string>
   <string name="add_contact_button_to_create_link_or_connect_via_link"><![CDATA[<b>Add contact</b>: to create a new invitation link, or connect via a link you received.]]></string>
   <string name="create_group_button_to_create_new_group"><![CDATA[<b>Create group</b>: to create a new group.]]></string>
-  <string name="to_connect_via_link_title">To connect via link</string>
-  <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">If you received SimpleX Chat invitation link, you can open it in your browser:</string>
-  <string name="desktop_scan_QR_code_from_app_via_scan_QR_code"><![CDATA[💻 desktop: scan displayed QR code from the app, via <b>Scan QR code</b>.]]></string>
-  <string name="mobile_tap_open_in_mobile_app_then_tap_connect_in_app"><![CDATA[📱 mobile: tap <b>Open in mobile app</b>, then tap <b>Connect</b> in the app.]]></string>
 
   <!-- Contact Request Alert Dialogue - ChatListNavLinkView.kt -->
   <string name="accept_connection_request__question">Accept connection request?</string>
@@ -916,10 +872,7 @@
   <string name="icon_descr_cancel_link_preview">cancel link preview</string>
   <string name="icon_descr_settings">Settings</string>
   <string name="image_descr_qr_code">QR Code</string>
-  <string name="icon_descr_address">SimpleX Address</string>
   <string name="icon_descr_help">help</string>
-  <string name="icon_descr_simplex_team">SimpleX Team</string>
-  <string name="image_descr_simplex_logo">SimpleX Logo</string>
   <string name="icon_descr_email">Email</string>
   <string name="icon_descr_more_button">More</string>
 
@@ -934,7 +887,6 @@
   <string name="you_will_be_connected_when_your_contacts_device_is_online">You will be connected when your contact\'s device is online, please wait or check later!</string>
   <string name="share_invitation_link">Share 1-time link</string>
   <string name="learn_more">Learn more</string>
-  <string name="learn_more_about_address">About SimpleX address</string>
 
   <string name="connect__a_new_random_profile_will_be_shared">A new random profile will be shared.</string>
   <string name="connect__your_profile_will_be_shared">Your profile %1$s will be shared.</string>
@@ -944,16 +896,15 @@
   <string name="if_you_cant_meet_in_person">If you can\'t meet in person, show QR code in a video call, or share the link.</string>
 
   <!-- User Address Learn More - UserAddressLearnMore.kt -->
-  <string name="share_address_publicly">Share address publicly</string>
-  <string name="share_simplex_address_on_social_media">Share SimpleX address on social media.</string>
-  <string name="you_wont_lose_your_contacts_if_delete_address">You won\'t lose your contacts if you later delete your address.</string>
+  <string name="share_address_publicly">Address for several people</string>
+  <string name="share_simplex_address_on_social_media">Your address is permanent and can be used by several people.</string>
+  <string name="you_wont_lose_your_contacts_if_delete_address">You can delete it at any time; existing contacts stay.</string>
   <string name="share_1_time_link_with_a_friend">Share 1-time link with a friend</string>
   <string name="one_time_link_can_be_used_with_one_contact_only"><![CDATA[1-time link can be used <i>with one contact only</i> - share in person or via any messenger.]]></string>
   <string name="you_can_set_connection_name_to_remember">You can set connection name, to remember who the link was shared with.</string>
   <string name="connection_security">Connection security</string>
-  <string name="simplex_address_and_1_time_links_are_safe_to_share">SimpleX address and 1-time links are safe to share via any messenger.</string>
+  <string name="simplex_address_and_1_time_links_are_safe_to_share">SimpleGo address and 1-time links are safe to share via any messenger.</string>
   <string name="to_protect_against_your_link_replaced_compare_codes">To protect against your link being replaced, you can compare contact security codes.</string>
-  <string name="read_more_in_user_guide_with_link"><![CDATA[Read more in <font color="#0088ff">User Guide</font>.]]></string>
   <string name="address_or_1_time_link">Address or 1-time link?</string>
 
   <!-- PasteToConnect.kt -->
@@ -970,17 +921,7 @@
   <string name="paste_link">Paste link</string>
   <string name="one_time_link">One-time invitation link</string>
   <string name="one_time_link_short">1-time link</string>
-  <string name="simplex_address">SimpleX address</string>
-  <string name="verify_simplex_name_action">Verify name</string>
-  <string name="verify_simplex_names">Verify SimpleX names</string>
-  <string name="simplex_name_not_verified">SimpleX name not verified</string>
-  <string name="your_simplex_name">Your SimpleX name</string>
-  <string name="set_simplex_name">Set SimpleX name</string>
-  <string name="error_saving_simplex_name">Error saving name</string>
-  <string name="simplex_name_owner_no_channel_link">The SimpleX name %1$s is registered without channel link. Add channel link to the name via the registration page.</string>
-  <string name="simplex_name_owner_no_address">The SimpleX name %1$s is registered without SimpleX address. Add your SimpleX address to the name via the registration page.</string>
-  <string name="set_user_simplex_name_footer">Let people connect to you via name registered with your SimpleX address.</string>
-  <string name="set_channel_simplex_name_footer">Let people join via name registered with this channel link.</string>
+  <string name="simplex_address">SimpleGo address</string>
   <string name="or_show_this_qr_code">Or show this code</string>
   <string name="full_link_button_text">Full link</string>
   <string name="short_link_button_text">Short link</string>
@@ -996,12 +937,12 @@
   <string name="retry_verb">Retry</string>
   <string name="share_this_1_time_link">Share this 1-time invite link</string>
   <string name="paste_the_link_you_received">Paste the link you received</string>
-  <string name="the_text_you_pasted_is_not_a_link">The text you pasted is not a SimpleX link.</string>
+  <string name="the_text_you_pasted_is_not_a_link">The text you pasted is not a SimpleGo link.</string>
   <string name="tap_to_paste_link">Tap to paste link</string>
   <string name="loading_profile">Loading profile…</string>
 
   <string name="invalid_qr_code">Invalid QR code</string>
-  <string name="code_you_scanned_is_not_simplex_link_qr_code">The code you scanned is not a SimpleX link QR code.</string>
+  <string name="code_you_scanned_is_not_simplex_link_qr_code">The code you scanned is not a SimpleGo link QR code.</string>
 
   <string name="deleted_chats">Archived contacts</string>
   <string name="no_filtered_contacts">No filtered contacts</string>
@@ -1028,18 +969,17 @@
 
   <!-- settings - SettingsView.kt -->
   <string name="your_settings">Your settings</string>
-  <string name="your_simplex_contact_address">Your SimpleX address</string>
+  <string name="your_simplex_contact_address">Your SimpleGo address</string>
   <string name="your_chat_profiles">Your chat profiles</string>
   <string name="create_chat_profile">Create chat profile</string>
   <string name="database_passphrase_and_export">Database passphrase &amp; export</string>
-  <string name="about_simplex_chat">About SimpleX Chat</string>
+  <string name="about_simplex_chat">About SimpleGo</string>
+  <string name="about_app_license_notice">SimpleGo is based on SimpleX Chat, licensed under the GNU Affero General Public License version 3 (AGPL-3.0).\nThe complete source code of this app is available from your SimpleGo administrator.</string>
+  <string name="about_app_third_party_notice">Calculator icon and name: GrapheneOS ExactCalculator, Apache License 2.0.</string>
   <string name="how_to_use_simplex_chat">How to use it</string>
   <string name="markdown_help">Markdown help</string>
   <string name="markdown_in_messages">Markdown in messages</string>
-  <string name="chat_with_the_founder">Send questions and ideas</string>
-  <string name="send_us_an_email">Send us email</string>
-  <string name="follow_simplex_network_news">Follow SimpleX Network News</string>
-  <string name="chat_lock">SimpleX Lock</string>
+  <string name="chat_lock">SimpleGo Lock</string>
   <string name="chat_console">Chat console</string>
   <string name="message_servers">Message servers</string>
   <string name="smp_servers_preset_address">Preset server address</string>
@@ -1063,22 +1003,10 @@
   <string name="smp_save_servers_question">Save servers?</string>
   <string name="media_and_file_servers">Media &amp; file servers</string>
   <string name="subscription_percentage">Show percentage</string>
-  <string name="install_simplex_chat_for_terminal">Install SimpleX Chat for terminal</string>
   <string name="reset_all_hints">Reset all hints</string>
   <string name="star_on_github">Star on GitHub</string>
   <string name="contribute">Contribute</string>
   <string name="rate_the_app">Rate the app</string>
-  <string name="use_simplex_chat_servers__question">Use SimpleX Chat servers?</string>
-  <string name="using_simplex_chat_servers">Using SimpleX Chat servers.</string>
-  <string name="how_to">How to</string>
-  <string name="how_to_use_your_servers">How to use your servers</string>
-  <string name="saved_ICE_servers_will_be_removed">Saved WebRTC ICE servers will be removed.</string>
-  <string name="your_ICE_servers">Your ICE servers</string>
-  <string name="configure_ICE_servers">Configure ICE servers</string>
-  <string name="enter_one_ICE_server_per_line">ICE servers (one per line)</string>
-  <string name="error_saving_ICE_servers">Error saving ICE servers</string>
-  <string name="ensure_ICE_server_address_are_correct_format_and_unique">Make sure WebRTC ICE server addresses are in correct format, line separated and are not duplicated.</string>
-  <string name="save_servers_button">Save</string>
   <string name="network_and_servers">Network &amp; servers</string>
   <string name="network_settings">Advanced network settings</string>
   <string name="network_settings_title">Advanced settings</string>
@@ -1194,11 +1122,11 @@
   <string name="all_your_contacts_will_remain_connected">All your contacts will remain connected.</string>
   <string name="all_your_contacts_will_remain_connected_update_sent">All your contacts will remain connected. Profile update will be sent to your contacts.</string>
   <string name="share_link">Share link</string>
-  <string name="add_address_to_your_profile">Add address to your profile, so that your SimpleX contacts can share it with other people. Profile update will be sent to your SimpleX contacts.</string>
-  <string name="create_simplex_address">Create SimpleX address</string>
-  <string name="share_with_contacts">Share with SimpleX contacts</string>
-  <string name="share_address_with_contacts_question">Share address with SimpleX contacts?</string>
-  <string name="profile_update_will_be_sent_to_contacts">Profile update will be sent to your SimpleX contacts.</string>
+  <string name="add_address_to_your_profile">Add address to your profile, so that your SimpleGo contacts can share it with other people. Profile update will be sent to your SimpleGo contacts.</string>
+  <string name="create_simplex_address">Create SimpleGo address</string>
+  <string name="share_with_contacts">Share with SimpleGo contacts</string>
+  <string name="share_address_with_contacts_question">Share address with SimpleGo contacts?</string>
+  <string name="profile_update_will_be_sent_to_contacts">Profile update will be sent to your SimpleGo contacts.</string>
   <string name="stop_sharing_address">Stop sharing address?</string>
   <string name="stop_sharing">Stop sharing</string>
   <string name="auto_accept_contact">Auto-accept</string>
@@ -1206,17 +1134,17 @@
   <string name="address_welcome_message">Welcome message</string>
   <string name="enter_welcome_message_optional">Enter welcome message… (optional)</string>
   <string name="save_settings_question">Save settings?</string>
-  <string name="save_auto_accept_settings">Save SimpleX address settings</string>
+  <string name="save_auto_accept_settings">Save SimpleGo address settings</string>
   <string name="delete_address">Delete address</string>
   <string name="invite_friends">Invite friends</string>
-  <string name="email_invite_subject">Let\'s talk in SimpleX Chat</string>
-  <string name="email_invite_body">Hi!\nConnect to me via SimpleX Chat: %s</string>
+  <string name="email_invite_subject">Let\'s talk</string>
+  <string name="email_invite_body">Hi!\nConnect to me via this link: %s</string>
   <string name="for_social_media">For social media</string>
   <string name="or_to_share_privately">Or to share privately</string>
-  <string name="simplex_address_or_1_time_link">SimpleX address or 1-time link?</string>
+  <string name="simplex_address_or_1_time_link">SimpleGo address or 1-time link?</string>
   <string name="create_1_time_link">Create 1-time link</string>
   <string name="new_1_time_link">New 1-time link</string>
-  <string name="onboarding_send_1_time_link">Send the link via any messenger - it\'s secure. Ask to paste into SimpleX.</string>
+  <string name="onboarding_send_1_time_link">Send the link via any messenger - it\'s secure. Ask to paste into SimpleGo.</string>
   <string name="onboarding_or_show_qr_code">Or show QR in person or via video call.</string>
   <string name="onboarding_post_address">Use this address in your social media profile, website, or email signature.</string>
   <string name="onboarding_or_use_qr_code">Or use this QR - print or show online.</string>
@@ -1247,7 +1175,7 @@
   <string name="edit_description">Edit description</string>
   <string name="enter_description_optional">Enter description (optional)</string>
   <string name="your_current_profile">Your current profile</string>
-  <string name="your_profile_is_stored_on_device_and_shared_only_with_contacts_simplex_cannot_see_it">Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile.</string>
+  <string name="your_profile_is_stored_on_device_and_shared_only_with_contacts_simplex_cannot_see_it">Your profile is stored on your device and shared only with your contacts. SimpleGo servers cannot see your profile.</string>
   <string name="edit_image">Edit image</string>
   <string name="delete_image">Delete image</string>
   <string name="save_admission_question">Save admission settings?</string>
@@ -1278,7 +1206,6 @@
   <string name="create_address_button">Create</string>
   <string name="invalid_name">Invalid name!</string>
   <string name="correct_name_to">Correct name to %s?</string>
-  <string name="about_simplex">About SimpleX</string>
 
   <!-- markdown demo - MarkdownHelpView.kt -->
   <string name="how_to_use_markdown">How to use markdown</string>
@@ -1301,44 +1228,17 @@
   <string name="callstatus_error">call error</string>
 
   <!-- CallState -->
-  <string name="callstate_starting">starting…</string>
-  <string name="callstate_waiting_for_answer">waiting for answer…</string>
-  <string name="callstate_waiting_for_confirmation">waiting for confirmation…</string>
-  <string name="callstate_received_answer">received answer…</string>
-  <string name="callstate_received_confirmation">received confirmation…</string>
-  <string name="callstate_connecting">connecting…</string>
-  <string name="callstate_reconnecting">reconnecting…</string>
-  <string name="callstate_connected">connected</string>
-  <string name="callstate_ended">ended</string>
 
   <!-- CallView -->
-  <string name="unable_to_open_browser_title">Error opening browser</string>
-  <string name="unable_to_open_browser_desc">The default web browser is required for calls. Please configure the default browser in the system, and share more information with the developers.</string>
-  <string name="permissions_required">Grant permissions</string>
-  <string name="permissions_record_audio">Microphone</string>
-  <string name="permissions_camera">Camera</string>
-  <string name="permissions_camera_and_record_audio">Camera and microphone</string>
-  <string name="permissions_grant">Grant permission(s) to make calls</string>
   <string name="permissions_grant_in_settings">Grant in settings</string>
   <string name="permissions_find_in_settings_and_grant">Find this permission in Android settings and grant it manually.</string>
   <string name="permissions_open_settings">Open settings</string>
-  <string name="audio_device_earpiece">Earpiece</string>
-  <string name="audio_device_speaker">Speaker</string>
-  <string name="audio_device_wired_headphones">Headphones</string>
-  <string name="audio_device_bluetooth">Bluetooth</string>
-  <string name="error_initializing_web_view">Error initializing WebView. Update your system to the new version. Please contact developers.\nError: %s</string>
-  <string name="error_initializing_web_view_wrong_arch">Error initializing WebView. Make sure you have WebView installed and it\'s supported architecture is arm64.\nError: %s</string>
 
   <!-- SimpleXInfo -->
   <string name="create_your_profile">Create your profile</string>
   <string name="make_private_connection">Make a private connection</string>
   <string name="migrate_from_another_device">Migrate from another device</string>
-  <string name="how_it_works">How it works</string>
-  <string name="onboarding_be_free">Be free\nin your network</string>
-  <string name="onboarding_private_and_secure">Private and secure messaging.</string>
-  <string name="onboarding_first_network">The first network where you own\nyour contacts and groups.</string>
   <string name="get_started">Get started</string>
-  <string name="why_simplex_is_built">Why SimpleX is built.</string>
   <string name="onboarding_your_profile">Your profile</string>
   <string name="onboarding_on_your_phone">On your phone, not on servers.</string>
   <string name="onboarding_no_account">No account. No phone. No email. No ID.\nThe most secure encryption.</string>
@@ -1346,15 +1246,6 @@
   <string name="migrate">Migrate</string>
 
   <!-- Why SimpleX is built -->
-  <string name="why_built_heading">You were born without an account.</string>
-  <string name="why_built_p1">Nobody tracked your conversations. No one drew a map of where you\'d been. Privacy was never a feature — it was the way of life.</string>
-  <string name="why_built_p2">Then we moved online, and every platform asked for a piece of you — your name, your number, your friends. We accepted that the price of talking to others is letting someone know who we talk to. Every generation, people and tech, had it this way — telephone, email, messengers, social media. It seemed the only way possible.</string>
-  <string name="why_built_p3">There is another way. A network with no phone numbers. No usernames. No accounts. No user identities of any kind. A network that connects people and carries encrypted messages without knowing who is connected.</string>
-  <string name="why_built_p4">Not a better lock on someone else\'s door. Not a nicer landlord that respects your privacy, but still keeps the record of all visitors. You are not a guest. You are home. No king can enter it — you are sovereign.</string>
-  <string name="why_built_p5">Your conversations belong to you, as it had always been before the Internet. The network is not a place you visit. It is a place you create and own. And nobody can take it from you, whether you make it private or public.</string>
-  <string name="why_built_p6">The oldest human freedom — to speak to another person without being watched — built on infrastructure that cannot betray it.</string>
-  <string name="why_built_p7">Because we destroyed the power to know who you are. So that your power can never be taken.</string>
-  <string name="why_built_tagline">Be free in your network.</string>
 
   <!-- SetNotificationsMode.kt -->
   <string name="onboarding_notifications_mode_title">Private notifications</string>
@@ -1366,7 +1257,7 @@
   <string name="onboarding_notifications_mode_off_desc_short">No background service</string>
   <string name="onboarding_notifications_mode_periodic_desc"><![CDATA[<b>Good for battery</b>. App checks messages every 10 minutes. You may miss calls or urgent messages.]]></string>
   <string name="onboarding_notifications_mode_periodic_desc_short">Check messages every 10 minutes</string>
-  <string name="onboarding_notifications_mode_service_desc"><![CDATA[<b>Uses more battery</b>! App always runs in background – notifications are shown instantly.]]></string>
+  <string name="onboarding_notifications_mode_service_desc"><![CDATA[<b>Uses more battery</b>! App always runs in background: notifications are shown instantly.]]></string>
   <string name="onboarding_notifications_mode_service_desc_short">App always runs in background</string>
   <string name="onboarding_notifications_mode_battery">Notifications and battery</string>
 
@@ -1377,7 +1268,7 @@
 
   <!-- ChooseServerOperators.kt -->
   <string name="onboarding_conditions_private_chats_not_accessible">Operators commit to:\n- Be independent\n- Minimize metadata usage\n- Run verified open-source code</string>
-  <string name="onboarding_conditions_by_using_you_agree">You commit to:\n- Only legal content in public groups\n- Respect other users — no spam</string>
+  <string name="onboarding_conditions_by_using_you_agree">You commit to:\n- Only legal content in public groups\n- Respect other users, no spam</string>
   <string name="onboarding_conditions_privacy_policy_and_conditions_of_use">Privacy policy and conditions of use.</string>
   <string name="onboarding_conditions_accept">Accept</string>
   <string name="onboarding_choose_server_operators">Server operators</string>
@@ -1401,59 +1292,16 @@
   <string name="onboarding_network_commitments">Network commitments</string>
 
   <!-- Call -->
-  <string name="incoming_video_call">Incoming video call</string>
-  <string name="incoming_audio_call">Incoming audio call</string>
   <string name="contact_wants_to_connect_via_call">%1$s wants to connect with you via</string>
-  <string name="video_call_no_encryption">video call (not e2e encrypted)</string>
-  <string name="encrypted_video_call">e2e encrypted video call</string>
-  <string name="audio_call_no_encryption">audio call (not e2e encrypted)</string>
-  <string name="encrypted_audio_call">e2e encrypted audio call</string>
   <string name="accept">Accept</string>
-  <string name="reject">Reject</string>
-  <string name="ignore">Ignore</string>
-  <string name="call_already_ended">Call already ended!</string>
-  <string name="icon_descr_video_call">video call</string>
-  <string name="icon_descr_audio_call">audio call</string>
-  <string name="call_desktop_permission_denied_title">To make calls, allow to use your microphone. End the call and try to call again.</string>
-  <string name="call_desktop_permission_denied_chrome">Click info button near address field to allow using microphone.</string>
-  <string name="call_desktop_permission_denied_safari">Open Safari Settings / Websites / Microphone, then choose Allow for localhost.</string>
 
   <!-- Call settings -->
-  <string name="settings_audio_video_calls">Audio &amp; video calls</string>
-  <string name="your_calls">Your calls</string>
-  <string name="always_use_relay">Always use relay</string>
-  <string name="call_on_lock_screen">Calls on lock screen:</string>
-  <string name="accept_call_on_lock_screen">Accept</string>
-  <string name="show_call_on_lock_screen">Show</string>
-  <string name="no_call_on_lock_screen">Disable</string>
-  <string name="webrtc_ice_servers">WebRTC ICE servers</string>
-  <string name="relay_server_protects_ip">Relay server protects your IP address, but it can observe the duration of the call.</string>
-  <string name="relay_server_if_necessary">Relay server is only used if necessary. Another party can observe your IP address.</string>
 
   <!-- Call Lock Screen -->
-  <string name="open_simplex_chat_to_accept_call">Open SimpleX Chat to accept call</string>
-  <string name="allow_accepting_calls_from_lock_screen">Enable calls from lock screen via Settings.</string>
   <string name="open_verb">Open</string>
   <string name="open_external_link_title">Open external link?</string>
 
   <!-- Call overlay -->
-  <string name="status_e2e_encrypted">e2e encrypted</string>
-  <string name="status_no_e2e_encryption">no e2e encryption</string>
-  <string name="status_contact_has_e2e_encryption">contact has e2e encryption</string>
-  <string name="status_contact_has_no_e2e_encryption">contact has no e2e encryption</string>
-  <string name="call_not_encrypted_title">Call is not encrypted</string>
-  <string name="call_not_encrypted_desc">%s accepted the call without end-to-end encryption.</string>
-  <string name="call_connection_peer_to_peer">peer-to-peer</string>
-  <string name="call_connection_via_relay">via relay</string>
-  <string name="icon_descr_hang_up">Hang up</string>
-  <string name="icon_descr_video_off">Video off</string>
-  <string name="icon_descr_video_on">Video on</string>
-  <string name="icon_descr_audio_off">Audio off</string>
-  <string name="icon_descr_audio_on">Audio on</string>
-  <string name="icon_descr_speaker_off">Speaker off</string>
-  <string name="icon_descr_speaker_on">Speaker on</string>
-  <string name="icon_descr_sound_muted">Sound muted</string>
-  <string name="icon_descr_flip_camera">Flip camera</string>
 
   <!-- Call items -->
   <string name="icon_descr_call_pending_sent">Pending call</string>
@@ -1462,7 +1310,6 @@
   <string name="icon_descr_call_connecting">Connecting call</string>
   <string name="icon_descr_call_progress">Call in progress</string>
   <string name="icon_descr_call_ended">Call ended</string>
-  <string name="answer_call">Answer call</string>
 
   <!-- Message integrity -->
   <string name="integrity_msg_skipped">%1$d skipped message(s)</string>
@@ -1569,14 +1416,12 @@
   <string name="settings_section_title_settings">Settings</string>
   <string name="settings_section_title_chat_database">Chat database</string>
   <string name="settings_section_title_help">Help</string>
-  <string name="settings_section_title_support">Support SimpleX Chat</string>
   <string name="settings_section_title_app">App</string>
   <string name="settings_section_title_device">Device</string>
   <string name="settings_section_title_chats">Chats</string>
   <string name="settings_section_title_files">Files</string>
   <string name="settings_section_title_delivery_receipts">Send delivery receipts to</string>
   <string name="settings_section_title_contact_requests_from_groups">Contact requests in groups</string>
-  <string name="settings_section_title_contact">Contact</string>
   <string name="settings_section_title_support_project">Support the project</string>
   <string name="chat_data">Chat data</string>
   <string name="help_and_support">Help &amp; support</string>
@@ -1599,11 +1444,10 @@
   <string name="settings_section_title_chat_colors">Chat colors</string>
   <string name="settings_section_title_messages">Messages and files</string>
   <string name="settings_section_title_private_message_routing">Private message routing</string>
-  <string name="settings_section_title_calls">Calls</string>
   <string name="settings_section_title_network_connection">Network connection</string>
   <string name="settings_section_title_incognito">Incognito mode</string>
   <string name="settings_section_title_experimenta">Experimental</string>
-  <string name="settings_section_title_use_from_desktop">Use from desktop</string>
+  <string name="settings_section_title_use_from_desktop">Use from laptop</string>
 
   <!-- DatabaseView.kt -->
   <string name="your_chat_database">Your chat database</string>
@@ -1950,20 +1794,6 @@
   <string name="button_welcome_message">Welcome message</string>
   <string name="group_link">Group link</string>
   <string name="channel_link">Channel link</string>
-  <string name="channel_webpage">Channel webpage</string>
-  <string name="group_webpage">Group webpage</string>
-  <string name="advanced_options">Advanced options</string>
-  <string name="web_page_url_placeholder">https://</string>
-  <string name="allow_anyone_to_embed">Allow anyone to embed</string>
-  <string name="enter_webpage_url">Enter webpage URL</string>
-  <string name="webpage_url_footer">It will be shown to subscribers and used to allow loading the preview.</string>
-  <string name="webpage_code">Webpage code</string>
-  <string name="webpage_code_footer">Add this code to your webpage. It will display the preview of your channel / group.</string>
-  <string name="copy_code">Copy code</string>
-  <string name="webpage_info">Create a webpage to show your channel preview to visitors before they subscribe. Host it yourself or use any static hosting.</string>
-  <string name="relays_no_web_support">Used chat relays do not support webpages.</string>
-  <string name="embed_any_webpage_can_show">Any webpage can show the preview.</string>
-  <string name="embed_only_your_page">Only your page above can show the preview.</string>
   <string name="create_group_link">Create group link</string>
   <string name="button_create_group_link">Create link</string>
   <string name="delete_link_question">Delete link?</string>
@@ -2091,15 +1921,6 @@
   <string name="message_queue_info_none">none</string>
   <string name="message_queue_info_server_info">server queue info: %1$s\n\nlast received msg: %2$s</string>
 
-  <string name="cant_call_contact_alert_title">Can\'t call contact</string>
-  <string name="cant_call_contact_connecting_wait_alert_text">Connecting to contact, please wait or check later!</string>
-  <string name="cant_call_contact_deleted_alert_text">Contact is deleted.</string>
-  <string name="allow_calls_question">Allow calls?</string>
-  <string name="you_need_to_allow_calls">You need to allow your contact to call to be able to call them.</string>
-  <string name="calls_prohibited_alert_title">Calls prohibited!</string>
-  <string name="calls_prohibited_ask_to_enable_calls_alert_text">Please ask your contact to enable calls.</string>
-  <string name="cant_call_member_alert_title">Can\'t call group member</string>
-  <string name="cant_call_member_send_message_alert_text">Send message to enable calls.</string>
   <string name="cant_send_message_to_member_alert_title">Can\'t message group member</string>
   <string name="connection_not_ready">Connection not ready.</string>
 
@@ -2128,7 +1949,7 @@
 
   <!-- AddGroupView.kt -->
   <string name="create_secret_group_title">Create secret group</string>
-  <string name="group_is_decentralized">Fully decentralized – visible only to members.</string>
+  <string name="group_is_decentralized">Fully decentralized, visible only to members.</string>
   <string name="group_display_name_field">Enter group name:</string>
   <string name="group_full_name_field">Group full name:</string>
   <string name="channel_full_name_field">Channel full name:</string>
@@ -2255,7 +2076,7 @@
   <string name="theme_system">System</string>
   <string name="theme_light">Light</string>
   <string name="theme_dark">Dark</string>
-  <string name="theme_simplex">SimpleX</string>
+  <string name="theme_simplex">SimpleGo</string>
   <string name="theme_black">Black</string>
 
   <!-- Languages -->
@@ -2340,7 +2161,7 @@
   <string name="message_reactions">Message reactions</string>
   <string name="voice_messages">Voice messages</string>
   <string name="files_and_media">Files and media</string>
-  <string name="simplex_links">SimpleX links</string>
+  <string name="simplex_links">SimpleGo links</string>
   <string name="recent_history">Visible history</string>
   <string name="audio_video_calls">Audio/video calls</string>
   <string name="feature_enabled">enabled</string>
@@ -2405,8 +2226,8 @@
   <string name="prohibit_message_reactions_group">Prohibit messages reactions.</string>
   <string name="allow_to_send_files">Allow to send files and media.</string>
   <string name="prohibit_sending_files">Prohibit sending files and media.</string>
-  <string name="allow_to_send_simplex_links">Allow to send SimpleX links.</string>
-  <string name="prohibit_sending_simplex_links">Prohibit sending SimpleX links</string>
+  <string name="allow_to_send_simplex_links">Allow to send SimpleGo links.</string>
+  <string name="prohibit_sending_simplex_links">Prohibit sending SimpleGo links</string>
   <string name="enable_sending_recent_history">Send up to 100 last messages to new members.</string>
   <string name="disable_sending_recent_history">Do not send history to new members.</string>
   <string name="enable_sending_member_reports">Allow to report messsages to moderators.</string>
@@ -2425,8 +2246,8 @@
   <string name="message_reactions_are_prohibited">Message reactions are prohibited.</string>
   <string name="group_members_can_send_files">Members can send files and media.</string>
   <string name="files_are_prohibited_in_group">Files and media are prohibited.</string>
-  <string name="group_members_can_send_simplex_links">Members can send SimpleX links.</string>
-  <string name="simplex_links_are_prohibited_in_group">SimpleX links are prohibited.</string>
+  <string name="group_members_can_send_simplex_links">Members can send SimpleGo links.</string>
+  <string name="simplex_links_are_prohibited_in_group">SimpleGo links are prohibited.</string>
   <string name="recent_history_is_sent_to_new_members">Up to 100 last messages are sent to new members.</string>
   <string name="recent_history_is_not_sent_to_new_members">History is not sent to new members.</string>
   <string name="group_members_can_send_reports">Members can report messsages to moderators.</string>
@@ -2453,7 +2274,7 @@
   <string name="group_members_can_add_message_reactions_channel">Subscribers can add message reactions.</string>
   <string name="group_members_can_send_voice_channel">Subscribers can send voice messages.</string>
   <string name="group_members_can_send_files_channel">Subscribers can send files and media.</string>
-  <string name="group_members_can_send_simplex_links_channel">Subscribers can send SimpleX links.</string>
+  <string name="group_members_can_send_simplex_links_channel">Subscribers can send SimpleGo links.</string>
   <string name="group_members_can_send_reports_channel">Subscribers can report messsages to moderators.</string>
   <string name="recent_history_is_sent_to_new_members_channel">Up to 100 last messages are sent to new subscribers.</string>
   <string name="recent_history_is_not_sent_to_new_members_channel">History is not sent to new subscribers.</string>
@@ -2513,222 +2334,15 @@
   <!-- WhatsNewView.kt -->
   <string name="whats_new">What\'s new</string>
   <string name="new_in_version">New in %s</string>
+  <string name="v_simplego_1_0_own_servers">Your own servers</string>
+  <string name="v_simplego_1_0_own_servers_descr">Messages and files go only through the SimpleGo servers of your group, reachable only over Tor.</string>
+  <string name="v_simplego_1_0_e2e_encryption">End-to-end encryption</string>
+  <string name="v_simplego_1_0_e2e_encryption_descr">Every chat is end-to-end encrypted; direct chats also with quantum-resistant encryption.</string>
+  <string name="v_simplego_1_0_hidden_profiles">Hidden profiles</string>
+  <string name="v_simplego_1_0_hidden_profiles_descr">Profiles can be hidden with a password; without it the app shows no trace of them.</string>
   <string name="whats_new_read_more">Read more</string>
-  <string name="whats_new_learn_more">Learn more.</string>
-  <string name="v4_2_security_assessment">Security assessment</string>
-  <string name="v4_2_security_assessment_desc">SimpleX Chat security was audited by Trail of Bits.</string>
-  <string name="v4_2_group_links">Group links</string>
-  <string name="v4_2_group_links_desc">Admins can create the links to join groups.</string>
-  <string name="v4_2_auto_accept_contact_requests">Auto-accept contact requests</string>
-  <string name="v4_2_auto_accept_contact_requests_desc">With optional welcome message.</string>
-  <string name="v4_3_voice_messages">Voice messages</string>
-  <string name="v4_3_voice_messages_desc">Max 40 seconds, received instantly.</string>
-  <string name="v4_3_irreversible_message_deletion">Irreversible message deletion</string>
-  <string name="v4_3_irreversible_message_deletion_desc">Your contacts can allow full message deletion.</string>
-  <string name="v4_3_improved_server_configuration">Improved server configuration</string>
-  <string name="v4_3_improved_server_configuration_desc">Add servers by scanning QR codes.</string>
-  <string name="v4_3_improved_privacy_and_security">Improved privacy and security</string>
-  <string name="v4_3_improved_privacy_and_security_desc">Hide app screen in the recent apps.</string>
-  <string name="v4_4_disappearing_messages">Disappearing messages</string>
-  <string name="v4_4_disappearing_messages_desc">Sent messages will be deleted after set time.</string>
-  <string name="v4_4_live_messages">Live messages</string>
-  <string name="v4_4_live_messages_desc">Recipients see updates as you type them.</string>
-  <string name="v4_4_verify_connection_security">Verify connection security</string>
-  <string name="v4_4_verify_connection_security_desc">Compare security codes with your contacts.</string>
-  <string name="v4_4_french_interface">French interface</string>
-  <string name="v4_4_french_interface_descr">Thanks to the users – contribute via Weblate!</string>
-  <string name="v4_5_multiple_chat_profiles">Multiple chat profiles</string>
-  <string name="v4_5_multiple_chat_profiles_descr">Different names, avatars and transport isolation.</string>
-  <string name="v4_5_message_draft">Message draft</string>
-  <string name="v4_5_message_draft_descr">Preserve the last message draft, with attachments.</string>
-  <string name="v4_5_transport_isolation">Transport isolation</string>
-  <string name="v4_5_transport_isolation_descr">By chat profile (default) or by connection (BETA).</string>
-  <string name="v4_5_private_filenames">Private filenames</string>
-  <string name="v4_5_private_filenames_descr">To protect timezone, image/voice files use UTC.</string>
-  <string name="v4_5_reduced_battery_usage">Reduced battery usage</string>
-  <string name="v4_5_reduced_battery_usage_descr">More improvements are coming soon!</string>
-  <string name="v4_5_italian_interface">Italian interface</string>
-  <string name="v4_5_italian_interface_descr">Thanks to the users – contribute via Weblate!</string>
-  <string name="v4_6_hidden_chat_profiles">Hidden chat profiles</string>
-  <string name="v4_6_hidden_chat_profiles_descr">Protect your chat profiles with a password!</string>
-  <string name="v4_6_audio_video_calls">Audio and video calls</string>
-  <string name="v4_6_audio_video_calls_descr">Support bluetooth and other improvements.</string>
-  <string name="v4_6_group_moderation">Group moderation</string>
-  <string name="v4_6_group_moderation_descr">Now admins can:\n- delete members\' messages.\n- disable members ("observer" role)</string>
-  <string name="v4_6_group_welcome_message">Group welcome message</string>
-  <string name="v4_6_group_welcome_message_descr">Set the message shown to new members!</string>
-  <string name="v4_6_reduced_battery_usage">Further reduced battery usage</string>
-  <string name="v4_6_reduced_battery_usage_descr">More improvements are coming soon!</string>
-  <string name="v4_6_chinese_spanish_interface">Chinese and Spanish interface</string>
-  <string name="v4_6_chinese_spanish_interface_descr">Thanks to the users – contribute via Weblate!</string>
-  <string name="v5_0_large_files_support">Videos and files up to 1gb</string>
-  <string name="v5_0_large_files_support_descr">Fast and no wait until the sender is online!</string>
-  <string name="v5_0_app_passcode">App passcode</string>
-  <string name="v5_0_app_passcode_descr">Set it instead of system authentication.</string>
-  <string name="v5_0_polish_interface">Polish interface</string>
-  <string name="v5_0_polish_interface_descr">Thanks to the users – contribute via Weblate!</string>
-  <string name="v5_1_message_reactions">Message reactions</string>
-  <string name="v5_1_message_reactions_descr">Finally, we have them! 🚀</string>
-  <string name="v5_1_self_destruct_passcode">Self-destruct passcode</string>
-  <string name="v5_1_self_destruct_passcode_descr">All data is erased when it is entered.</string>
-  <string name="v5_1_custom_themes">Custom themes</string>
-  <string name="v5_1_custom_themes_descr">Customize and share color themes.</string>
-  <string name="v5_1_better_messages">Better messages</string>
-  <string name="v5_1_better_messages_descr">- voice messages up to 5 minutes.\n- custom time to disappear.\n- editing history.</string>
-  <string name="v5_1_japanese_portuguese_interface">Japanese and Portuguese UI</string>
   <string name="whats_new_thanks_to_users_contribute_weblate">Thanks to the users – contribute via Weblate!</string>
-  <string name="v5_2_message_delivery_receipts">Message delivery receipts!</string>
-  <string name="v5_2_message_delivery_receipts_descr">The second tick we missed! ✅</string>
-  <string name="v5_2_favourites_filter">Find chats faster</string>
-  <string name="v5_2_favourites_filter_descr">Filter unread and favorite chats.</string>
-  <string name="v5_2_fix_encryption">Keep your connections</string>
-  <string name="v5_2_fix_encryption_descr">Fix encryption after restoring backups.</string>
-  <string name="v5_2_disappear_one_message">Make one message disappear</string>
-  <string name="v5_2_disappear_one_message_descr">Even when disabled in the conversation.</string>
-  <string name="v5_2_more_things">A few more things</string>
-  <string name="v5_2_more_things_descr">- more stable message delivery.\n- a bit better groups.\n- and more!</string>
-  <string name="v5_3_new_desktop_app">New desktop app!</string>
-  <string name="v5_3_new_desktop_app_descr">Create new profile in desktop app. 💻</string>
-  <string name="v5_3_encrypt_local_files">Encrypt stored files &amp; media</string>
-  <string name="v5_3_encrypt_local_files_descr">App encrypts new local files (except videos).</string>
-  <string name="v5_3_discover_join_groups">Discover and join groups</string>
-  <string name="v5_3_discover_join_groups_descr">- connect to directory service (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable.</string>
-  <string name="v5_3_simpler_incognito_mode">Simplified incognito mode</string>
-  <string name="v5_3_simpler_incognito_mode_descr">Toggle incognito when connecting.</string>
-  <string name="v5_3_new_interface_languages">6 new interface languages</string>
-  <string name="v5_3_new_interface_languages_descr">Arabic, Bulgarian, Finnish, Hebrew, Thai and Ukrainian - thanks to the users and Weblate.</string>
-  <string name="v5_4_link_mobile_desktop">Link mobile and desktop apps! 🔗</string>
-  <string name="v5_4_link_mobile_desktop_descr">Via secure quantum resistant protocol.</string>
-  <string name="v5_4_better_groups">Better groups</string>
-  <string name="v5_4_better_groups_descr">Faster joining and more reliable messages.</string>
-  <string name="v5_4_incognito_groups">Incognito groups</string>
-  <string name="v5_4_incognito_groups_descr">Create a group using a random profile.</string>
-  <string name="v5_4_block_group_members">Block group members</string>
-  <string name="v5_4_block_group_members_descr">To hide unwanted messages.</string>
-  <string name="v5_4_more_things_descr">- optionally notify deleted contacts.\n- profile names with spaces.\n- and more!</string>
-  <string name="v5_5_private_notes">Private notes</string>
-  <string name="v5_5_private_notes_descr">With encrypted files and media.</string>
-  <string name="v5_5_simpler_connect_ui">Paste link to connect!</string>
-  <string name="v5_5_simpler_connect_ui_descr">Search bar accepts invitation links.</string>
-  <string name="v5_5_join_group_conversation">Join group conversations</string>
-  <string name="v5_5_join_group_conversation_descr">Recent history and improved directory bot.</string>
-  <string name="v5_5_message_delivery">Improved message delivery</string>
-  <string name="v5_5_message_delivery_descr">With reduced battery usage.</string>
-  <string name="v5_5_new_interface_languages">Hungarian and Turkish UI</string>
-  <string name="v5_6_quantum_resistant_encryption">Quantum resistant encryption</string>
-  <string name="v5_6_quantum_resistant_encryption_descr">Enable in direct chats (BETA)!</string>
-  <string name="v5_6_app_data_migration">App data migration</string>
-  <string name="v5_6_app_data_migration_descr">Migrate to another device via QR code.</string>
-  <string name="v5_6_picture_in_picture_calls">Picture-in-picture calls</string>
-  <string name="v5_6_picture_in_picture_calls_descr">Use the app while in the call.</string>
-  <string name="v5_6_safer_groups">Safer groups</string>
-  <string name="v5_6_safer_groups_descr">Admins can block a member for all.</string>
-  <string name="v5_7_quantum_resistant_encryption_descr">Will be enabled in direct chats!</string>
-  <string name="v5_7_forward">Forward and save messages</string>
-  <string name="v5_7_forward_descr">Message source remains private.</string>
-  <string name="v5_7_call_sounds">In-call sounds</string>
-  <string name="v5_7_call_sounds_descr">When connecting audio and video calls.</string>
-  <string name="v5_7_shape_profile_images">Shape profile images</string>
-  <string name="v5_7_shape_profile_images_descr">Square, circle, or anything in between.</string>
-  <string name="v5_7_network">Network management</string>
-  <string name="v5_7_network_descr">More reliable network connection.</string>
-  <string name="v5_7_new_interface_languages">Lithuanian UI</string>
-  <string name="v5_8_private_routing">Private message routing 🚀</string>
-  <string name="v5_8_private_routing_descr">Protect your IP address from the messaging relays chosen by your contacts.\nEnable in *Network &amp; servers* settings.</string>
-  <string name="v5_8_chat_themes">New chat themes</string>
-  <string name="v5_8_chat_themes_descr">Make your chats look different!</string>
-  <string name="v5_8_safe_files">Safely receive files</string>
-  <string name="v5_8_safe_files_descr">Confirm files from unknown servers.</string>
-  <string name="v5_8_message_delivery">Improved message delivery</string>
-  <string name="v5_8_message_delivery_descr">With reduced battery usage.</string>
-  <string name="v5_8_persian_ui">Persian UI</string>
-  <string name="v6_0_new_chat_experience">New chat experience 🎉</string>
-  <string name="v6_0_new_media_options">New media options</string>
-  <string name="v6_0_private_routing_descr">It protects your IP address and connections.</string>
-  <string name="v6_0_your_contacts_descr">Archive contacts to chat later.</string>
-  <string name="v6_0_reachable_chat_toolbar">Reachable chat toolbar</string>
-  <string name="v6_0_reachable_chat_toolbar_descr">Use the app with one hand.</string>
-  <string name="v6_0_connect_faster_descr">Connect to your friends faster.</string>
-  <string name="v6_0_delete_many_messages_descr">Delete up to 20 messages at once.</string>
-  <string name="v6_0_chat_list_media">Play from the chat list.</string>
-  <string name="v6_0_privacy_blur">Blur for better privacy.</string>
-  <string name="v6_0_increase_font_size">Increase font size.</string>
-  <string name="v6_0_upgrade_app">Upgrade app automatically</string>
-  <string name="v6_0_upgrade_app_descr">Download new versions from GitHub.</string>
-  <string name="v6_0_connection_servers_status">Control your network</string>
-  <string name="v6_0_connection_servers_status_descr">Connection and servers status.</string>
-  <string name="v6_1_better_security">Better security ✅</string>
-  <string name="v6_1_better_security_descr">SimpleX protocols reviewed by Trail of Bits.</string>
-  <string name="v6_1_better_calls">Better calls</string>
-  <string name="v6_1_better_calls_descr">Switch audio and video during the call.</string>
-  <string name="v6_1_better_user_experience">Better user experience</string>
-  <string name="v6_1_switch_chat_profile_descr">Switch chat profile for 1-time invitations.</string>
-  <string name="v6_1_customizable_message_descr">Customizable message shape.</string>
-  <string name="v6_1_message_dates_descr">Better message dates.</string>
-  <string name="v6_1_forward_many_messages_descr">Forward up to 20 messages at once.</string>
-  <string name="v6_1_delete_many_messages_descr">Delete or moderate up to 200 messages.</string>
-  <string name="v6_2_network_decentralization">Network decentralization</string>
-  <string name="v6_2_network_decentralization_descr">The second preset operator in the app!</string>
-  <string name="v6_2_network_decentralization_enable_flux">Enable Flux in Network &amp; servers settings for better metadata privacy.</string>
-  <string name="v6_2_improved_chat_navigation">Improved chat navigation</string>
-  <string name="v6_2_improved_chat_navigation_descr">- Open chat on the first unread message.\n- Jump to quoted messages.</string>
-  <string name="v6_2_business_chats">Business chats</string>
-  <string name="v6_2_business_chats_descr">Privacy for your customers.</string>
-  <string name="v6_3_mentions">Mention members 👋</string>
-  <string name="v6_3_mentions_descr">Get notified when mentioned.</string>
-  <string name="v6_3_reports">Send private reports</string>
-  <string name="v6_3_reports_descr">Help admins moderating their groups.</string>
-  <string name="v6_3_organize_chat_lists">Organize chats into lists</string>
-  <string name="v6_3_organize_chat_lists_descr">Don\'t miss important messages.</string>
-  <string name="v6_3_better_privacy_and_security">Better privacy and security</string>
-  <string name="v6_3_private_media_file_names">Private media file names.</string>
-  <string name="v6_3_set_message_expiration_in_chats">Set message expiration in chats.</string>
-  <string name="v6_3_better_groups_performance">Better groups performance</string>
-  <string name="v6_3_faster_sending_messages">Faster sending messages.</string>
-  <string name="v6_3_faster_deletion_of_groups">Faster deletion of groups.</string>
-  <string name="v6_4_connect_faster">Connect faster! 🚀</string>
-  <string name="v6_4_connect_faster_descr">Message instantly once you tap Connect.</string>
-  <string name="v6_4_review_members">Review group members</string>
-  <string name="v6_4_review_members_descr">Chat with members before they join.</string>
-  <string name="v6_4_support_chat">Chat with admins</string>
-  <string name="v6_4_support_chat_descr">Send your private feedback to groups.</string>
-  <string name="v6_4_role_moderator">New group role: Moderator</string>
-  <string name="v6_4_role_moderator_descr">Removes messages and blocks members.</string>
-  <string name="v6_4_message_delivery_descr">Less traffic on mobile networks.</string>
-  <string name="v6_4_1_welcome_contacts">Welcome your contacts 👋</string>
-  <string name="v6_4_1_welcome_contacts_descr">Set profile bio and welcome message.</string>
-  <string name="v6_4_1_keep_chats_clean">Keep your chats clean</string>
-  <string name="v6_4_1_keep_chats_clean_descr">Enable disappearing messages by default.</string>
-  <string name="v6_4_1_short_address">Short SimpleX address</string>
-  <string name="v6_4_1_short_address_create">Create your address</string>
-  <string name="v6_4_1_short_address_update">Update your address</string>
-  <string name="v6_4_1_short_address_share">Share your address</string>
-  <string name="v6_4_1_new_interface_languages">4 new interface languages</string>
-  <string name="v6_4_1_new_interface_languages_descr">Catalan, Indonesian, Romanian and Vietnamese - thanks to our users!</string>
-  <string name="v6_5_public_channels">Public channels - speak freely 🚀</string>
-  <string name="v6_5_reliability">Reliability: many relays per channel.</string>
-  <string name="v6_5_ownership">Ownership: you can run your own relays.</string>
-  <string name="v6_5_security">Security: owners hold channel keys.</string>
-  <string name="v6_5_privacy">Privacy: for owners and subscribers.</string>
-  <string name="v6_5_invite_friends">Easier to invite your friends 👋</string>
-  <string name="v6_5_invite_friends_descr">We made connecting simpler for new users.</string>
-  <string name="v6_5_safe_web_links">Safe web links</string>
-  <string name="v6_5_safe_web_links_descr">- opt-in to send link previews.\n- use SOCKS proxy if enabled.\n- prevent hyperlink phishing.\n- remove link tracking.</string>
-  <string name="v6_5_non_profit_governance">Non-profit governance</string>
-  <string name="v6_5_non_profit_governance_descr">To make SimpleX Network last.</string>
-  <string name="v7_0_invest_descr" translatable="false">Crowdfunding on Wefunder.</string>
-  <string name="v7_0_crowdfunding" translatable="false">Crowdfunding on Wefunder</string>
-  <string name="v7_0_invest_learn_more" translatable="false">Learn more on Wefunder</string>
-  <string name="invest_banner_title" translatable="false">Invest in SimpleX Chat!</string>
   <string name="invest_banner_subtitle" translatable="false">Crowdfunding on Wefunder</string>
-  <string name="invest_settings_title" translatable="false">Own a part of SimpleX Chat</string>
-  <string name="v7_0_simplex_names">SimpleX public names (BETA)</string>
-  <string name="v7_0_simplex_names_descr">Public names for your channel or business.</string>
-  <string name="v7_0_channels">Better channels 📢</string>
-  <string name="v7_0_channels_previews">Create web preview.</string>
-  <string name="v7_0_channels_relays">Manage your relays.</string>
-  <string name="v7_0_channels_contributors">Add contributors.</string>
-  <string name="v7_0_channels_wider_messages">Easier to read.</string>
   <string name="view_updated_conditions">View updated conditions</string>
 
   <!-- CustomTimePicker -->
@@ -2768,7 +2382,7 @@
   <string name="this_device">This device</string>
   <string name="devices">Devices</string>
   <string name="new_mobile_device">New mobile device</string>
-  <string name="unlink_desktop_question">Unlink desktop?</string>
+  <string name="unlink_desktop_question">Unlink laptop?</string>
   <string name="unlink_desktop">Unlink</string>
   <string name="disconnect_remote_host">Disconnect</string>
   <string name="disconnect_remote_hosts">Disconnect mobiles</string>
@@ -2777,36 +2391,36 @@
   <string name="remote_ctrl_was_disconnected_title">Connection stopped</string>
   <string name="remote_host_disconnected_from"><![CDATA[Disconnected from mobile <b>%s</b> with the reason: %s]]></string>
   <string name="remote_ctrl_disconnected_with_reason">Disconnected with the reason: %s</string>
-  <string name="remote_ctrl_connection_stopped_desc">Please check that mobile and desktop are connected to the same local network, and that desktop firewall allows the connection.\nPlease share any other issues with the developers.</string>
-  <string name="remote_ctrl_connection_stopped_identity_desc">This link was used with another mobile device, please create a new link on the desktop.</string>
+  <string name="remote_ctrl_connection_stopped_desc">Please check that mobile and laptop are connected to the same local network, and that laptop firewall allows the connection.\nPlease share any other issues with the developers.</string>
+  <string name="remote_ctrl_connection_stopped_identity_desc">This link was used with another mobile device, please create a new link on the laptop.</string>
   <string name="copy_error">Copy error</string>
-  <string name="disconnect_desktop_question">Disconnect desktop?</string>
+  <string name="disconnect_desktop_question">Disconnect laptop?</string>
   <string name="only_one_device_can_work_at_the_same_time">Only one device can work at the same time</string>
   <string name="open_on_mobile_and_scan_qr_code"><![CDATA[Open <i>Use from desktop</i> in mobile app and scan QR code.]]></string>
   <string name="waiting_for_mobile_to_connect">Waiting for mobile to connect:</string>
-  <string name="bad_desktop_address">Bad desktop address</string>
+  <string name="bad_desktop_address">Bad laptop address</string>
   <string name="desktop_incompatible_version">Incompatible version</string>
-  <string name="desktop_app_version_is_incompatible">Desktop app version %s is not compatible with this app.</string>
+  <string name="desktop_app_version_is_incompatible">Laptop app version %s is not compatible with this app.</string>
   <string name="desktop_connection_terminated">Connection terminated</string>
   <string name="session_code">Session code</string>
-  <string name="connecting_to_desktop">Connecting to desktop</string>
-  <string name="waiting_for_desktop">Waiting for desktop…</string>
-  <string name="found_desktop">Found desktop</string>
-  <string name="connect_to_desktop">Connect to desktop</string>
-  <string name="connected_to_desktop">Connected to desktop</string>
-  <string name="connected_desktop">Connected desktop</string>
-  <string name="verify_code_with_desktop">Verify code with desktop</string>
+  <string name="connecting_to_desktop">Connecting to laptop</string>
+  <string name="waiting_for_desktop">Waiting for laptop…</string>
+  <string name="found_desktop">Found laptop</string>
+  <string name="connect_to_desktop">Connect to laptop</string>
+  <string name="connected_to_desktop">Connected to laptop</string>
+  <string name="connected_desktop">Connected laptop</string>
+  <string name="verify_code_with_desktop">Verify code with laptop</string>
   <string name="new_desktop"><![CDATA[<i>(new)</i>]]></string>
-  <string name="linked_desktops">Linked desktops</string>
-  <string name="desktop_devices">Desktop devices</string>
-  <string name="linked_desktop_options">Linked desktop options</string>
-  <string name="scan_qr_code_from_desktop">Scan QR code from desktop</string>
-  <string name="desktop_address">Desktop address</string>
+  <string name="linked_desktops">Linked laptops</string>
+  <string name="desktop_devices">Laptop devices</string>
+  <string name="linked_desktop_options">Linked laptop options</string>
+  <string name="scan_qr_code_from_desktop">Scan QR code from laptop</string>
+  <string name="desktop_address">Laptop address</string>
   <string name="verify_connections">Verify connections</string>
   <string name="discover_on_network">Discover via local network</string>
   <string name="multicast_discoverable_via_local_network">Discoverable via local network</string>
   <string name="multicast_connect_automatically">Connect automatically</string>
-  <string name="paste_desktop_address">Paste desktop address</string>
+  <string name="paste_desktop_address">Paste laptop address</string>
   <string name="desktop_device">Desktop</string>
   <string name="not_compatible">Not compatible!</string>
   <string name="refresh_qr_code">Refresh</string>
@@ -2821,13 +2435,13 @@
   <string name="remote_host_error_bad_state"><![CDATA[Connection to the mobile <b>%s</b> is in a bad state]]></string>
   <string name="remote_host_error_bad_version"><![CDATA[Mobile <b>%s</b> has an unsupported version. Please, make sure you use the same version on both devices]]></string>
   <string name="remote_host_error_disconnected"><![CDATA[Mobile <b>%s</b> was disconnected]]></string>
-  <string name="remote_ctrl_error_inactive">Desktop is inactive</string>
-  <string name="remote_ctrl_error_bad_state">Connection to the desktop is in a bad state</string>
-  <string name="remote_ctrl_error_busy">Desktop is busy</string>
-  <string name="remote_ctrl_error_timeout">Timeout reached while connecting to the desktop</string>
-  <string name="remote_ctrl_error_disconnected">Desktop was disconnected</string>
-  <string name="remote_ctrl_error_bad_invitation">Desktop has wrong invitation code</string>
-  <string name="remote_ctrl_error_bad_version">Desktop has an unsupported version. Please, make sure you use the same version on both devices</string>
+  <string name="remote_ctrl_error_inactive">Laptop is inactive</string>
+  <string name="remote_ctrl_error_bad_state">Connection to the laptop is in a bad state</string>
+  <string name="remote_ctrl_error_busy">Laptop is busy</string>
+  <string name="remote_ctrl_error_timeout">Timeout reached while connecting to the laptop</string>
+  <string name="remote_ctrl_error_disconnected">Laptop was disconnected</string>
+  <string name="remote_ctrl_error_bad_invitation">Laptop has wrong invitation code</string>
+  <string name="remote_ctrl_error_bad_version">Laptop has an unsupported version. Please, make sure you use the same version on both devices</string>
 
   <!-- Under development -->
   <string name="in_developing_title">Coming soon!</string>
@@ -2839,7 +2453,7 @@
   <string name="connect_plan_you_are_already_connecting_to_vName"><![CDATA[You are already connecting to <b>%1$s</b>.]]></string>
   <string name="connect_plan_already_connecting">Already connecting!</string>
   <string name="connect_plan_you_are_already_connecting_via_this_one_time_link">You are already connecting via this one-time link!</string>
-  <string name="connect_plan_this_is_your_own_simplex_address">This is your own SimpleX address!</string>
+  <string name="connect_plan_this_is_your_own_simplex_address">This is your own SimpleGo address!</string>
   <string name="connect_plan_repeat_connection_request">Repeat connection request?</string>
   <string name="connect_plan_you_have_already_requested_connection_via_this_address">You have already requested connection via this address!</string>
   <string name="connect_plan_join_your_group">Join your group?</string>
@@ -3170,21 +2784,12 @@
   <string name="close_behavior_dialog_text">If you choose Close, messages won\'t be received.\nYou can change it later in Appearance settings.</string>
   <string name="close_behavior_dialog_close">Close the app</string>
   <string name="close_behavior_dialog_minimize">Minimize to tray</string>
-  <string name="tray_show">Show SimpleX</string>
-  <string name="tray_quit">Quit SimpleX</string>
-  <string name="tray_tooltip">SimpleX</string>
-  <string name="tray_tooltip_unread">SimpleX — %d unread</string>
+  <string name="tray_show">Show SimpleGo</string>
+  <string name="tray_quit">Quit SimpleGo</string>
+  <string name="tray_tooltip">SimpleGo</string>
+  <string name="tray_tooltip_unread">SimpleGo: %d unread</string>
   <string name="appearance_minimize_to_tray">Close to tray</string>
   <string name="appearance_minimize_to_tray_desc">Runs in background to receive messages</string>
-  <string name="badge_supports_simplex">%s supports SimpleX Chat.</string>
-  <string name="badge_supported_simplex">%1$s supported SimpleX Chat. The badge expired on %2$s.</string>
-  <string name="badge_invested">%s invested in SimpleX Chat crowdfunding.</string>
-  <string name="badge_unverified_title">Unverified badge</string>
-  <string name="badge_unverified_desc">This badge could not be verified and may not be genuine.</string>
-  <string name="badge_unknown_key_title">Badge cannot be verified</string>
-  <string name="badge_unknown_key_desc">The badge is signed with a key that this version of the app does not recognize. Update the app to verify this badge.</string>
-  <string name="badges_level_supporter">Supporter</string>
-  <string name="badges_level_legend">Legend</string>
   <string name="badges_level_supporter_file_size">Files up to 2 GB</string>
   <string name="badges_level_supporter_file_storage">Stored for 7 days</string>
   <string name="badges_level_legend_file_size">Files up to 5 GB</string>
@@ -3207,9 +2812,7 @@
   <string name="badges_choose_your_badge_title">Choose your badge</string>
   <string name="badges_choose_your_badge_lede">Larger files that stay available longer.</string>
   <string name="badges_how_long_title">How long?</string>
-  <string name="badges_support_simplex_title">Support SimpleX</string>
   <string name="badges_support_simplex_body">Get a badge to send larger files (2-5GB) that stay available longer (7-21 days), and to show it on your profile.</string>
-  <string name="badges_why_simplex_is_built">Why SimpleX is built.</string>
   <string name="badges_redeem_code_button">Redeem badge code</string>
   <string name="badges_continue">Continue</string>
   <string name="badges_how_it_works_button">How badges protect your privacy</string>
@@ -3219,10 +2822,7 @@
   <string name="badges_how_it_works_p3">Nobody can link two different proofs to each other or to the purchase.</string>
   <string name="badges_how_it_works_read_more_with_link"><![CDATA[Read more in <font color="#0088ff">our blog</font>.]]></string>
   <string name="badges_preview_my_nickname">My nickname</string>
-  <string name="badges_banner_title">Support SimpleX</string>
   <string name="badges_banner_subtitle">Get badge + better files</string>
-  <string name="badges_banner_dismiss_message">You can support SimpleX later in Settings.</string>
-  <string name="badges_larger_files_longer">Support SimpleX to send larger files that stay available longer</string>
   <string name="badges_purchase_error">Purchase error</string>
   <string name="badges_check_your_order_title">Check your order</string>
   <string name="badges_order_duration">Duration</string>
@@ -3280,7 +2880,6 @@
   <string name="badges_shown_on_your_profile">shown on your profile</string>
   <string name="badges_ends">Ends</string>
   <string name="badges_prepaid_footer">No renewal: the badge ends when the prepaid months run out.</string>
-  <string name="badges_type_investor">Investor</string>
   <string name="badges_support_ended_on">Your badge expired on %1$s.</string>
   <string name="badges_remind_me_later">Remind me later</string>
   <string name="badges_dismiss">Dismiss</string>
@@ -3313,7 +2912,6 @@
   <string name="badges_error_unexpected">Unexpected error: %1$s</string>
   <string name="badges_error_since">Since</string>
   <string name="badges_error_last_attempt">Last attempt</string>
-  <string name="badges_contact_team">Contact SimpleX team</string>
   <string name="badges_credential_next_check">Next check</string>
   <string name="badges_subscription_disclosure_monthly">Renews at %1$s a month until you cancel it in Google Play.</string>
   <string name="badges_subscription_disclosure_annual">Renews at %1$s a year until you cancel it in Google Play.</string>
@@ -3359,18 +2957,177 @@
   <string name="badges_investor_offer_supporter">Invest $100+ and get a free badge.</string>
   <string name="badges_investor_offer_legend">Invest $1000+ and get a free legend badge.</string>
   <string name="badges_investor_offer_learn_more">Learn more on Wefunder</string>
-  <string name="v7_1_invest">Own a part of SimpleX Chat! 🚀</string>
-  <string name="v7_1_supporter_badge_title">Supporter badges</string>
-  <string name="v7_1_supporter_badge_body">Send larger files\navailable for longer.</string>
-  <string name="v7_1_supporter_badge_descr">Larger files available for longer.</string>
-  <string name="v7_1_supporter_badge_get">Support SimpleX and get a badge.</string>
-  <string name="v7_1_supporter_badge_have">You already have a badge!</string>
-  <string name="v7_1_simplex_names">SimpleX public names</string>
-  <string name="v7_1_simplex_names_descr">Sale starts on December 12.</string>
-  <string name="v7_1_channels">Safer channels</string>
-  <string name="v7_1_channels_descr">Add moderators and sign every message.</string>
-  <string name="v7_1_flat_layout">Flat layout and markdown</string>
-  <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-  <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-  <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+  <!-- SimpleGo: chat list menu -->
+  <string name="sx_menu_edit_profile">Edit profile</string>
+  <string name="sx_menu_new_contact">New contact</string>
+  <string name="sx_menu_create_one_time_link">Create one-time link</string>
+  <string name="sx_menu_one_time_link_desc">For exactly one person. The link stops working after the first connection.</string>
+  <string name="sx_menu_paste_or_scan">Paste link or scan QR code</string>
+  <string name="sx_menu_paste_or_scan_desc">Accept an invitation from someone else.</string>
+  <string name="sx_menu_my_address">My address</string>
+  <string name="sx_menu_create_my_address">Create my address</string>
+  <string name="sx_menu_address_desc">Permanent, for several trusted people. You can delete it at any time; existing contacts stay.</string>
+  <!-- SimpleGo: groups and channels are off -->
+  <string name="sx_group_invitations_not_supported">Group invitations are not supported</string>
+  <string name="sx_groups_not_supported">Groups and channels are not supported</string>
+  <!-- SimpleGo: address and one-time link in a closed system -->
+  <string name="sx_address_for_trusted_people">For several trusted people</string>
+  <string name="sx_address_or_one_person">Or for exactly one person</string>
+  <string name="sx_address_pass_on_personally">Pass this address on personally to people you trust.</string>
+  <string name="sx_address_or_show_qr">Or show them this QR code.</string>
+  <string name="sx_address_card_create">Create your address</string>
+  <string name="sx_address_card_yours">Your address</string>
+  <string name="sx_address_card_subtitle">For several trusted people</string>
+  <string name="sx_address_learn_title">Address for trusted people</string>
+  <string name="sx_address_learn_text">Your address is for several trusted people. Pass it on personally or show the QR code.</string>
+  <string name="sx_address_learn_delete">You can delete it at any time; existing contacts stay.</string>
+  <string name="sx_one_time_learn_title">One-time link for one person</string>
+  <string name="sx_one_time_learn_text">A one-time link is for exactly one person. It is the safest way for a new contact.</string>
+  <!-- SimpleGo: notifications allowed later from the settings -->
+  <string name="sx_notifications_permission_hint">Notifications are not allowed. You only notice new messages when you open the messenger.</string>
+  <string name="sx_notifications_permission_allow">Allow notifications</string>
+  <!-- SimpleGo: read-only server list -->
+  <string name="sx_server_role_messages">Messages</string>
+  <string name="sx_server_role_files">Files</string>
+  <string name="sx_servers_none">No servers</string>
+  <string name="sx_servers_test">Test servers</string>
+  <string name="sx_server_test_passed">Test passed</string>
+  <!-- SimpleGo: contact request to the support -->
+  <string name="sx_support_waiting">Waiting for confirmation</string>
+  <!-- SimpleGo: the chat was stopped because the server check after its start failed -->
+  <string name="sx_server_check_failed_title">No connection to your servers</string>
+  <string name="sx_server_check_failed_text">The messenger could not set up its servers and was stopped for your safety. No connection was made. Please try again. If this message appears again, please contact your SimpleGo representative.</string>
+  <string name="sx_server_check_failed_retry">Try again</string>
+  <!-- SimpleGo: socks_proxy_setting_limitations without the sentence about calls, which are removed -->
+  <string name="sx_socks_proxy_setting_limitations"><![CDATA[<b>Please note</b>: message and file relays are connected via SOCKS proxy.]]></string>
+  <!-- SimpleGo: chat list -->
+  <string name="sx_chats_title">Chats</string>
+  <string name="sx_chats_filter">Filter</string>
+  <string name="sx_chats_filter_all">All</string>
+  <string name="sx_chats_filter_contacts">Contacts</string>
+  <string name="sx_chats_filter_data">Data</string>
+  <string name="sx_vault">Vault</string>
+  <string name="sx_vault_preview">Your files and notes, only on this device</string>
+  <!-- SimpleGo: GO button -->
+  <string name="sx_go_description">GO. Tap: menu. Swipe down: search. Right: scan a QR code. Left: create a one-time link. Double tap: lock. Hold: security centre.</string>
+  <string name="sx_go_scan">Scan QR</string>
+  <string name="sx_go_link">Create link</string>
+  <!-- SimpleGo: menu board -->
+  <string name="sx_start_profile">Your profile</string>
+  <string name="sx_start_one_time_link">One-time link</string>
+  <string name="sx_start_scan">Scan</string>
+  <string name="sx_start_address">Address</string>
+  <string name="sx_start_archive">Archive</string>
+  <string name="sx_start_lists">Lists</string>
+  <string name="sx_start_settings">Settings</string>
+  <string name="sx_menu_hint">Swipe down: search\nRight: scan QR · Left: create link\nDouble tap: calculator · Hold: security centre</string>
+  <string name="sx_security_title">Security centre</string>
+  <!-- SimpleGo: search, scanner, one-time link -->
+  <string name="sx_search_title">Search</string>
+  <string name="sx_search_placeholder">Search chats</string>
+  <string name="sx_search_all">ALL CHATS</string>
+  <string name="sx_search_hits">RESULTS</string>
+  <string name="sx_search_none">NO RESULTS</string>
+  <string name="sx_scan_title">Scan QR code</string>
+  <string name="sx_scan_hint">Hold your contact\'s code inside the frame.</string>
+  <string name="sx_scan_paste">Link from the clipboard</string>
+  <string name="sx_scan_paste_invalid">No valid link in the clipboard</string>
+  <string name="sx_link_title">One-time link</string>
+  <string name="sx_link_text">Valid for exactly one contact.\nShow the code or share the link.</string>
+  <string name="sx_link_copy">Copy</string>
+  <string name="sx_link_share">Share</string>
+  <string name="sx_link_copied">Link copied</string>
+  <string name="sx_security_status_ok">All good</string>
+  <string name="sx_security_status_check">Please check</string>
+  <string name="sx_security_status_running">Checking</string>
+  <string name="sx_security_score">%1$d / %2$d</string>
+  <string name="sx_security_passed_label">checks passed</string>
+  <string name="sx_security_route_phone">Phone</string>
+  <string name="sx_security_route_tor">3 Tor relays</string>
+  <string name="sx_security_route_server">Your server</string>
+  <string name="sx_security_test">Test connection</string>
+  <string name="sx_security_testing">Checking …</string>
+  <string name="sx_security_waiting">Waiting</string>
+  <string name="sx_security_checking">Checking …</string>
+  <string name="sx_security_not_as_intended">Not as intended</string>
+  <string name="sx_security_tor_title">Tor connection</string>
+  <string name="sx_security_tor_ok">Connected via 3 relays</string>
+  <string name="sx_security_tor_failed">No connection through Tor</string>
+  <string name="sx_security_servers_title">Your servers</string>
+  <string name="sx_security_servers_count">%1$d of %2$d reachable</string>
+  <string name="sx_security_servers_none">Not reachable</string>
+  <string name="sx_security_mode_title">Network mode</string>
+  <string name="sx_security_mode_ok">Tor only, locked</string>
+  <string name="sx_security_lock_title">Lock</string>
+  <string name="sx_security_lock_ok">Immediately on leaving</string>
+  <string name="sx_security_ntf_title">Notifications</string>
+  <string name="sx_security_ntf_ok">Only \"Calculator\", no content</string>
+  <string name="sx_security_ntf_off">Switched off</string>
+  <string name="sx_security_device_title">Device</string>
+  <string name="sx_security_device_ok">GrapheneOS, bootloader locked</string>
+  <string name="sx_security_device_unlocked">Bootloader unlocked</string>
+  <string name="sx_security_device_not_grapheneos">Not official GrapheneOS</string>
+  <string name="sx_security_device_not_checkable">Cannot be checked</string>
+  <string name="sx_settings_edit_profile">Edit profile</string>
+  <string name="sx_settings_section_connection">CONNECTION</string>
+  <string name="sx_settings_section_security">SECURITY</string>
+  <string name="sx_settings_section_notifications">NOTIFICATIONS</string>
+  <string name="sx_settings_section_display">APPEARANCE</string>
+  <string name="sx_settings_section_about">ABOUT</string>
+  <string name="sx_settings_tor">Tor</string>
+  <string name="sx_settings_tor_connected">Connected</string>
+  <string name="sx_settings_tor_no_connection">No connection</string>
+  <string name="sx_settings_tor_only">Tor only</string>
+  <string name="sx_settings_lock_immediately">Immediately</string>
+  <string name="sx_settings_change_code">Change calculator code</string>
+  <string name="sx_settings_display">Display</string>
+  <string name="sx_settings_display_calculator_only">Calculator only</string>
+  <string name="sx_settings_theme">Theme</string>
+  <string name="sx_settings_theme_system">Like the phone</string>
+  <string name="sx_settings_theme_light">Light</string>
+  <string name="sx_settings_theme_dark">Dark</string>
+  <string name="sx_settings_language">Language</string>
+  <string name="sx_settings_about">About SimpleGo</string>
+  <string name="sx_settings_tor_status">Status</string>
+  <string name="sx_settings_tor_service">Tor service</string>
+  <string name="sx_settings_tor_hint">Bridges and new connections\nare set up in Orbot.</string>
+  <string name="sx_settings_tor_check">Check connection</string>
+  <string name="sx_settings_about_version">Version</string>
+  <string name="sx_settings_about_base">Based on</string>
+  <string name="sx_settings_about_license">License</string>
+  <string name="sx_settings_back">Back</string>
+  <string name="sx_settings_close_sheet">Close selection</string>
+  <string name="sx_code_change_title">Change calculator code</string>
+  <string name="sx_code_change_text">First confirm your current code.\nThen choose a new one.</string>
+  <string name="sx_code_change_step1">Enter your current code</string>
+  <string name="sx_code_change_step1_text">In the calculator, then press =.</string>
+  <string name="sx_code_change_step2">Choose a new calculation</string>
+  <string name="sx_code_change_step2_text">Safest: 6 digits per number.</string>
+  <string name="sx_code_change_step3">Confirm it once more</string>
+  <string name="sx_code_change_step3_text">The same calculation, then = again.</string>
+  <string name="sx_code_change_open">Open calculator</string>
+  <string name="sx_code_change_done_title">New code set</string>
+  <string name="sx_code_change_done_text">The old code no longer works.\nYour new calculation opens the messenger.</string>
+  <string name="sx_code_change_done">Done</string>
+  <string name="sx_chat_status_encrypted">Encrypted</string>
+  <string name="sx_chat_status_encrypted_tor">Encrypted · over Tor</string>
+  <string name="sx_chat_contact_info">Contact info</string>
+  <string name="sx_chat_today">Today</string>
+  <string name="sx_chat_yesterday">Yesterday</string>
+  <string name="sx_chat_attach_open">Add attachment</string>
+  <string name="sx_chat_attach_close">Close attachments</string>
+  <string name="sx_chat_tray_gallery">Gallery</string>
+  <string name="sx_chat_tray_camera">Camera</string>
+  <string name="sx_chat_tray_file">File</string>
+  <string name="sx_chat_you">You</string>
+  <string name="sx_chat_reaction_choose">Choose reaction</string>
+  <string name="sx_chat_reaction_cancel">Cancel reaction</string>
+  <string name="sx_reaction_up">Thumbs up</string>
+  <string name="sx_reaction_down">Thumbs down</string>
+  <string name="sx_reaction_smile">Smile</string>
+  <string name="sx_reaction_laugh">Laugh</string>
+  <string name="sx_reaction_sad">Sad</string>
+  <string name="sx_reaction_heart">Heart</string>
+  <string name="sx_reaction_rocket">Rocket</string>
+  <string name="sx_reaction_check">Done</string>
 </resources>
