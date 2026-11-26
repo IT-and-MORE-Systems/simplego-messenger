@@ -19,22 +19,25 @@ import androidx.lifecycle.*
 import androidx.work.*
 import chat.simplex.app.MainActivity.Companion.OLD_ANDROID_UI_FLAGS
 import chat.simplex.app.model.NtfManager
-import chat.simplex.app.model.NtfManager.AcceptCallAction
-import chat.simplex.app.views.call.CallActivity
+import chat.simplex.app.notifications.CalculatorNotification
+import chat.simplex.app.security.DeviceAttestation
+import chat.simplex.app.servers.BuiltInServers
+import chat.simplex.app.servers.FailServerCheck
+import chat.simplex.app.servers.NetworkMode
+import chat.simplex.app.servers.NetworkModeApply
+import chat.simplex.app.servers.NetworkModeStore
+import chat.simplex.app.support.SupportContact
+import chat.simplex.app.setup.SetupCommit
+import chat.simplex.app.unlock.Unlock
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
-import chat.simplex.common.views.badges.BadgeProduct
-import chat.simplex.common.views.badges.BadgePurchaseOutcome
-import chat.simplex.common.views.badges.BadgeStore
-import chat.simplex.common.views.badges.BadgeStoreProductId
-import chat.simplex.common.views.badges.BadgeStoreReceipt
-import chat.simplex.common.views.call.*
 import chat.simplex.common.views.database.deleteOldChatArchive
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.onboarding.OnboardingStage
+import chat.simplex.common.views.usersettings.SimpleGoNotificationsSetting
 import com.jakewharton.processphoenix.ProcessPhoenix
 import kotlinx.coroutines.*
 import java.io.*
@@ -73,8 +76,11 @@ class SimplexApp: Application(), LifecycleEventObserver {
       }
     }
     context = this
+    Unlock.install(this)
     initHaskell(packageName)
     initMultiplatform()
+    // Before the chat starts: an interrupted setup commit is completed
+    SetupCommit.completeIfCommitted(this)
     reconfigureBroadcastReceivers()
     runMigrations()
     tmpDir.deleteRecursively()
@@ -115,7 +121,6 @@ class SimplexApp: Application(), LifecycleEventObserver {
                 }
               }.onFailure { Log.e(TAG, it.stackTraceToString()) }
             }
-            BadgeStore.presentUnfinished()
           }
         }
         Lifecycle.Event.ON_RESUME -> {
@@ -194,16 +199,34 @@ class SimplexApp: Application(), LifecycleEventObserver {
     androidAppContext = this
     APPLICATION_ID = BuildConfig.APPLICATION_ID
     ntfManager = object : chat.simplex.common.platform.NtfManager() {
-      override fun notifyCallInvitation(invitation: RcvCallInvitation): Boolean = NtfManager.notifyCallInvitation(invitation)
       override fun hasNotificationsForChat(chatId: String): Boolean = NtfManager.hasNotificationsForChat(chatId)
       override fun cancelNotificationsForChat(chatId: String) = NtfManager.cancelNotificationsForChat(chatId)
       override fun cancelNotificationsForUser(userId: Long) = NtfManager.cancelNotificationsForUser(userId)
       override fun displayNotification(user: UserLike, chatId: String, displayName: String, msgText: String, image: String?, actions: List<Pair<NotificationAction, () -> Unit>>) = NtfManager.displayNotification(user, chatId, displayName, msgText, image, actions.map { it.first })
       override fun androidCreateNtfChannelsMaybeShowAlert() = NtfManager.createNtfChannelsMaybeShowAlert()
-      override fun cancelCallNotification() = NtfManager.cancelCallNotification()
       override fun cancelAllNotifications() = NtfManager.cancelAllNotifications()
       override fun showMessage(title: String, text: String) = NtfManager.showMessage(title, text)
     }
+    // SimpleGo: on every start of the chat, exactly the built-in servers before anything else
+    // (the test switch of debug and staging builds fails the check without touching any server),
+    // then the stored network mode
+    SentinelChatStart.serversInUse = { !FailServerCheck.failsNow() && BuiltInServers.ensureApplied() && NetworkModeApply.ensureApplied() }
+    // SimpleGo: what the security centre reads from the phone
+    SimpleGoSecurityHooks.networkModeApplied = { NetworkModeApply.isApplied() }
+    SimpleGoSecurityHooks.lockInstalled = { Unlock.installed }
+    SimpleGoSecurityHooks.notifications = {
+      when {
+        !SimpleGoNotificationsSetting.isOn(context) -> NotificationsCheck.OFF
+        CalculatorNotification.probe(context) -> NotificationsCheck.CALCULATOR_ONLY
+        else -> NotificationsCheck.FAILED
+      }
+    }
+    SimpleGoSecurityHooks.device = { DeviceAttestation.check(context) }
+    // SimpleGo: what the settings read, and the calculator of the code change
+    SimpleGoSettingsHooks.torOnly = { NetworkModeStore.get() == NetworkMode.TOR_REQUIRED }
+    SimpleGoCodeChange.openCalculator = { Unlock.startCodeChange() }
+    // SimpleGo: the double tap on Start locks as leaving the app does
+    SentinelLock.lockNow = { Unlock.lock() }
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
         SimplexService.start()
@@ -211,10 +234,6 @@ class SimplexApp: Application(), LifecycleEventObserver {
 
       override fun androidServiceSafeStop() {
         SimplexService.safeStopService()
-      }
-
-      override fun androidCallServiceSafeStop() {
-        CallService.stopService()
       }
 
       override fun androidNotificationsModeChanged(mode: NotificationsMode) {
@@ -262,6 +281,9 @@ class SimplexApp: Application(), LifecycleEventObserver {
       }
 
       override fun androidChatInitializedAndStarted() {
+        // SimpleGo: the contact request to the support until it was sent once (it checks the
+        // built-in servers itself before it connects)
+        SupportContact.ensureRequested()
         // Prevents from showing "Enable notifications" alert when onboarding wasn't complete yet
         if (chatModel.controller.appPrefs.onboardingStage.get() == OnboardingStage.OnboardingComplete) {
           SimplexService.showBackgroundServiceNoticeIfNeeded()
@@ -271,8 +293,6 @@ class SimplexApp: Application(), LifecycleEventObserver {
             }
         }
       }
-
-      override fun androidIsBackgroundCallAllowed(): Boolean = !SimplexService.isBackgroundRestricted()
 
       override fun androidSetNightModeIfSupported() {
         if (Build.VERSION.SDK_INT < 31) return
@@ -293,7 +313,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
       override fun androidSetStatusAndNavigationBarAppearance(isLightStatusBar: Boolean, isLightNavBar: Boolean, blackNavBar: Boolean, themeBackgroundColor: Color) {
         val window = mainActivity.get()?.window ?: return
         @Suppress("DEPRECATION")
-        val statusLight = isLightStatusBar && chatModel.activeCall.value == null
+        val statusLight = isLightStatusBar
         val navBarLight = isLightNavBar || windowOrientation() == WindowOrientation.LANDSCAPE
         val windowInsetController = ViewCompat.getWindowInsetsController(window.decorView)
         if (windowInsetController?.isAppearanceLightStatusBars != statusLight) {
@@ -319,49 +339,11 @@ class SimplexApp: Application(), LifecycleEventObserver {
         }
       }
 
-      override fun androidStartCallActivity(acceptCall: Boolean, remoteHostId: Long?, chatId: ChatId?) {
-        val context = mainActivity.get() ?: return
-        val intent = Intent(context, CallActivity::class.java)
-          .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        if (acceptCall) {
-          intent.setAction(AcceptCallAction)
-            .putExtra("remoteHostId", remoteHostId)
-            .putExtra("chatId", chatId)
-        }
-        intent.flags += Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT
-        context.startActivity(intent)
-      }
-
-      override fun androidPictureInPictureAllowed(): Boolean {
-        val appOps = androidAppContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        return appOps.checkOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
-      }
-
-      override fun androidCallEnded() {
-        activeCallDestroyWebView()
-      }
-
       override fun androidRestartNetworkObserver() {
         NetworkObserver.shared.restartNetworkObserver()
       }
 
       override fun androidIsXiaomiDevice(): Boolean = setOf("xiaomi", "redmi", "poco").contains(Build.BRAND.lowercase())
-
-      override fun androidLoadPlayStoreCountry() = loadPlayStoreCountry()
-
-      override val androidHasPlatformStore: Boolean get() = hasPlatformStore
-
-      override suspend fun androidLoadBadgeProducts(oneTimeIds: List<BadgeStoreProductId>, subscriptionIds: List<BadgeStoreProductId>): List<BadgeProduct> = loadBadgeProducts(oneTimeIds, subscriptionIds)
-
-      override suspend fun androidPurchaseBadge(id: BadgeStoreProductId, invoiceId: String): BadgePurchaseOutcome = purchaseBadge(id, invoiceId)
-
-      override suspend fun androidAcknowledgeBadgePurchase(receipt: BadgeStoreReceipt) = acknowledgeBadgePurchase(receipt)
-
-      override suspend fun androidFinishBadgePurchase(receipt: BadgeStoreReceipt) = finishBadgePurchase(receipt)
-
-      override suspend fun androidUnfinishedBadgePurchases(): List<BadgePurchaseOutcome> = unfinishedBadgePurchases()
-
-      override fun androidManageBadgeSubscription(productId: String) = manageBadgeSubscription(productId)
 
       @SuppressLint("SourceLockedOrientationActivity")
       @Composable
@@ -377,19 +359,6 @@ class SimplexApp: Application(), LifecycleEventObserver {
           }
         }
       }
-
-      override suspend fun androidAskToAllowBackgroundCalls(): Boolean {
-        if (SimplexService.isBackgroundRestricted()) {
-          val userChoice: CompletableDeferred<Boolean> = CompletableDeferred()
-          SimplexService.showBGRestrictedInCall {
-            userChoice.complete(it)
-          }
-          return userChoice.await()
-        }
-        return true
-      }
-
-      override fun androidCreateActiveCallState(): Closeable = ActiveCallState()
 
       override val androidApiLevel: Int get() = Build.VERSION.SDK_INT
 

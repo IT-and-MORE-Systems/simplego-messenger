@@ -27,16 +27,14 @@ import chat.simplex.common.model.SMPProxyMode.Always
 import dev.icerock.moko.resources.compose.painterResource
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
-import chat.simplex.common.views.badges.BadgeStore
-import chat.simplex.common.views.badges.BadgeStoreError
 import chat.simplex.common.views.call.*
-import chat.simplex.common.views.chat.item.contentModerationPostLink
-import chat.simplex.common.views.chat.item.showContentBlockedAlert
 import chat.simplex.common.views.chat.item.showQuotedItemDoesNotExistAlert
+import chat.simplex.common.views.chat.SimpleGoReactionEffects
 import chat.simplex.common.views.chatlist.openGroupChat
 import chat.simplex.common.views.database.deleteDatabaseBackups
 import chat.simplex.common.views.migration.MigrationFileLinkData
 import chat.simplex.common.views.onboarding.OnboardingStage
+import chat.simplex.common.views.remote.turnOffGroupInvitationAutoAccept
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.common.views.usersettings.networkAndServers.defaultConditionsLink
 import chat.simplex.common.views.usersettings.networkAndServers.serverHostname
@@ -74,18 +72,6 @@ val CREATE_MEMBER_CONTACT_VERSION = 2
 // support group knocking (MsgScope)
 val GROUP_KNOCKING_VERSION = 15
 
-val CALL_RECONNECT_VERSION = 22
-
-enum class CallOnLockScreen {
-  DISABLE,
-  SHOW,
-  ACCEPT;
-
-  companion object {
-    val default = SHOW
-  }
-}
-
 enum class SimplexLinkMode {
   DESCRIPTION,
   FULL,
@@ -117,17 +103,16 @@ class AppPreferences {
   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
   val backgroundServiceBatteryNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN, false)
   val autoRestartWorkerVersion = mkIntPreference(SHARED_PREFS_AUTO_RESTART_WORKER_VERSION, 0)
-  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true)
-  val callOnLockScreen: SharedPreference<CallOnLockScreen> = mkSafeEnumPreference(SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN, CallOnLockScreen.default)
   val performLA = mkBoolPreference(SHARED_PREFS_PERFORM_LA, false)
   val laMode = mkEnumPreference(SHARED_PREFS_LA_MODE, LAMode.default) { LAMode.values().firstOrNull { it.name == this } }
   val laLockDelay = mkIntPreference(SHARED_PREFS_LA_LOCK_DELAY, 30)
-  val laNoticeShown = mkBoolPreference(SHARED_PREFS_LA_NOTICE_SHOWN, false)
-  val webrtcIceServers = mkStrPreference(SHARED_PREFS_WEBRTC_ICE_SERVERS, null)
-  val privacyProtectScreen = mkBoolPreference(SHARED_PREFS_PRIVACY_PROTECT_SCREEN, true)
+  // The app lock (performLA) stays off by default and its notice never appears on its own: the app opens with the unlock code
+  val laNoticeShown = mkBoolPreference(SHARED_PREFS_LA_NOTICE_SHOWN, true)
+  // Off by default: screenshots in the messenger are allowed unless the user turns this on.
+  // Recents is protected independently (MainActivity.setRecentsScreenshotEnabled).
+  val privacyProtectScreen = mkBoolPreference(SHARED_PREFS_PRIVACY_PROTECT_SCREEN, false)
   val privacyAcceptImages = mkBoolPreference(SHARED_PREFS_PRIVACY_ACCEPT_IMAGES, true)
-  val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
-  val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
+  val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, false)
   val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, true)
   val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, false)
   // TODO remove
@@ -144,7 +129,6 @@ class AppPreferences {
   // Blur broken on Android 12, see https://github.com/chrisbanes/haze/issues/77. And not available before 12
   val deviceSupportsBlur = appPlatform.isDesktop || (platform.androidApiLevel ?: 0) >= 32
   val appearanceBarsBlurRadius = mkIntPreference(SHARED_PREFS_APPEARANCE_BARS_BLUR_RADIUS, if (deviceSupportsBlur) 50 else 0)
-  val experimentalCalls = mkBoolPreference(SHARED_PREFS_EXPERIMENTAL_CALLS, false)
   val showUnreadAndFavorites = mkBoolPreference(SHARED_PREFS_SHOW_UNREAD_AND_FAVORITES, false)
   val markdownFileTextView = mkBoolPreference(SHARED_PREFS_MARKDOWN_FILE_TEXT_VIEW, false)
   val chatArchiveName = mkStrPreference(SHARED_PREFS_CHAT_ARCHIVE_NAME, null)
@@ -156,7 +140,7 @@ class AppPreferences {
   val showInternalErrors = mkBoolPreference(SHARED_PREFS_SHOW_INTERNAL_ERRORS, false)
   val showSlowApiCalls = mkBoolPreference(SHARED_PREFS_SHOW_SLOW_API_CALLS, false)
   val terminalAlwaysVisible = mkBoolPreference(SHARED_PREFS_TERMINAL_ALWAYS_VISIBLE, false)
-  val networkUseSocksProxy = mkBoolPreference(SHARED_PREFS_NETWORK_USE_SOCKS_PROXY, false)
+  val networkUseSocksProxy = mkBoolPreference(SHARED_PREFS_NETWORK_USE_SOCKS_PROXY, true)
   val networkShowSubscriptionPercentage = mkBoolPreference(SHARED_PREFS_NETWORK_SHOW_SUBSCRIPTION_PERCENTAGE, false)
   private val _networkProxy = mkStrPreference(SHARED_PREFS_NETWORK_PROXY_HOST_PORT, json.encodeToString(NetworkProxy()))
   val networkProxy: SharedPreference<NetworkProxy> = SharedPreference(
@@ -178,7 +162,7 @@ class AppPreferences {
   val networkSMPProxyMode: SharedPreference<SMPProxyMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_MODE, SMPProxyMode.default)
   val networkSMPProxyFallback: SharedPreference<SMPProxyFallback> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_FALLBACK, SMPProxyFallback.default)
   val networkHostMode: SharedPreference<HostMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_HOST_MODE, HostMode.default)
-  val networkRequiredHostMode = mkBoolPreference(SHARED_PREFS_NETWORK_REQUIRED_HOST_MODE, false)
+  val networkRequiredHostMode = mkBoolPreference(SHARED_PREFS_NETWORK_REQUIRED_HOST_MODE, true)
   val networkSMPWebPortServers: SharedPreference<SMPWebPortServers> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_WEB_PORT_SERVERS, SMPWebPortServers.default)
   val networkTCPConnectTimeoutBackground = mkTimeoutPreference(SHARED_PREFS_NETWORK_TCP_CONNECT_TIMEOUT_BACKGROUND, NetCfg.defaults.tcpConnectTimeout.backgroundTimeout, NetCfg.proxyDefaults.tcpConnectTimeout.backgroundTimeout)
   val networkTCPConnectTimeoutInteractive = mkTimeoutPreference(SHARED_PREFS_NETWORK_TCP_CONNECT_TIMEOUT_INTERACTIVE, NetCfg.defaults.tcpConnectTimeout.interactiveTimeout, NetCfg.proxyDefaults.tcpConnectTimeout.interactiveTimeout)
@@ -198,10 +182,6 @@ class AppPreferences {
   val showHiddenProfilesNotice = mkBoolPreference(SHARED_PREFS_SHOW_HIDDEN_PROFILES_NOTICE, true)
   val oneHandUICardShown = mkBoolPreference(SHARED_PREFS_ONE_HAND_UI_CARD_SHOWN, false)
   val addressCreationCardShown = mkBoolPreference(SHARED_PREFS_ADDRESS_CREATION_CARD_SHOWN, false)
-  val supporterBannerShown = mkBoolPreference(SHARED_PREFS_SUPPORTER_BANNER_SHOWN, false)
-  val supporterBannerTapped = mkBoolPreference(SHARED_PREFS_SUPPORTER_BANNER_TAPPED, false)
-  val getStakeBannerTapped = mkBoolPreference(SHARED_PREFS_GET_STAKE_BANNER_TAPPED, false)
-  val getStakeBannerDismissed = mkBoolPreference(SHARED_PREFS_GET_STAKE_BANNER_DISMISSED, false)
   val showMuteProfileAlert = mkBoolPreference(SHARED_PREFS_SHOW_MUTE_PROFILE_ALERT, true)
   val showReportsInSupportChatAlert = mkBoolPreference(SHARED_PREFS_SHOW_REPORTS_IN_SUPPORT_CHAT_ALERT, true)
   val appLanguage = mkStrPreference(SHARED_PREFS_APP_LANGUAGE, null)
@@ -236,7 +216,7 @@ class AppPreferences {
   val shouldImportAppSettings = mkBoolPreference(SHARED_PREFS_SHOULD_IMPORT_APP_SETTINGS, false)
 
   val currentTheme = mkStrPreference(SHARED_PREFS_CURRENT_THEME, DefaultTheme.SYSTEM_THEME_NAME)
-  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.DARK.themeName)
+  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.SIMPLEX.themeName)
   val currentThemeIds = mkMapPreference(SHARED_PREFS_CURRENT_THEME_IDs, mapOf(), encode = {
     json.encodeToString(MapSerializer(String.serializer(), String.serializer()), it)
   }, decode = {
@@ -285,13 +265,9 @@ class AppPreferences {
   )
 
   val hintPreferences: List<HintPref> = listOf(
-    hintPref(laNoticeShown, false),
+    hintPref(laNoticeShown, true),
     hintPref(oneHandUICardShown, false),
     hintPref(addressCreationCardShown, false),
-    hintPref(supporterBannerShown, false),
-    hintPref(supporterBannerTapped, false),
-    hintPref(getStakeBannerTapped, false),
-    hintPref(getStakeBannerDismissed, false),
     hintPref(liveMessageAlertShown, false),
     hintPref(signMessageAlertShown, false),
     hintPref(showHiddenProfilesNotice, true),
@@ -410,18 +386,14 @@ class AppPreferences {
     private const val SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS = "CanAskToEnableNotifications"
     private const val SHARED_PREFS_SERVICE_NOTICE_SHOWN = "BackgroundServiceNoticeShown"
     private const val SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN = "BackgroundServiceBatteryNoticeShown"
-    private const val SHARED_PREFS_WEBRTC_POLICY_RELAY = "WebrtcPolicyRelay"
-    private const val SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN = "CallsOnLockScreen"
     private const val SHARED_PREFS_PERFORM_LA = "PerformLA"
     private const val SHARED_PREFS_LA_MODE = "LocalAuthenticationMode"
     private const val SHARED_PREFS_LA_LOCK_DELAY = "LocalAuthenticationLockDelay"
     private const val SHARED_PREFS_LA_NOTICE_SHOWN = "LANoticeShown"
-    private const val SHARED_PREFS_WEBRTC_ICE_SERVERS = "WebrtcICEServers"
     private const val SHARED_PREFS_PRIVACY_PROTECT_SCREEN = "PrivacyProtectScreen"
     private const val SHARED_PREFS_PRIVACY_ACCEPT_IMAGES = "PrivacyAcceptImages"
     private const val SHARED_PREFS_PRIVACY_TRANSFER_IMAGES_INLINE = "PrivacyTransferImagesInline"
     private const val SHARED_PREFS_PRIVACY_LINK_PREVIEWS = "PrivacyLinkPreviews"
-    private const val SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES = "PrivacyVerifySimplexNames"
     private const val SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT = "PrivacyLinkPreviewsShowAlert"
     private const val SHARED_PREFS_PRIVACY_SANITIZE_LINKS = "PrivacySanitizeLinks"
     private const val SHARED_PREFS_PRIVACY_CHAT_LIST_OPEN_LINKS = "ChatListOpenLinks" // TODO remove
@@ -436,7 +408,6 @@ class AppPreferences {
     private const val SHARED_PREFS_PRIVACY_MEDIA_BLUR_RADIUS = "PrivacyMediaBlurRadius"
     private const val SHARED_PREFS_APPEARANCE_BARS_BLUR_RADIUS = "AppearanceBarsBlurRadius"
     const val SHARED_PREFS_PRIVACY_FULL_BACKUP = "FullBackup"
-    private const val SHARED_PREFS_EXPERIMENTAL_CALLS = "ExperimentalCalls"
     private const val SHARED_PREFS_SHOW_UNREAD_AND_FAVORITES = "ShowUnreadAndFavorites"
     private const val SHARED_PREFS_MARKDOWN_FILE_TEXT_VIEW = "MarkdownFileTextView"
     private const val SHARED_PREFS_CHAT_ARCHIVE_NAME = "ChatArchiveName"
@@ -484,10 +455,6 @@ class AppPreferences {
     private const val SHARED_PREFS_SHOW_HIDDEN_PROFILES_NOTICE = "ShowHiddenProfilesNotice"
     private const val SHARED_PREFS_ONE_HAND_UI_CARD_SHOWN = "OneHandUICardShown"
     private const val SHARED_PREFS_ADDRESS_CREATION_CARD_SHOWN = "AddressCreationCardShown"
-    private const val SHARED_PREFS_SUPPORTER_BANNER_SHOWN = "SupporterBannerShown"
-    private const val SHARED_PREFS_SUPPORTER_BANNER_TAPPED = "SupporterBannerTapped"
-    private const val SHARED_PREFS_GET_STAKE_BANNER_TAPPED = "GetStakeBannerTapped"
-    private const val SHARED_PREFS_GET_STAKE_BANNER_DISMISSED = "GetStakeBannerDismissed"
     private const val SHARED_PREFS_SHOW_MUTE_PROFILE_ALERT = "ShowMuteProfileAlert"
     private const val SHARED_PREFS_SHOW_REPORTS_IN_SUPPORT_CHAT_ALERT = "ShowReportsInSupportChatAlert"
     private const val SHARED_PREFS_STORE_DB_PASSPHRASE = "StoreDBPassphrase"
@@ -585,121 +552,6 @@ object ChatController {
 
   suspend fun resetAgentServersStats(rh: Long?): Boolean = sendCommandOkResp(rh, CC.ResetAgentServersStats())
 
-  // log = false because the code is a bearer secret until it is redeemed - it is in the command.
-  // null when the user cancels the retry alert.
-  suspend fun apiRedeemBadgeCode(rh: Long?, userId: Long, code: String): BadgeRedeemResult? {
-    val r = sendCmdWithRetry(rh, CC.ApiRedeemBadgeCode(userId, code), log = false) ?: return null
-    return when {
-      // redeemedBadge is dropped: the user's profile carries what is shown
-      r is API.Result && r.res is CR.BadgeRedeemed -> BadgeRedeemResult.Redeemed(r.res.user.updateRemoteHostId(rh), r.res.newBadge, r.res.badgeState)
-      r is API.Error -> BadgeRedeemResult.Failed(r.err)
-      else -> {
-        // the response type alone - it names a case or a JSON key, never the service's message
-        Log.e(TAG, "apiRedeemBadgeCode: unexpected ${r.responseType}")
-        BadgeRedeemResult.Failed(null)
-      }
-    }
-  }
-
-  // log = false because a store receipt is a bearer secret, like a badge code - it is in the command.
-  suspend fun apiPurchaseBadge(rh: Long?, userId: Long, echoedInvoiceId: String?, origin: StoreReceiptOrigin, payment: ServicePayment): BadgePurchaseResult {
-    val r = sendCmd(rh, CC.ApiPurchaseBadge(userId, echoedInvoiceId, origin, payment), log = false)
-    return when {
-      r is API.Result && r.res is CR.BadgeStateR -> BadgePurchaseResult.Held(r.res.user, r.res.badgeState, r.res.storePurchases)
-      r is API.Result && r.res is CR.BadgeRedeemed -> BadgePurchaseResult.Credited(r.res.user.updateRemoteHostId(rh), r.res.badgeState)
-      r is API.Result && r.res is CR.StoreReceiptNotRecorded -> BadgePurchaseResult.NotRecorded
-      r is API.Error -> BadgePurchaseResult.Failed(r.err)
-      else -> {
-        // the response type alone - it names a case or a JSON key, never the service's message
-        Log.e(TAG, "apiPurchaseBadge: unexpected ${r.responseType}")
-        BadgePurchaseResult.Failed(null)
-      }
-    }
-  }
-
-  // the device store's view of a subscription it charges, which changes what is shown and alerted, and retires its badge once ended
-  suspend fun apiSetBadgeSubscriptionStatus(rh: Long?, status: BadgeSubscriptionState, payment: ServicePayment) {
-    val r = sendCmd(rh, CC.ApiSetBadgeSubscriptionStatus(status, payment), log = false)
-    if (r is API.Result && r.res is CR.CmdOk) return
-    if (r is API.Error) throw BadgeStoreError.ApiError(r.err)
-    throw Exception("apiSetBadgeSubscriptionStatus: unexpected ${r.responseType}")
-  }
-
-  suspend fun apiCreateBadgeInvoice(rh: Long?, userId: Long): String {
-    val r = sendCmd(rh, CC.ApiCreateBadgeInvoice(userId))
-    if (r is API.Result && r.res is CR.BadgeInvoice) return r.res.invoiceId
-    if (r is API.Error) throw BadgeStoreError.ApiError(r.err)
-    throw Exception("apiCreateBadgeInvoice: unexpected ${r.responseType}")
-  }
-
-  // localized where the user can act on it; otherwise the error itself, so a screenshot says what happened
-  fun redeemErrorText(err: ChatError?, purchase: Boolean): String {
-    if (err is ChatError.ChatErrorChat && err.errorType is ChatErrorType.CEBadgeRedeemError) {
-      when (val e = err.errorType.badgeRedeemError) {
-        is BadgeRedeemError.InvalidCode -> return generalGetString(MR.strings.badges_error_invalid_code)
-        is BadgeRedeemError.InvalidReceipt -> {}
-        is BadgeRedeemError.ServiceNotConfigured ->
-          return generalGetString(if (purchase) MR.strings.badges_error_service_not_configured_purchase else MR.strings.badges_error_service_not_configured)
-        is BadgeRedeemError.BadgeActive ->
-          return generalGetString(if (purchase) MR.strings.badges_error_already_active_purchase else MR.strings.badges_error_already_active)
-        is BadgeRedeemError.StorePurchaseOpen ->
-          return generalGetString(if (purchase) MR.strings.badges_error_store_purchase_open_purchase else MR.strings.badges_error_store_purchase_open)
-        is BadgeRedeemError.ServiceError -> badgeServiceErrorText(e.serviceError)?.let { return it }
-        is BadgeRedeemError.InvalidResponse -> return String.format(generalGetString(MR.strings.badges_error_bad_service_response), e.message)
-        is BadgeRedeemError.UnknownKeyIndex, is BadgeRedeemError.CredentialNotVerified -> return generalGetString(MR.strings.badges_error_credential_not_verified)
-      }
-    }
-    return "${generalGetString(MR.strings.error_prefix)}: ${err?.string ?: generalGetString(MR.strings.badges_error_unknown)}"
-  }
-
-  suspend fun apiGetBadgeState(rh: Long?, userId: Long): Pair<BadgeState?, List<OpenStorePurchase>> {
-    val r = sendCmd(rh, CC.ApiGetBadgeState(userId))
-    if (r is API.Result && r.res is CR.BadgeStateR) return r.res.badgeState to r.res.storePurchases
-    throw Exception("apiGetBadgeState: unexpected ${r.responseType}")
-  }
-
-  suspend fun apiGetBadgeLedger(rh: Long?, userId: Long, badgePurchaseId: Long): List<StatementEntry> {
-    val r = sendCmd(rh, CC.ApiGetBadgeLedger(userId, badgePurchaseId))
-    if (r is API.Result && r.res is CR.BadgeLedger) return r.res.badgeLedger
-    throw Exception("apiGetBadgeLedger: unexpected ${r.responseType}")
-  }
-
-  suspend fun apiAckBadgeAlert(rh: Long?, userId: Long, badgePurchaseId: Long, alertKind: BadgeAlertKind, snooze: Boolean, episode: String): BadgeState? {
-    val r = sendCmd(rh, CC.ApiAckBadgeAlert(userId, badgePurchaseId, alertKind, snooze, episode))
-    if (r is API.Result && r.res is CR.BadgeStateR) return r.res.badgeState
-    throw Exception("apiAckBadgeAlert: unexpected ${r.responseType}")
-  }
-
-  // An API call and not a stored flag: the ack is kept on the purchase in core, which then stops
-  // raising this occurrence on every pass and across restarts, or until a snooze lapses.
-  suspend fun ackBadgeAlert(snooze: Boolean) {
-    val rhId = BadgeModel.rhId.value
-    val userId = BadgeModel.userId.value ?: return
-    val purchaseId = BadgeModel.badgeState.value?.badgePurchaseId ?: return
-    val alert = BadgeModel.alert.value ?: return
-    try {
-      val badgeState = apiAckBadgeAlert(rhId, userId, purchaseId, alert.kind, snooze = snooze, episode = alert.episode)
-      withContext(Dispatchers.Main) { BadgeModel.set(rhId, userId, badgeState) }
-    } catch (e: Exception) {
-      Log.e(TAG, "ackBadgeAlert: ${e.message}")
-    }
-  }
-
-  // Not thrown: a failed badge read must not stop the app starting, and the model is left alone
-  // rather than set to nil, which would read as "no badge".
-  suspend fun loadBadgeState(rhId: Long?) {
-    try {
-      val userId = currentUserId("loadBadgeState")
-      val (badgeState, storePurchases) = apiGetBadgeState(rhId, userId)
-      withContext(Dispatchers.Main) {
-        BadgeModel.set(rhId, userId, badgeState)
-        BadgeStore.setStorePurchases(rhId, userId, storePurchases)
-      }
-    } catch (e: Exception) {
-      Log.e(TAG, "loadBadgeState: ${e.message}")
-    }
-  }
-
   private suspend fun currentUserId(funcName: String): Long = changingActiveUserMutex.withLock {
     val userId = chatModel.currentUser.value?.userId
     if (userId == null) {
@@ -738,8 +590,18 @@ object ChatController {
         Log.d(TAG, "startChat: running")
       }
       apiStartChat()
+      // SimpleGo: exactly the built-in servers before anything else can use a connection;
+      // without them the chat stops again
+      val serversInUse = SentinelChatStart.serversInUse()
+      SentinelServerCheck.checked(serversInUse)
+      if (!serversInUse) {
+        apiStopChat()
+        chatModel.chatRunning.value = false
+        Log.e(TAG, "startChat: stopped, the built-in servers are not in use")
+        return
+      }
+      turnOffGroupInvitationAutoAccept(chatModel, users)
       appPrefs.chatStopped.set(false)
-      withLongRunningApi { BadgeStore.presentUnfinished() }
       if (appPrefs.shouldDeleteDatabaseBackups.get()) {
         deleteDatabaseBackups()
         appPrefs.shouldDeleteDatabaseBackups.set(false)
@@ -809,11 +671,6 @@ object ChatController {
     chatModel.users.clear()
     chatModel.users.addAll(users)
     getUserChatData(rhId, keepingChatId = keepingChatId)
-    withLongRunningApi { BadgeStore.presentUnfinished() }
-    val invitation = chatModel.callInvitations.values.firstOrNull { inv -> inv.user.userId == toUserId }
-    if (invitation != null && currentUser != null) {
-      chatModel.callManager.reportNewIncomingCall(invitation.copy(user = currentUser))
-    }
   }
 
   suspend fun getUserChatData(rhId: Long?, keepingChatId: String? = null) {
@@ -827,7 +684,6 @@ object ChatController {
     chatModel.userTags.value = if (hasUser) apiGetChatTags(rhId) ?: emptyList() else emptyList()
     chatModel.activeChatTagFilter.value = null
     chatModel.updateChatTags(rhId)
-    if (hasUser) loadBadgeState(rhId)
   }
 
   // Spec: spec/api.md#startReceiver
@@ -1731,46 +1587,6 @@ object ChatController {
           generalGetString(MR.strings.link_requires_newer_app_version_please_upgrade)
         )
       }
-      r is API.Error && r.err is ChatError.ChatErrorChat
-          && r.err.errorType is ChatErrorType.SimplexDomainNotReady -> {
-        val domain = r.err.errorType.simplexDomain.fullDomainName
-        if (r.err.errorType.simplexDomainError is SimplexDomainError.NoValidLink) {
-          AlertManager.shared.showAlertMsg(
-            generalGetString(MR.strings.simplex_name_no_valid_link),
-            generalGetString(MR.strings.simplex_name_no_valid_link_desc).format(domain)
-          )
-        } else {
-          AlertManager.shared.showAlertMsg(
-            generalGetString(MR.strings.simplex_name_unconfirmed),
-            generalGetString(MR.strings.simplex_name_unconfirmed_desc).format(domain)
-          )
-        }
-      }
-      r is API.Error && r.err is ChatError.ChatErrorAgent
-          && r.err.agentError is AgentErrorType.NO_NAME_SERVERS -> {
-        AlertManager.shared.showAlertMsg(
-          generalGetString(MR.strings.simplex_name_error),
-          generalGetString(MR.strings.simplex_name_no_servers_desc)
-        )
-      }
-      r is API.Error && r.err is ChatError.ChatErrorAgent
-          && r.err.agentError is AgentErrorType.SMP
-          && r.err.agentError.smpErr is SMPErrorType.NAME -> {
-        when (val nameErr = r.err.agentError.smpErr.nameErr) {
-          is NameErrorType.NOT_FOUND -> AlertManager.shared.showAlertMsg(
-            generalGetString(MR.strings.simplex_name_not_found),
-            generalGetString(MR.strings.simplex_name_not_found_desc)
-          )
-          is NameErrorType.NO_RESOLVER -> AlertManager.shared.showAlertMsg(
-            generalGetString(MR.strings.simplex_name_error),
-            generalGetString(MR.strings.simplex_name_server_no_resolver_desc).format(r.err.agentError.serverAddress)
-          )
-          is NameErrorType.RESOLVER -> AlertManager.shared.showAlertMsg(
-            generalGetString(MR.strings.simplex_name_error),
-            generalGetString(MR.strings.simplex_name_resolver_error_desc).format(nameErr.resolverErr)
-          )
-        }
-      }
       r is API.Error && r.err is ChatError.ChatErrorAgent
           && r.err.agentError is AgentErrorType.SMP
           && r.err.agentError.smpErr is SMPErrorType.AUTH -> {
@@ -1790,7 +1606,7 @@ object ChatController {
       r is API.Error && r.err is ChatError.ChatErrorAgent
           && r.err.agentError is AgentErrorType.SMP
           && r.err.agentError.smpErr is SMPErrorType.BLOCKED -> {
-        showContentBlockedAlert(
+        AlertManager.shared.showAlertMsg(
           generalGetString(MR.strings.connection_error_blocked),
           generalGetString(MR.strings.connection_error_blocked_desc).format(r.err.agentError.smpErr.blockInfo.reason.text),
         )
@@ -1811,29 +1627,11 @@ object ChatController {
     }
   }
 
-  // owner-specific wording for setting one's own/channel name; null for other errors (handled by apiConnectResponseAlert)
-  fun simplexNameOwnerError(err: ChatError, isChannel: Boolean): String? =
-    if (err is ChatError.ChatErrorChat && err.errorType is ChatErrorType.SimplexDomainNotReady && err.errorType.simplexDomainError is SimplexDomainError.NoValidLink) {
-      val domain = err.errorType.simplexDomain.fullDomainName
-      if (isChannel) generalGetString(MR.strings.simplex_name_owner_no_channel_link).format(domain)
-      else generalGetString(MR.strings.simplex_name_owner_no_address).format(domain)
-    } else null
-
   fun connErrorText(e: ChatError): String = when {
     e is ChatError.ChatErrorChat && e.errorType is ChatErrorType.InvalidConnReq ->
       generalGetString(MR.strings.invalid_connection_link)
     e is ChatError.ChatErrorChat && e.errorType is ChatErrorType.UnsupportedConnReq ->
       generalGetString(MR.strings.unsupported_connection_link)
-    e is ChatError.ChatErrorChat && e.errorType is ChatErrorType.SimplexDomainNotReady ->
-      if (e.errorType.simplexDomainError is SimplexDomainError.NoValidLink)
-        generalGetString(MR.strings.simplex_name_no_valid_link)
-      else generalGetString(MR.strings.simplex_name_unconfirmed)
-    e is ChatError.ChatErrorAgent && e.agentError is AgentErrorType.NO_NAME_SERVERS ->
-      generalGetString(MR.strings.simplex_name_error)
-    e is ChatError.ChatErrorAgent && e.agentError is AgentErrorType.SMP && e.agentError.smpErr is SMPErrorType.NAME ->
-      if (e.agentError.smpErr.nameErr is NameErrorType.NOT_FOUND)
-        generalGetString(MR.strings.simplex_name_not_found)
-      else generalGetString(MR.strings.simplex_name_error)
     e is ChatError.ChatErrorAgent && e.agentError is AgentErrorType.SMP && e.agentError.smpErr is SMPErrorType.AUTH ->
       generalGetString(MR.strings.connection_error_auth)
     e is ChatError.ChatErrorAgent && e.agentError is AgentErrorType.SMP && e.agentError.smpErr is SMPErrorType.BLOCKED ->
@@ -2011,38 +1809,6 @@ object ChatController {
     }
   }
 
-  // name is the encoded SimplexName (e.g. "@alice.simplex"); null clears it. Throws on rejection.
-  suspend fun apiSetUserDomain(rh: Long?, simplexDomain: String?): User {
-    val userId = currentUserId("apiSetUserDomain")
-    val r = sendCmd(rh, CC.ApiSetUserDomain(userId, simplexDomain))
-    return when {
-      r is API.Result && r.res is CR.UserProfileUpdated -> r.res.user.updateRemoteHostId(rh)
-      r is API.Result && r.res is CR.UserProfileNoChange -> r.res.user.updateRemoteHostId(rh)
-      else -> {
-        if (r is API.Error) {
-          val ownerMsg = simplexNameOwnerError(r.err, isChannel = false)
-          if (ownerMsg != null) AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_saving_simplex_name), ownerMsg)
-          else apiConnectResponseAlert(r)
-        }
-        throw Exception("failed to set SimpleX name: ${r.responseType} ${r.details}")
-      }
-    }
-  }
-
-  suspend fun apiVerifyContactDomain(rh: Long?, contactId: Long): Pair<Contact, String?>? {
-    val r = sendCmd(rh, CC.ApiVerifyContactDomain(contactId))
-    if (r is API.Result && r.res is CR.ContactDomainVerified) return r.res.contact to r.res.verificationFailure
-    Log.e(TAG, "apiVerifyContactDomain bad response: ${r.responseType} ${r.details}")
-    return null
-  }
-
-  suspend fun apiVerifyGroupDomain(rh: Long?, groupId: Long): Pair<GroupInfo, String?>? {
-    val r = sendCmd(rh, CC.ApiVerifyGroupDomain(groupId))
-    if (r is API.Result && r.res is CR.GroupDomainVerified) return r.res.groupInfo to r.res.verificationFailure
-    Log.e(TAG, "apiVerifyGroupDomain bad response: ${r.responseType} ${r.details}")
-    return null
-  }
-
   suspend fun apiSetContactPrefs(rh: Long?, contactId: Long, prefs: ChatPreferences): Contact? {
     val r = sendCmd(rh, CC.ApiSetContactPrefs(contactId, prefs))
     if (r is API.Result && r.res is CR.ContactPrefsUpdated) return r.res.toContact
@@ -2181,49 +1947,8 @@ object ChatController {
     return null
   }
 
-  suspend fun apiGetCallInvitations(rh: Long?): List<RcvCallInvitation> {
-    val r = sendCmd(rh, CC.ApiGetCallInvitations())
-    if (r is API.Result && r.res is CR.CallInvitations) return r.res.callInvitations
-    Log.e(TAG, "apiGetCallInvitations bad response: ${r.responseType} ${r.details}")
-    return emptyList()
-  }
-
-  suspend fun apiSendCallInvitation(rh: Long?, contact: Contact, callType: CallType): Boolean {
-    val r = sendCmd(rh, CC.ApiSendCallInvitation(contact, callType))
-    return r.result is CR.CmdOk
-  }
-
   suspend fun apiRejectCall(rh: Long?, contact: Contact): Boolean {
     val r = sendCmd(rh, CC.ApiRejectCall(contact))
-    return r.result is CR.CmdOk
-  }
-
-  suspend fun apiSendCallOffer(rh: Long?, contact: Contact, rtcSession: String, rtcIceCandidates: String, media: CallMediaType, capabilities: CallCapabilities): Boolean {
-    val webRtcSession = WebRTCSession(rtcSession, rtcIceCandidates)
-    val callOffer = WebRTCCallOffer(CallType(media, capabilities), webRtcSession)
-    val r = sendCmd(rh, CC.ApiSendCallOffer(contact, callOffer))
-    return r.result is CR.CmdOk
-  }
-
-  suspend fun apiSendCallAnswer(rh: Long?, contact: Contact, rtcSession: String, rtcIceCandidates: String): Boolean {
-    val answer = WebRTCSession(rtcSession, rtcIceCandidates)
-    val r = sendCmd(rh, CC.ApiSendCallAnswer(contact, answer))
-    return r.result is CR.CmdOk
-  }
-
-  suspend fun apiSendCallExtraInfo(rh: Long?, contact: Contact, rtcSession: String?, rtcIceCandidates: String): Boolean {
-    val extraInfo = WebRTCExtraInfo(rtcSession, rtcIceCandidates)
-    val r = sendCmd(rh, CC.ApiSendCallExtraInfo(contact, extraInfo))
-    return r.result is CR.CmdOk
-  }
-
-  suspend fun apiEndCall(rh: Long?, contact: Contact): Boolean {
-    val r = sendCmd(rh, CC.ApiEndCall(contact))
-    return r.result is CR.CmdOk
-  }
-
-  suspend fun apiCallStatus(rh: Long?, contact: Contact, status: WebRTCCallStatus): Boolean {
-    val r = sendCmd(rh, CC.ApiCallStatus(contact, status))
     return r.result is CR.CmdOk
   }
 
@@ -2589,9 +2314,7 @@ object ChatController {
     return when {
       r is API.Result && r.res is CR.GroupUpdated -> r.res.toGroup
       r is API.Error -> {
-        val ownerMsg = simplexNameOwnerError(r.err, isChannel = true)
-        if (ownerMsg != null) AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_saving_simplex_name), ownerMsg)
-        else apiConnectResponseAlert(r)
+        apiConnectResponseAlert(r)
         null
       }
       else -> {
@@ -3122,6 +2845,10 @@ object ChatController {
           withContext(Dispatchers.Main) {
             chatModel.secondaryChatsContext.value?.updateChatItem(r.reaction.chatInfo, r.reaction.chatReaction.chatItem)
           }
+          // B15: the contact's reaction on my message plays its effect in the open conversation
+          withContext(Dispatchers.Main) {
+            SimpleGoReactionEffects.onReactionEvent(r.added, r.reaction)
+          }
         }
       }
       is CR.ChatItemsDeleted -> {
@@ -3441,39 +3168,17 @@ object ChatController {
           chatItemSimpleUpdate(rhId, r.user, r.chatItem_)
         }
       }
+      // Calls are removed: an incoming call invitation is rejected without showing anything,
+      // and the other call events are dropped.
       is CR.CallInvitation -> {
-        chatModel.callManager.reportNewIncomingCall(r.callInvitation.copy(remoteHostId = rhId))
-      }
-      is CR.CallOffer -> {
-        withCall(r, r.contact) { call ->
-          chatModel.activeCall.value = call.copy(callState = CallState.OfferReceived, hasSharedKey = r.sharedKey != null)
-          if (r.askConfirmation) {
-            showUnencryptedCallAlert(call) { processCallOffer(r) }
-          } else {
-            processCallOffer(r)
+        val contact = r.callInvitation.contact
+        withBGApi {
+          if (!apiRejectCall(rhId, contact)) {
+            Log.e(TAG, "apiRejectCall error")
           }
         }
       }
-      is CR.CallAnswer -> {
-        withCall(r, r.contact) { call ->
-          chatModel.activeCall.value = call.copy(callState = CallState.AnswerReceived)
-          chatModel.callCommand.add(WCallCommand.Answer(answer = r.answer.rtcSession, iceCandidates = r.answer.rtcIceCandidates))
-        }
-      }
-      is CR.CallExtraInfo -> {
-        withCall(r, r.contact) { _ ->
-          chatModel.callCommand.add(WCallCommand.Ice(iceCandidates = r.extraInfo.rtcIceCandidates, session = r.extraInfo.rtcSession))
-        }
-      }
-      is CR.CallEnded -> {
-        val invitation = chatModel.callInvitations.remove(r.contact.id)
-        if (invitation != null) {
-          chatModel.callManager.reportCallRemoteEnded(invitation = invitation)
-        }
-        withCall(r, r.contact) { call ->
-          withBGApi { chatModel.callManager.endCall(call) }
-        }
-      }
+      is CR.CallOffer, is CR.CallAnswer, is CR.CallExtraInfo, is CR.CallEnded -> {}
       is CR.ContactSwitch ->
         if (active(r.user)) {
           withContext(Dispatchers.Main) {
@@ -3643,21 +3348,8 @@ object ChatController {
           withContext(Dispatchers.Main) {
             // read by core after retiring or presenting, so it carries the profile badge as changed
             chatModel.updateUser(r.user.updateRemoteHostId(rhId))
-            if (active(r.user)) {
-              BadgeModel.set(rhId, r.user.userId, r.badgeState)
-            }
           }
         }
-      is CR.BadgeAlertR ->
-        if (active(r.user)) {
-          withContext(Dispatchers.Main) {
-            BadgeModel.setAlert(rhId, r.user.userId, r.badgeAlert)
-          }
-        }
-      is CR.StorePurchaseCredited ->
-        withLongRunningApi { BadgeStore.storePurchaseCredited(rhId, r.user, r.invoiceId) }
-      is CR.StorePurchaseRefused ->
-        withLongRunningApi { BadgeStore.storePurchaseRefused(rhId, r.user, r.invoiceId, r.refusal) }
       else ->
         Log.d(TAG , "unsupported event: ${msg.responseType}")
     }
@@ -3701,49 +3393,6 @@ object ChatController {
 
   fun activeUser(rhId: Long?, user: UserLike): Boolean =
     rhId == chatModel.remoteHostId() && user.userId == chatModel.currentUser.value?.userId
-
-  private fun withCall(r: CR, contact: Contact, perform: (Call) -> Unit) {
-    val call = chatModel.activeCall.value
-    if (call != null && call.contact.apiId == contact.apiId) {
-      perform(call)
-    } else {
-      Log.d(TAG, "processReceivedMsg: ignoring ${r.responseType}, not in call with the contact ${contact.id}")
-    }
-  }
-
-  private fun processCallOffer(r: CR.CallOffer) {
-    val useRelay = appPrefs.webrtcPolicyRelay.get()
-    val iceServers = getIceServers()
-    chatModel.callCommand.add(WCallCommand.Offer(
-      offer = r.offer.rtcSession,
-      iceCandidates = r.offer.rtcIceCandidates,
-      media = r.callType.media,
-      aesKey = r.sharedKey,
-      iceServers = iceServers,
-      relay = useRelay,
-      canReconnect = r.contact.callReconnectSupported
-    ))
-  }
-
-  private fun showUnencryptedCallAlert(call: Call, onContinue: () -> Unit) {
-    // the call may have ended, or a new one started with the same contact, while the alert was shown
-    fun offerPending(): Boolean {
-      val c = chatModel.activeCall.value
-      return c != null && c.remoteHostId == call.remoteHostId && c.contact.id == call.contact.id && c.callState == CallState.OfferReceived
-    }
-    val endCall = { if (offerPending()) withBGApi { chatModel.callManager.endCall(call) } }
-    AlertManager.shared.showAlertDialog(
-      title = generalGetString(MR.strings.call_not_encrypted_title),
-      text = generalGetString(MR.strings.call_not_encrypted_desc).format(call.contact.displayName),
-      confirmText = generalGetString(MR.strings.call_service_notification_end_call),
-      onConfirm = { endCall() },
-      dismissText = generalGetString(MR.strings.continue_to_next_step),
-      onDismiss = { if (offerPending()) onContinue() },
-      onDismissRequest = { endCall() },
-      destructive = true,
-      parseHtml = false
-    )
-  }
 
   suspend fun leaveGroup(rh: Long?, groupId: Long) {
     val groupInfo = apiLeaveGroup(rh, groupId)
@@ -3836,8 +3485,6 @@ object ChatController {
         chatModel.secondaryChatsContext.value?.upsertChatItem(rh, cInfo, cItem)
       }
       if (createdChat) {
-        notify()
-      } else if (cItem.content is CIContent.RcvCall && cItem.content.status == CICallStatus.Missed) {
         notify()
       }
     }
@@ -3989,24 +3636,8 @@ class SharedPreference<T>(val get: () -> T, set: (T) -> Unit) {
   }
 }
 
-sealed class BadgeRedeemResult {
-  class Redeemed(val user: User, val newBadge: Boolean, val badgeState: BadgeState?): BadgeRedeemResult()
-  // err is null for a response of an unexpected type, which is logged where it is received
-  class Failed(val err: ChatError?): BadgeRedeemResult()
-}
-
 @Serializable
 data class OpenStorePurchase(val invoiceId: String? = null, val transactionRef: String? = null, val creditError: BadgeIssueFailure? = null)
-
-// a refusal is Failed, with the code in BREServiceError
-sealed class BadgePurchaseResult {
-  class Held(val user: UserRef, val badgeState: BadgeState?, val storePurchases: List<OpenStorePurchase>): BadgePurchaseResult()
-  class Credited(val user: User, val badgeState: BadgeState?): BadgePurchaseResult()
-  // listed, and no record here has it: another device's purchase on the same Google account
-  object NotRecorded: BadgePurchaseResult()
-  // err is null for a response of an unexpected type, which is logged where it is received
-  class Failed(val err: ChatError?): BadgePurchaseResult()
-}
 
 // ChatCommand
 // Spec: spec/api.md#CC
@@ -4794,7 +4425,6 @@ val operatorsInfo: Map<OperatorTag, ServerOperatorInfo> = mapOf(
       "Flux operates servers in SimpleX network to improve its privacy and decentralization."
     ),
     website = "https://runonflux.com",
-    selfhost = "Self-host SimpleX servers on Flux" to "https://home.runonflux.io/apps/marketplace?q=simplex",
     logo = MR.images.flux_logo_symbol,
     largeLogo = MR.images.flux_logo,
     logoDarkMode = MR.images.flux_logo_symbol,
@@ -5047,7 +4677,7 @@ sealed class UserServersError {
         is ProxyMissing -> this.user?.let { "${userStr(it)} ${generalGetString(MR.strings.no_message_servers_configured_for_private_routing)}" }
           ?: generalGetString(MR.strings.no_message_servers_configured_for_private_routing)
 
-        is TooManyHosts -> String.format(generalGetString(MR.strings.server_has_too_many_hosts), ServerAddress.parseServerAddress(this.tooManyHostsServer)?.hostnames?.firstOrNull() ?: this.tooManyHostsServer)
+        is TooManyHosts -> String.format(generalGetString(MR.strings.server_has_too_many_hosts), serverHostname(this.tooManyHostsServer)) // SimpleGo: masked on Android
 
         else -> null
       }
@@ -5391,6 +5021,10 @@ data class NetCfg(
         rcvConcurrency = 8,
         smpPingInterval = 1200_000_000
       )
+
+    // SimpleGo defaults used by the reset actions: SOCKS proxy on (default proxy localhost:9050) and .onion hosts required.
+    // NetCfg.defaults stays as the core default.
+    val simplegoDefaults: NetCfg = proxyDefaults.withOnionHosts(OnionHosts.REQUIRED)
   }
 
   val onionHosts: OnionHosts get() = when {
@@ -7473,9 +7107,8 @@ data class CreatedConnLink(val connFullLink: String, val connShortLink: String?)
   val cmdString: String get() = connFullLink + (if (connShortLink == null) "" else " $connShortLink")
 }
 
-fun simplexChatLink(uri: String): String =
-  if (uri.startsWith("simplex:/")) uri.replace("simplex:/", "https://simplex.chat/")
-  else uri
+// Shared links keep the simplex:/ form, so that receivers are not pointed to https://simplex.chat.
+fun simplexChatLink(uri: String): String = uri
 
 @Serializable
 sealed class OwnerVerification {
@@ -8852,14 +8485,11 @@ data class AppSettings(
     privacyMediaBlurRadius?.let { def.privacyMediaBlurRadius.set(it) }
     notificationMode?.let { def.notificationsMode.set(it.toNotificationsMode()) }
     notificationPreviewMode?.let { def.notificationPreviewMode.set(it.toNotificationPreviewMode().name) }
-    webrtcPolicyRelay?.let { def.webrtcPolicyRelay.set(it) }
-    webrtcICEServers?.let { def.webrtcIceServers.set(it.joinToString(separator = "\n")) }
     confirmRemoteSessions?.let { def.confirmRemoteSessions.set(it) }
     connectRemoteViaMulticast?.let { def.connectRemoteViaMulticast.set(it) }
     connectRemoteViaMulticastAuto?.let { def.connectRemoteViaMulticastAuto.set(it) }
     developerTools?.let { def.developerTools.set(it) }
     confirmDBUpgrades?.let { def.confirmDBUpgrades.set(it) }
-    androidCallOnLockScreen?.let { def.callOnLockScreen.set(it.toCallOnLockScreen()) }
     iosCallKitEnabled?.let { def.iosCallKitEnabled.set(it) }
     iosCallKitCallsInRecents?.let { def.iosCallKitCallsInRecents.set(it) }
     uiProfileImageCornerRadius?.let { def.profileImageCornerRadius.set(it) }
@@ -8931,14 +8561,11 @@ data class AppSettings(
           privacyMediaBlurRadius = def.privacyMediaBlurRadius.get(),
           notificationMode = AppSettingsNotificationMode.from(def.notificationsMode.get()),
           notificationPreviewMode = AppSettingsNotificationPreviewMode.from(NotificationPreviewMode.valueOf(def.notificationPreviewMode.get()!!)),
-          webrtcPolicyRelay = def.webrtcPolicyRelay.get(),
-          webrtcICEServers = def.webrtcIceServers.get()?.lines(),
           confirmRemoteSessions = def.confirmRemoteSessions.get(),
           connectRemoteViaMulticast = def.connectRemoteViaMulticast.get(),
           connectRemoteViaMulticastAuto = def.connectRemoteViaMulticastAuto.get(),
           developerTools = def.developerTools.get(),
           confirmDBUpgrades = def.confirmDBUpgrades.get(),
-          androidCallOnLockScreen = AppSettingsLockScreenCalls.from(def.callOnLockScreen.get()),
           iosCallKitEnabled = def.iosCallKitEnabled.get(),
           iosCallKitCallsInRecents = def.iosCallKitCallsInRecents.get(),
           uiProfileImageCornerRadius = def.profileImageCornerRadius.get(),
@@ -9010,22 +8637,8 @@ enum class AppSettingsLockScreenCalls {
   @SerialName("show") SHOW,
   @SerialName("accept") ACCEPT;
 
-  fun toCallOnLockScreen(): CallOnLockScreen =
-    when (this) {
-      DISABLE -> CallOnLockScreen.DISABLE
-      SHOW -> CallOnLockScreen.SHOW
-      ACCEPT -> CallOnLockScreen.ACCEPT
-    }
-
   companion object {
     val default = SHOW
-
-    fun from(mode: CallOnLockScreen): AppSettingsLockScreenCalls =
-      when (mode) {
-        CallOnLockScreen.DISABLE -> DISABLE
-        CallOnLockScreen.SHOW -> SHOW
-        CallOnLockScreen.ACCEPT -> ACCEPT
-      }
   }
 }
 
@@ -9112,7 +8725,7 @@ enum class MsgType {
 }
 
 fun showClientNoticeAlert(server: String, preset: Boolean, expiresAt: Instant?) {
-  var message = "Server: $server.\nConditions of use violation notice received from ${if (preset) "preset" else "this"} server.\nNo ID shared, see How it works."
+  var message = "Server: $server.\nConditions of use violation notice received from ${if (preset) "preset" else "this"} server.\nNo ID shared."
   if (expiresAt != null) {
     val tz = TimeZone.currentSystemDefault()
     val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
@@ -9131,12 +8744,6 @@ fun showClientNoticeAlert(server: String, preset: Boolean, expiresAt: Instant?) 
         }) {
           Text(generalGetString(MR.strings.operator_conditions_of_use), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
         }
-      }
-      SectionItemView({
-        AlertManager.shared.hideAlert()
-        uriHandler.openUriCatching(contentModerationPostLink)
-      }) {
-        Text(generalGetString(MR.strings.how_it_works), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
       }
     }
   }

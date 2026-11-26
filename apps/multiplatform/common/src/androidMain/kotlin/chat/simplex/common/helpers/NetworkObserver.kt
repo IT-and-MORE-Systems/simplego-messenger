@@ -4,6 +4,8 @@ import android.net.*
 import android.util.Log
 import androidx.core.content.getSystemService
 import chat.simplex.common.model.ChatModel.controller
+import chat.simplex.common.model.SentinelNetworkInfo
+import chat.simplex.common.model.SimpleGoSettingsHooks
 import chat.simplex.common.model.UserNetworkInfo
 import chat.simplex.common.model.UserNetworkType
 import chat.simplex.common.platform.*
@@ -75,18 +77,21 @@ class NetworkObserver {
   private fun setNetworkInfo(info: UserNetworkInfo) {
     getWakeLock(timeout = 180000)
     Log.d(TAG, "Network changed: $info")
+    // SimpleGo: with the network mode "Nur Tor" the core is never told offline (SentinelNetworkInfo)
+    val reported = SentinelNetworkInfo.forCore(info, SimpleGoSettingsHooks.torOnly())
+    if (reported != info) Log.i(TAG, "Network changed: reported to the core as $reported, network mode tor_required")
     noNetworkJob.cancel()
-    if (info.online) {
+    if (reported.online) {
       withBGApi {
-        if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(info)) {
-          chatModel.networkInfo.value = info
+        if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(reported)) {
+          chatModel.networkInfo.value = reported
         }
       }
     } else {
       noNetworkJob = withBGApi {
         delay(3000)
-        if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(info)) {
-          chatModel.networkInfo.value = info
+        if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(reported)) {
+          chatModel.networkInfo.value = reported
         }
       }
     }
