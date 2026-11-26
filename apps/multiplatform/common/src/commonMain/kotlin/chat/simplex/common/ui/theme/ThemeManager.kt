@@ -16,7 +16,10 @@ expect val Inter: FontFamily
 expect val EmojiFont: FontFamily
 
 object ThemeManager {
-  private val appPrefs: AppPreferences = ChatController.appPrefs
+  // SimpleGo: read on every use. ThemeManager can be initialized while ChatController.appPrefs
+  // is still being created (AppPreferences -> themeOverrides -> Theme.kt -> CurrentColors), and
+  // the lazy then hands it a second instance, whose states the screens do not observe.
+  private val appPrefs: AppPreferences get() = ChatController.appPrefs
 
   data class ActiveTheme(val name: String, val base: DefaultTheme, val colors: Colors, val appColors: AppColors, val wallpaper: AppWallpaper = AppWallpaper())
 

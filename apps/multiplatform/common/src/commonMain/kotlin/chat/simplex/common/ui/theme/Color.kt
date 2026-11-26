@@ -15,6 +15,9 @@ fun oklch(L: Float, C: Float, H: Float, alpha: Float = 1f): Color {
 
 val Indigo = Color(0xFF9966FF)
 val SimplexBlue = Color(0, 136, 255, 255)  // If this value changes also need to update #0088ff in string resource files
+val SentinelGold = Color(0xFFD4AF37)
+val SentinelGoldDark = Color(0xFF8C6D1F)
+val SentinelOnGold = Color(0xFF0A0A0B)
 val SimplexGreen = Color(77, 218, 103, 255)
 val SecretColor = Color(0x40808080)
 val LightGray = Color(241, 242, 246, 255)
@@ -26,7 +29,6 @@ val ToolbarLight = Color(220, 220, 220, 12)
 val ToolbarDark = Color(80, 80, 80, 12)
 val SettingsSecondaryLight = Color(200, 196, 195, 90)
 val GroupDark = Color(80, 80, 80, 60)
-val IncomingCallLight = Color(239, 237, 236, 255)
 val WarningOrange = Color(255, 127, 0, 255)
 val WarningYellow = Color(255, 192, 0, 255)
 val FileLight = Color(191, 194, 199, 255)

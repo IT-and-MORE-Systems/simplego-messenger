@@ -6,54 +6,25 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import chat.simplex.common.model.ChatId
 import chat.simplex.common.model.NotificationsMode
 import chat.simplex.common.ui.theme.CurrentColors
-import chat.simplex.common.views.badges.BadgeProduct
-import chat.simplex.common.views.badges.BadgePurchaseOutcome
-import chat.simplex.common.views.badges.BadgeStoreError
-import chat.simplex.common.views.badges.BadgeStoreProductId
-import chat.simplex.common.views.badges.BadgeStoreReceipt
 import kotlinx.coroutines.Job
-import java.io.Closeable
 
 interface PlatformInterface {
   suspend fun androidServiceStart() {}
   fun androidServiceSafeStop() {}
-  fun androidCallServiceSafeStop() {}
   fun androidNotificationsModeChanged(mode: NotificationsMode) {}
   fun androidChatStartedAfterBeingOff() {}
   fun androidChatStopped() {}
   fun androidChatInitializedAndStarted() {}
-  fun androidIsBackgroundCallAllowed(): Boolean = true
   fun androidSetNightModeIfSupported() {}
   fun androidSetStatusAndNavigationBarAppearance(isLightStatusBar: Boolean, isLightNavBar: Boolean, blackNavBar: Boolean = false, themeBackgroundColor: Color = CurrentColors.value.colors.background) {}
-  fun androidStartCallActivity(acceptCall: Boolean, remoteHostId: Long? = null, chatId: ChatId? = null) {}
-  fun androidPictureInPictureAllowed(): Boolean = true
-  fun androidCallEnded() {}
   fun androidRestartNetworkObserver() {}
-  fun androidCreateActiveCallState(): Closeable = Closeable { }
   fun androidIsXiaomiDevice(): Boolean = false
-  // Requests the Google Play account country into [androidPlayStoreCountry]
-  fun androidLoadPlayStoreCountry() {}
-  // Play Billing, only implemented in the google flavor
-  // TODO [badges] desktop and foss pay via Stripe/crypto - these defaults leave them without any
-  // product until that path is implemented
-  val androidHasPlatformStore: Boolean get() = false
-  suspend fun androidLoadBadgeProducts(oneTimeIds: List<BadgeStoreProductId>, subscriptionIds: List<BadgeStoreProductId>): List<BadgeProduct> {
-    Log.w(TAG, "androidLoadBadgeProducts: no store on this platform")
-    return emptyList()
-  }
-  suspend fun androidPurchaseBadge(id: BadgeStoreProductId, invoiceId: String): BadgePurchaseOutcome = throw BadgeStoreError.StoreUnavailable
-  suspend fun androidAcknowledgeBadgePurchase(receipt: BadgeStoreReceipt) {}
-  suspend fun androidFinishBadgePurchase(receipt: BadgeStoreReceipt) {}
-  suspend fun androidUnfinishedBadgePurchases(): List<BadgePurchaseOutcome> = emptyList()
-  fun androidManageBadgeSubscription(productId: String) {}
   val androidApiLevel: Int? get() = null
   // The build distributed via Google Play, which has to follow its policies
   val androidIsPlayStoreBuild: Boolean get() = false
   @Composable fun androidLockPortraitOrientation() {}
-  suspend fun androidAskToAllowBackgroundCalls(): Boolean = true
   @Composable fun desktopShowAppUpdateNotice() {}
 }
 /**
