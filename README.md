@@ -24,13 +24,13 @@ SimpleGo Messenger is the messenger of the [SimpleGo security suite](#the-simple
 
 SimpleGo is built on SimpleX and made simpler, more structured, more configurable, better guided and more secure. This is what the code does:
 
-- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); pull it to the right for the QR scanner and to the left for a new one-time link; pull it down to search; double tap it to lock back to the calculator; hold it for the security centre. A multifunction GO in the conversation (tap to send, attachments and one-time link, hold for voice, slide to cancel, slide up to lock) is in development.
+- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); pull it to the right for the QR scanner and to the left for a new one-time link; pull it down to search; double tap it to lock back to the calculator; hold it for the security centre. In the conversation a multifunction GO sends the text, opens the attachments and the one-time link with a tap, and records a voice message while held (slide left to cancel, slide up to lock).
 - **Setup assistant.** A delivered phone is activated at handover. Typing the activation code into the calculator starts a guided first start: language, theme, notifications, profile name and the personal calculator code. There is nothing to configure by hand.
 - **Protection.**
   - The launcher shows a working calculator, based on the GrapheneOS calculator. Only the personal code, typed as a calculation, opens the messenger, and it locks again when it leaves the screen or the screen turns off.
   - The code is never stored: only an Argon2id hash of it, in a record encrypted with a key of the Android Keystore.
   - Notifications show only the calculator's name and icon.
-  - The calculator and the setup assistant cannot be captured in screenshots, and the messenger leaves no preview in the recent apps screen.
+  - The calculator, the setup assistant and the messenger cannot be captured in screenshots or screen recordings (the messenger's screen protection is on by default), and the messenger leaves no preview in the recent apps screen.
   - The security centre checks Tor, the servers, the network mode, the lock, the notifications and the device itself, with Android key attestation against the published GrapheneOS keys.
   - Every connection goes through Tor, only to the customer's own relays.
 - **Configurable.** One package with options, set in the setup assistant or in [SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning), and every function switchable off in the settings. Version 0.1.0-alpha ships with fixed secure defaults; the switches arrive in the next alpha versions ([one package with options](#one-package-with-options)).
