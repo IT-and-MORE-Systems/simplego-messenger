@@ -15,11 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.model.*
 import chat.simplex.common.ui.theme.SimpleXTheme
-import chat.simplex.common.views.badges.BadgeLevel
-import chat.simplex.common.views.badges.BadgeUserPreview
-import chat.simplex.common.views.call.Call
-import chat.simplex.common.views.call.CallMediaType
-import chat.simplex.common.views.call.CallState
 import chat.simplex.common.views.chat.ChatInfoToolbarTitle
 import chat.simplex.common.views.chat.ComposeChatLinkView
 import chat.simplex.common.views.chat.group.ChannelMembersView
@@ -29,7 +24,6 @@ import chat.simplex.common.views.chat.group.MemberSupportChatToolbarTitle
 import chat.simplex.common.views.chat.group.SupportChatRow
 import chat.simplex.common.views.chat.item.CIChatLinkHeader
 import chat.simplex.common.views.chat.item.previewDate
-import chat.simplex.common.views.chatlist.ActiveCallInteractiveArea
 import chat.simplex.common.views.chatlist.ChatListNavLinkView
 import chat.simplex.common.views.chatlist.ChatPreviewView
 import chat.simplex.common.views.chatlist.ContactConnectionView
@@ -67,9 +61,6 @@ private fun user(id: Long, name: String, image: String?, active: Boolean) =
 
 private fun chat(info: ChatInfo, items: List<ChatItem> = listOf()) =
   Chat(remoteHostId = null, chatInfo = info, chatItems = items, chatStats = Chat.ChatStats())
-
-private fun call(contact: Contact) =
-  Call(remoteHostId = null, userProfile = Profile.sampleData, contact = contact, callUUID = null, callState = CallState.Connected, initialCallType = CallMediaType.Audio, androidCallState = Closeable {})
 
 private val rowPadding = Modifier.padding(start = 8.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
 
@@ -116,8 +107,6 @@ fun AvatarToolbars() = SimpleXTheme {
     Row {
       UserProfileButton(null, allRead = false) {}
       UserProfileButton(PHOTO_ORANGE, allRead = false) {}
-      ActiveCallInteractiveArea(call(contact(1, "alice", null)))
-      ActiveCallInteractiveArea(call(contact(2, "bob", PHOTO_ORANGE)))
     }
   }
 }
@@ -141,7 +130,6 @@ fun AvatarLinksAndBadge() = SimpleXTheme {
     CIChatLinkHeader(MsgChatLink.Contact("https://simplex.chat/contact", Profile.sampleData.copy(image = PHOTO_ORANGE), business = false), null, hasText = false)
     CIChatLinkHeader(MsgChatLink.Group("https://simplex.chat/contact", GroupProfile.sampleData), null, hasText = false)
     ComposeChatLinkView(MsgChatLink.Contact("https://simplex.chat/contact", Profile.sampleData, business = false), cancelEnabled = true) {}
-    BadgeUserPreview(BadgeLevel.Supporter)
   }
 }
 

@@ -47,8 +47,9 @@ class FlatAvatarTest {
 
   @Test
   fun avatarsFillTheirBox() {
-    val channel = ChatInfo.Group(GroupInfo.sampleData.copy(useRelays = true), null)
-    for (chatInfo in listOf(ChatInfo.Direct.sampleData, ChatInfo.Group.sampleData, ChatInfo.Local.sampleData, channel)) {
+    // SimpleGo: channels keep the Material icon of SimpleX Chat 7.1.4 (ic_bigtop_updates_circle_filled), which has
+    // its own padding, instead of SimpleX's own avatar artwork of 7.1.5; so they are not checked here
+    for (chatInfo in listOf(ChatInfo.Direct.sampleData, ChatInfo.Group.sampleData, ChatInfo.Local.sampleData)) {
       assertEquals(0..26, inkAcrossMiddle { ChatInfoImage(chatInfo, 27.dp, Color.Black) }, chatInfo.chatType.name)
     }
     assertEquals(0..26, inkAcrossMiddle { ProfileImage(27.dp, photo) })

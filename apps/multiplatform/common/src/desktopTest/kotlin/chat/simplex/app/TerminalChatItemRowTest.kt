@@ -24,7 +24,7 @@ class TerminalChatItemRowTest {
   private val cardGap = with(density) { TERMINAL_PARAGRAPH_GAP.roundToPx() }
   private val alice = ChatItemSender("alice", null, own = false, image = null)
   private val placed = mutableMapOf<String, Placed>()
-  private val aliceWithAvatar = ChatItemSender("alice", null, null, own = false) { Box(Modifier.size(27.dp).record(placed, "avatar")) }
+  private val aliceWithAvatar = ChatItemSender("alice", null, own = false) { Box(Modifier.size(27.dp).record(placed, "avatar")) }
   private val column = 27.dp + TERMINAL_AVATAR_GAP - TERMINAL_AVATAR_OVERSHOOT
 
   private fun messagePlaced(sender: ChatItemSender?, gutter: Dp = 0.dp, topGap: Dp = 0.dp, fontScale: Float = 1f, message: @Composable (Modifier) -> Unit): Placed {
