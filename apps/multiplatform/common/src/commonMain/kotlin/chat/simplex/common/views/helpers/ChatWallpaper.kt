@@ -30,7 +30,7 @@ enum class PresetWallpaper(
   val tint: Map<DefaultTheme, Color>,
   val colors: Map<DefaultTheme, ThemeColors>,
 ) {
-  CATS(MR.images.wallpaper_cats, "cats", 0.63f,
+  RINGS(MR.images.wallpaper_rings, "rings", 1f,
     wallpaperBackgrounds(light = "#ffF8F6EA"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#ffefdca6".colorFromReadableHex(),
@@ -65,7 +65,7 @@ enum class PresetWallpaper(
       ),
     )
   ),
-  FLOWERS(MR.images.wallpaper_flowers, "flowers", 0.53f,
+  DOTS(MR.images.wallpaper_dots, "dots", 1f,
     wallpaperBackgrounds(light = "#ffE2FFE4"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#ff9CEA59".colorFromReadableHex(),
@@ -100,7 +100,7 @@ enum class PresetWallpaper(
       ),
     )
   ),
-  HEARTS(MR.images.wallpaper_hearts, "hearts", 0.59f,
+  WAVES(MR.images.wallpaper_waves, "waves", 1f,
     wallpaperBackgrounds(light = "#ffFDECEC"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#fffde0e0".colorFromReadableHex(),
@@ -135,7 +135,7 @@ enum class PresetWallpaper(
       ),
     )
   ),
-  KIDS(MR.images.wallpaper_kids, "kids", 0.53f,
+  CIRCUIT(MR.images.wallpaper_circuit, "circuit", 1f,
     wallpaperBackgrounds(light = "#ffF4F4F2"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#ffDEDEDB".colorFromReadableHex(),
@@ -170,7 +170,7 @@ enum class PresetWallpaper(
       ),
     )
   ),
-  SCHOOL(MR.images.wallpaper_school, "school", 0.53f,
+  HEXAGONS(MR.images.wallpaper_hexagons, "hexagons", 1f,
     wallpaperBackgrounds(light = "#ffFBF8EF"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#ffEFE5C6".colorFromReadableHex(),
@@ -205,7 +205,7 @@ enum class PresetWallpaper(
       ),
     )
   ),
-  TRAVEL(MR.images.wallpaper_travel, "travel", 0.68f,
+  STARS(MR.images.wallpaper_stars, "stars", 1f,
     wallpaperBackgrounds(light = "#fff9eeff"),
     tint = mapOf(
       DefaultTheme.LIGHT to "#ffeedbfe".colorFromReadableHex(),
@@ -248,8 +248,18 @@ enum class PresetWallpaper(
     )
 
   companion object {
+    // SimpleGo: the names of SimpleX's presets, which settings stored before may still contain
+    val legacyFilenames: Map<String, String> = mapOf(
+      "cats" to "rings",
+      "flowers" to "dots",
+      "hearts" to "waves",
+      "kids" to "circuit",
+      "school" to "hexagons",
+      "travel" to "stars",
+    )
+
     fun from(filename: String): PresetWallpaper? =
-      entries.firstOrNull { it.filename == filename }
+      (legacyFilenames[filename] ?: filename).let { name -> entries.firstOrNull { it.filename == name } }
   }
 }
 
@@ -282,7 +292,7 @@ sealed class WallpaperType {
       cachedImages[filename]
     } else {
       val res = if (this is Preset) {
-        (PresetWallpaper.from(filename) ?: PresetWallpaper.CATS).res.toComposeImageBitmap()!!
+        (PresetWallpaper.from(filename) ?: PresetWallpaper.RINGS).res.toComposeImageBitmap()!!
       } else {
         try {
           // In case of unintentional image deletion don't crash the app
@@ -324,14 +334,14 @@ sealed class WallpaperType {
 
   fun defaultBackgroundColor(theme: DefaultTheme, materialBackground: Color): Color =
     if (this is Preset) {
-      (PresetWallpaper.from(filename) ?: PresetWallpaper.CATS).background[theme]!!
+      (PresetWallpaper.from(filename) ?: PresetWallpaper.RINGS).background[theme]!!
     } else {
       materialBackground
     }
 
   fun defaultTintColor(theme: DefaultTheme): Color =
     if (this is Preset) {
-      (PresetWallpaper.from(filename) ?: PresetWallpaper.CATS).tint[theme]!!
+      (PresetWallpaper.from(filename) ?: PresetWallpaper.RINGS).tint[theme]!!
     } else if (this is Image && scaleType == WallpaperScaleType.REPEAT) {
       Color.Transparent
     } else {

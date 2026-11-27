@@ -3,6 +3,7 @@ package chat.simplex.common.platform
 import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
 import chat.simplex.common.ui.theme.DefaultTheme
+import chat.simplex.common.views.helpers.PresetWallpaper
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.res.*
 import java.util.*
@@ -55,6 +56,16 @@ fun runMigrations() {
         ChatController.appPrefs.themeOverrides.set(oldOverrides)
         ChatController.appPrefs.currentThemeIds.set(oldOverrides.associate { it.base.themeName to it.themeId })
         lastMigration.set(203)
+      } else if (lastMigration.get() < 401) {
+        // SimpleGo: the wallpaper presets were renamed (our patterns replace SimpleX's artwork)
+        val overrides = ChatController.appPrefs.themeOverrides.get()
+        val migrated = overrides.map { o ->
+          val preset = o.wallpaper?.preset
+          val newPreset = if (preset != null) PresetWallpaper.legacyFilenames[preset] else null
+          if (newPreset != null) o.copy(wallpaper = o.wallpaper.copy(preset = newPreset)) else o
+        }
+        if (migrated != overrides) ChatController.appPrefs.themeOverrides.set(migrated)
+        lastMigration.set(401)
       } else {
         lastMigration.set(BuildConfigCommon.ANDROID_VERSION_CODE)
         break
