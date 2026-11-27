@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/simplego_messenger_banner.png" alt="SimpleGo Messenger" width="1200" height="300">
+</p>
+
 <h1 align="center">SimpleGo Messenger</h1>
 
 <p align="center">
