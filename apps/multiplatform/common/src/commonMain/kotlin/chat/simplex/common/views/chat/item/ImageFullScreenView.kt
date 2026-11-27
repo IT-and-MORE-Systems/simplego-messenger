@@ -43,6 +43,8 @@ fun ImageFullScreenView(imageProvider: () -> ImageGalleryProvider, close: () -> 
   val firstValidPageBeforeScrollingToStart = remember { mutableStateOf(0) }
   val goBack = { provider.onDismiss(pagerState.currentPage); close() }
   BackHandler(onBack = goBack)
+  // SimpleGo: the only screen of the messenger that may rotate; portrait again when it closes
+  AllowRotationUntilDispose()
   // Pager doesn't ask previous page at initialization step who knows why. By not doing this, prev page is not checked and can be blank,
   // which makes this blank page visible for a moment. Prevent it by doing the check ourselves
   LaunchedEffect(Unit) {

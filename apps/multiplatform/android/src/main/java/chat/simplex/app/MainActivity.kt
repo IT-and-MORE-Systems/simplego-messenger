@@ -38,6 +38,8 @@ class MainActivity: FragmentActivity() {
       return
     }
     mainActivity = WeakReference(this)
+    // SimpleGo: portrait only; the photo and video viewer may rotate (MessengerOrientation)
+    MessengerOrientation.apply(this)
     // Recents never shows a snapshot of the messenger; below API 33 see onPause and onResume
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       setRecentsScreenshotEnabled(false)

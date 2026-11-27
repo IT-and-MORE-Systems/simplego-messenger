@@ -8,6 +8,10 @@ expect fun showToast(text: String, timeout: Long = 2500L)
 @Composable
 expect fun LockToCurrentOrientationUntilDispose()
 
+/** SimpleGo: the messenger is portrait only; while this is composed the screen may rotate (the full-screen photo and video viewer). */
+@Composable
+expect fun AllowRotationUntilDispose()
+
 @Composable
 expect fun LocalMultiplatformView(): Any?
 

@@ -354,8 +354,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
           // Lock orientation to portrait in order to have good experience with calls
           activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
           onDispose {
-            // Unlock orientation
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            // SimpleGo: back to the orientation of the messenger (portrait), not to any orientation
+            MessengerOrientation.apply(activity)
           }
         }
       }

@@ -1,6 +1,7 @@
 package chat.simplex.app.setup
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,6 +54,8 @@ class SetupActivity : ComponentActivity() {
       finish()
       return
     }
+    // Part of the messenger: portrait only (B17)
+    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     // The name and the setup state are not for screenshots or the recents screen
     ScreenCapture.secure(window)
     enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))

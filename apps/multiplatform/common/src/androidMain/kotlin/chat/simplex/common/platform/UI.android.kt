@@ -35,8 +35,18 @@ actual fun LockToCurrentOrientationUntilDispose() {
       Surface.ROTATION_270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
       else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
-    // Unlock orientation
-    onDispose { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    // SimpleGo: back to the orientation of the messenger (portrait), not to any orientation
+    onDispose { MessengerOrientation.apply(activity) }
+  }
+}
+
+@Composable
+actual fun AllowRotationUntilDispose() {
+  val context = LocalContext1.current
+  DisposableEffect(Unit) {
+    val activity = (context as? Activity) ?: return@DisposableEffect onDispose {}
+    MessengerOrientation.viewerOpened(activity)
+    onDispose { MessengerOrientation.viewerClosed(activity) }
   }
 }
 

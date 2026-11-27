@@ -12,6 +12,9 @@ actual fun showToast(text: String, timeout: Long) {
 actual fun LockToCurrentOrientationUntilDispose() {}
 
 @Composable
+actual fun AllowRotationUntilDispose() {}
+
+@Composable
 actual fun LocalMultiplatformView(): Any? = null
 
 @Composable
