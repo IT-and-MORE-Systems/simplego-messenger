@@ -60,9 +60,9 @@ fun runMigrations() {
         // SimpleGo: the wallpaper presets were renamed (our patterns replace SimpleX's artwork)
         val overrides = ChatController.appPrefs.themeOverrides.get()
         val migrated = overrides.map { o ->
-          val preset = o.wallpaper?.preset
-          val newPreset = if (preset != null) PresetWallpaper.legacyFilenames[preset] else null
-          if (newPreset != null) o.copy(wallpaper = o.wallpaper.copy(preset = newPreset)) else o
+          val wallpaper = o.wallpaper
+          val newPreset = wallpaper?.preset?.let { PresetWallpaper.legacyFilenames[it] }
+          if (wallpaper != null && newPreset != null) o.copy(wallpaper = wallpaper.copy(preset = newPreset)) else o
         }
         if (migrated != overrides) ChatController.appPrefs.themeOverrides.set(migrated)
         lastMigration.set(401)
