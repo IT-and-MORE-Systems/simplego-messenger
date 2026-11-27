@@ -27,8 +27,17 @@ actual fun ReactionIcon(text: String, fontSize: TextUnit) {
 
 @Composable
 actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher, showMenu: MutableState<Boolean>) {
-  val writePermissionState = rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
+  val save = rememberSaveContentAction(cItem, saveFileLauncher)
   ItemAction(stringResource(MR.strings.save_verb), painterResource(MR.images.ic_download), onClick = {
+    save()
+    showMenu.value = false
+  })
+}
+
+@Composable
+actual fun rememberSaveContentAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher): () -> Unit {
+  val writePermissionState = rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
+  return {
     when (cItem.content.msgContent) {
       is MsgContent.MCImage -> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || writePermissionState.status == PermissionStatus.Granted) {
@@ -40,8 +49,7 @@ actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserL
       is MsgContent.MCFile, is MsgContent.MCVoice, is MsgContent.MCVideo -> withLongRunningApi { saveFileLauncher.launch(cItem.file?.fileName ?: "") }
       else -> {}
     }
-    showMenu.value = false
-  })
+  }
 }
 
 actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) {

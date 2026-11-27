@@ -128,10 +128,9 @@ fun ChatItemView(
   val onLinkLongClick = { _: String -> showMenu.value = true }
   val live = remember { derivedStateOf { composeState.value.liveMessage != null } }.value
   val simpleGo = LocalSimpleGoChat.current
-  // B15: the long press opens the reaction picker of the artboard where upstream offered its reaction row;
-  // upstream's actions stay reachable in its menu until the designed action list replaces it
-  val simpleGoPicker = simpleGo && cInfo.featureEnabled(ChatFeature.Reactions) && cItem.allowAddReaction &&
-      cItem.content.msgContent != null && cItem.id >= 0 && !cItem.isReport
+  // B15, B17: the long press on a message opens the reaction bar (where reactions are allowed) and the
+  // action list of Sendeknopf.dc.html instead of upstream's menu
+  val simpleGoPicker = simpleGo && cItem.content.msgContent != null && cItem.id >= 0 && !cItem.isReport
   if (simpleGo) {
     val picked = SimpleGoConversation.picker.value
     LaunchedEffect(picked?.id) {
@@ -412,6 +411,84 @@ fun ChatItemView(
             @Composable
             fun MsgContentItemDropdownMenu() {
               val saveFileLauncher = rememberSaveFileLauncher(ciFile = cItem.file)
+
+              // B17: the action list of the SimpleGo conversation, with upstream's conditions and actions
+              @Composable
+              fun simpleGoActions(): List<SimpleGoMessageAction> {
+                val clipboard = LocalClipboardManager.current
+                val save = rememberSaveContentAction(cItem, saveFileLauncher)
+                val cachedRemoteReqs = remember { CIFile.cachedRemoteFileRequests }
+                val text = cItem.content.text
+                val file = cItem.file
+                val actions = ArrayList<SimpleGoMessageAction>()
+                if (cItem.meta.itemDeleted == null && !live && !cItem.localNote && cInfo.sendMsgEnabled) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActReply, MR.strings.sx_act_reply) {
+                    composeState.value = if (composeState.value.editing) ComposeState(contextItem = ComposeContextItem.QuotedItem(cItem), useLinkPreviews = useLinkPreviews)
+                    else composeState.value.copy(contextItem = ComposeContextItem.QuotedItem(cItem))
+                  }
+                }
+                if (text.isNotEmpty()) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActCopy, MR.strings.sx_act_copy) { copyItemToClipboard(cItem, clipboard) }
+                }
+                if (cItem.meta.editable && cItem.content.msgContent !is MsgContent.MCVoice && !live) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActEdit, MR.strings.sx_act_edit) {
+                    composeState.value = ComposeState(editingItem = cItem, useLinkPreviews = useLinkPreviews)
+                  }
+                }
+                if (cItem.meta.itemDeleted == null && (file == null || file.forwardingAllowed()) && !cItem.isLiveDummy && !live) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActForward, MR.strings.sx_act_forward) { forwardItem(cInfo, cItem) }
+                }
+                if (text.isNotEmpty() || file?.forwardingAllowed() == true) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActShare, MR.strings.sx_act_share) {
+                    var fileSource = getLoadedFileSource(file)
+                    val shareIfExists = {
+                      when (val f = fileSource) {
+                        null -> clipboard.shareText(text)
+                        else -> shareFile(cItem.text, f)
+                      }
+                    }
+                    if (chatModel.connectedToRemote() && fileSource == null) {
+                      withLongRunningApi(slow = 600_000) {
+                        file?.loadRemoteFile(true)
+                        fileSource = getLoadedFileSource(file)
+                        shareIfExists()
+                      }
+                    } else shareIfExists()
+                  }
+                }
+                actions += SimpleGoMessageAction(SimpleGoIcons.ActInfo, MR.strings.sx_act_info) { showItemDetails(cInfo, cItem) }
+                if (cItem.canBeDeletedForSelf) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActSelect, MR.strings.sx_act_select) { selectChatItem() }
+                }
+                // Upstream's file and hide actions are kept so that no function is lost; they are not in the design file
+                if (file != null && (getLoadedFilePath(file) != null || (chatModel.connectedToRemote() && cachedRemoteReqs[file.fileSource] != false && file.loaded))) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActSave, MR.strings.sx_act_save) { save() }
+                } else if (file != null && file.fileStatus is CIFileStatus.RcvInvitation && fileSizeValid(file)) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActSave, MR.strings.sx_act_download) {
+                    withBGApi {
+                      val user = chatModel.currentUser.value
+                      if (user != null) controller.receiveFile(rhId, user, file.fileId)
+                    }
+                  }
+                }
+                if (revealed.value) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActHide, MR.strings.sx_act_hide) { reveal(false) }
+                }
+                val cancelAction = file?.cancelAction
+                if (cItem.meta.itemDeleted == null && file != null && cancelAction != null && !cItem.localNote) {
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActStop, MR.strings.sx_act_stop, red = true) {
+                    cancelFileAlertDialog(file.fileId, cancelFile = cancelFile, cancelAction = cancelAction)
+                  }
+                }
+                if (!(live && cItem.meta.isLive) && !preview) {
+                  val question = deleteMessageQuestionText()
+                  actions += SimpleGoMessageAction(SimpleGoIcons.ActDelete, MR.strings.sx_act_delete, red = true) {
+                    deleteItemWithAlert(chatsCtx, cInfo, cItem, revealed.value, question, deleteMessage, deleteMessages)
+                  }
+                }
+                return actions
+              }
+
               when {
                 // cItem.id check is a special case for live message chat item which has negative ID while not sent yet
                 cItem.isReport && cItem.meta.itemDeleted == null && cInfo is ChatInfo.Group -> {
@@ -425,8 +502,10 @@ fun ChatItemView(
                   }
                 }
                 cItem.content.msgContent != null && cItem.id >= 0 && !cItem.isReport -> {
-                  // With the picker open, upstream's actions show in a card above the picker instead of the popup
-                  SimpleGoMenuHost(showMenu, simpleGoPicker) {
+                  // B17: in the SimpleGo conversation the designed action list replaces upstream's popup
+                  if (simpleGoPicker) {
+                    SimpleGoMessageActions(showMenu, simpleGoActions())
+                  } else DefaultDropdownMenu(showMenu) {
                     if (cInfo.featureEnabled(ChatFeature.Reactions) && cItem.allowAddReaction && !simpleGo) {
                       MsgReactionsMenu()
                     }
@@ -870,6 +949,10 @@ expect fun ReactionIcon(text: String, fontSize: TextUnit = TextUnit.Unspecified)
 @Composable
 expect fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher, showMenu: MutableState<Boolean>)
 
+/** What upstream's "Save" does, for the action list of the SimpleGo conversation (B17). */
+@Composable
+expect fun rememberSaveContentAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher): () -> Unit
+
 @Composable
 fun CancelFileItemAction(
   fileId: Long,
@@ -923,36 +1006,50 @@ fun DeleteItemAction(
     painterResource(MR.images.ic_delete),
     onClick = {
       showMenu.value = false
-      if (!revealed.value) {
-        val reversedChatItems = chatsCtx.chatItems.value.asReversed()
-        val currIndex = chatModel.getChatItemIndexOrNull(cItem, reversedChatItems)
-        val ciCategory = cItem.mergeCategory
-        if (currIndex != null && ciCategory != null) {
-          val (prevHidden, _) = chatModel.getPrevShownChatItem(currIndex, ciCategory, reversedChatItems)
-          val range = chatViewItemsRange(currIndex, prevHidden)
-          if (range != null) {
-            val itemIds: ArrayList<Long> = arrayListOf()
-            for (i in range) {
-              itemIds.add(reversedChatItems[i].id)
-            }
-            deleteMessagesAlertDialog(
-              itemIds,
-              generalGetString(MR.strings.delete_messages_cannot_be_undone_warning),
-              forAll = false,
-              deleteMessages = { ids, _ -> deleteMessages(ids) }
-            )
-          } else {
-            deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
-          }
-        } else {
-          deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
-        }
-      } else {
-        deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
-      }
+      deleteItemWithAlert(chatsCtx, cInfo, cItem, revealed.value, questionText, deleteMessage, deleteMessages)
     },
     color = Color.Red
   )
+}
+
+
+/** What upstream's "Delete" of a message does (the question first); also used by the action list of the SimpleGo conversation (B17). */
+fun deleteItemWithAlert(
+  chatsCtx: ChatModel.ChatsContext,
+  cInfo: ChatInfo,
+  cItem: ChatItem,
+  revealed: Boolean,
+  questionText: String,
+  deleteMessage: (Long, CIDeleteMode) -> Unit,
+  deleteMessages: (List<Long>) -> Unit,
+) {
+  if (!revealed) {
+    val reversedChatItems = chatsCtx.chatItems.value.asReversed()
+    val currIndex = chatModel.getChatItemIndexOrNull(cItem, reversedChatItems)
+    val ciCategory = cItem.mergeCategory
+    if (currIndex != null && ciCategory != null) {
+      val (prevHidden, _) = chatModel.getPrevShownChatItem(currIndex, ciCategory, reversedChatItems)
+      val range = chatViewItemsRange(currIndex, prevHidden)
+      if (range != null) {
+        val itemIds: ArrayList<Long> = arrayListOf()
+        for (i in range) {
+          itemIds.add(reversedChatItems[i].id)
+        }
+        deleteMessagesAlertDialog(
+          itemIds,
+          generalGetString(MR.strings.delete_messages_cannot_be_undone_warning),
+          forAll = false,
+          deleteMessages = { ids, _ -> deleteMessages(ids) }
+        )
+      } else {
+        deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
+      }
+    } else {
+      deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
+    }
+  } else {
+    deleteMessageAlertDialog(cItem, questionText, cInfo, deleteMessage = deleteMessage)
+  }
 }
 
 @Composable

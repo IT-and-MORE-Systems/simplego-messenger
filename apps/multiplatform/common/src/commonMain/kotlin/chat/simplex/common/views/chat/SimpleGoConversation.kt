@@ -57,10 +57,10 @@ fun chatBottomBarState(): State<Boolean> =
 
 /** The state of the open conversation; one conversation is open at a time. Read and written on the main thread. */
 object SimpleGoConversation {
-  /** The message whose reaction picker is open. */
+  /** The message whose reaction bar and action list are open. */
   val picker = mutableStateOf<ChatItem?>(null)
-  /** Upstream's actions of that message, shown above the picker until the designed action list replaces them. */
-  val pickerActions = mutableStateOf<(@Composable () -> Unit)?>(null)
+  /** The actions of that message for the action list (B17), from its ChatItemView. */
+  val pickerActions = mutableStateOf<State<List<SimpleGoMessageAction>>?>(null)
   val trayOpen = mutableStateOf(false)
   /** Distance of the composer's top edge from the bottom of the screen, in px (for the tray and the picker). */
   val composerTopPx = mutableStateOf(0)
@@ -96,22 +96,20 @@ fun SimpleGoLongPress(content: @Composable () -> Unit) {
   CompositionLocalProvider(LocalViewConfiguration provides config, content = content)
 }
 
+/** One entry of the action list of Sendeknopf.dc.html: its icon, its label, red for Delete, and upstream's action. */
+class SimpleGoMessageAction(val icon: SimpleGoIcon, val label: StringResource, val red: Boolean = false, val onClick: () -> Unit)
+
 /**
- * Upstream's menu of a message. Without the picker it is upstream's popup. With the picker its
- * actions show in a card above the picker, so that neither covers the other; a choice closes both.
+ * B17: the actions of a message while its long press is open. They show in the action list above
+ * the reaction bar (SimpleGoReactionPicker), which replaces upstream's popup and B15's interim card.
  */
 @Composable
-fun SimpleGoMenuHost(showMenu: MutableState<Boolean>, picker: Boolean, content: @Composable () -> Unit) {
-  if (!picker) {
-    DefaultDropdownMenu(showMenu, dropdownMenuItems = content)
-    return
-  }
-  val latest = rememberUpdatedState(content)
-  val actions = remember { @Composable { latest.value() } }
+fun SimpleGoMessageActions(showMenu: MutableState<Boolean>, actions: List<SimpleGoMessageAction>) {
+  val latest = rememberUpdatedState(actions)
   if (showMenu.value) {
     DisposableEffect(Unit) {
-      SimpleGoConversation.pickerActions.value = actions
-      onDispose { if (SimpleGoConversation.pickerActions.value === actions) SimpleGoConversation.pickerActions.value = null }
+      SimpleGoConversation.pickerActions.value = latest
+      onDispose { if (SimpleGoConversation.pickerActions.value === latest) SimpleGoConversation.pickerActions.value = null }
     }
   }
 }
@@ -415,7 +413,17 @@ fun SimpleGoReactionPicker(cInfo: ChatInfo, setReaction: (ChatInfo, ChatItem, Bo
     val target = item ?: last.value ?: return@Box
     val mine = target.reactions.filter { it.userReacted }.map { it.reaction.text }.toSet()
     val toolbarLabel = stringResource(MR.strings.sx_chat_reaction_choose)
-    Row(
+    // The bar only where reactions are allowed (not in the vault, not when the contact turned them off)
+    val reactions = cInfo.featureEnabled(ChatFeature.Reactions) && target.allowAddReaction
+    // The action list of the message stays while the list closes
+    val current = SimpleGoConversation.pickerActions.value?.value
+    val lastActions = remember { mutableStateOf<List<SimpleGoMessageAction>>(emptyList()) }
+    SideEffect { if (current != null) lastActions.value = current }
+    val actions = current ?: lastActions.value
+    if (actions.isNotEmpty()) {
+      SimpleGoActionList(actions, open, if (reactions) bottom + 58.dp + 10.dp else bottom, close)
+    }
+    if (reactions) Row(
       Modifier
         .align(Alignment.BottomCenter)
         .padding(start = 16.dp, end = 16.dp, bottom = bottom)
@@ -445,22 +453,88 @@ fun SimpleGoReactionPicker(cInfo: ChatInfo, setReaction: (ChatInfo, ChatItem, Bo
         }
       }
     }
-    // Upstream's actions of the message, above the capsule, until the designed action list replaces them
-    val actions = SimpleGoConversation.pickerActions.value
-    if (open && actions != null) {
-      Column(
-        Modifier
-          .align(Alignment.BottomCenter)
-          .padding(start = 16.dp, end = 16.dp, bottom = bottom + 58.dp + 12.dp)
-          .widthIn(min = 250.dp)
-          .graphicsLayer { alpha = opacity }
-          .clip(RoundedCornerShape(20.dp))
-          .background(SimpleGo.Surface)
-          .padding(vertical = 4.dp)
-      ) {
-        actions()
+  }
+}
+
+/**
+ * The action list of the artboard: a card of #18181B with a radius of 24 above the reaction bar,
+ * its tiles of 72 x 74 dp (a 38 dp ring and the label) wrapping centred, Delete in red. It rises
+ * with the spring "msg"; the tiles pop in one after the other. A tap closes the list and runs the
+ * action.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoxScope.SimpleGoActionList(actions: List<SimpleGoMessageAction>, open: Boolean, bottom: androidx.compose.ui.unit.Dp, close: () -> Unit) {
+  val lift by animateFloatAsState(if (open) 1f else 0f, SimpleGo.msg())
+  val opacity by animateFloatAsState(if (open) 1f else 0f, tween(180, easing = CssEase))
+  val label = stringResource(MR.strings.sx_chat_actions)
+  FlowRow(
+    Modifier
+      .align(Alignment.BottomCenter)
+      .padding(start = 16.dp, end = 16.dp, bottom = bottom)
+      .fillMaxWidth()
+      .graphicsLayer {
+        transformOrigin = TransformOrigin(0.5f, 1f)
+        translationY = (1f - lift) * 20.dp.toPx()
+        val s = 0.94f + 0.06f * lift
+        scaleX = s; scaleY = s
+        alpha = opacity
+      }
+      // The design's box-shadow 0 14px 36px rgba(0, 0, 0, .55) as an elevation
+      .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.55f))
+      .clip(RoundedCornerShape(24.dp))
+      .background(GoColors.Composer)
+      .semantics { contentDescription = label }
+      .padding(horizontal = 6.dp, vertical = 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    verticalArrangement = Arrangement.spacedBy(4.dp)
+  ) {
+    actions.forEachIndexed { i, a ->
+      SimpleGoActionTile(a, i, open) {
+        if (!open) return@SimpleGoActionTile
+        close()
+        a.onClick()
       }
     }
+  }
+}
+
+@Composable
+private fun SimpleGoActionTile(action: SimpleGoMessageAction, index: Int, open: Boolean, onClick: () -> Unit) {
+  val scale = remember { Animatable(0.5f) }
+  val alpha = remember { Animatable(0f) }
+  LaunchedEffect(open) {
+    if (open) {
+      val d = 60 + index * 28
+      coroutineScope {
+        launch { alpha.animateTo(1f, tween(160, delayMillis = d, easing = CssEase)) }
+        delay(d.toLong())
+        scale.animateTo(1f, SimpleGo.press())
+      }
+    } else {
+      coroutineScope {
+        launch { alpha.animateTo(0f, tween(120, easing = CssEase)) }
+        scale.animateTo(0.5f, tween(120, easing = CssEase))
+      }
+    }
+  }
+  val red = Color(0xFFEF4444)
+  val label = stringResource(action.label)
+  Column(
+    Modifier
+      .width(72.dp)
+      .height(74.dp)
+      .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value }
+      .clip(RoundedCornerShape(16.dp))
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(top = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(7.dp)
+  ) {
+    GoRing(38.dp, rim = if (action.red) red else GoColors.GoldB) {
+      if (action.red) SimpleGoIconView(action.icon, 18.dp, red) else GlowingLineIcon(action.icon, 18.dp, GoColors.GoldLight)
+    }
+    Text(label, style = simpleGoTextStyle(12f, if (action.red) red else GoColors.TileText, FontWeight.Medium, align = TextAlign.Center), maxLines = 1)
   }
 }
 

@@ -32,23 +32,29 @@ actual fun ReactionIcon(text: String, fontSize: TextUnit) {
 
 @Composable
 actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher, showMenu: MutableState<Boolean>) {
+  val save = rememberSaveContentAction(cItem, saveFileLauncher)
   ItemAction(stringResource(MR.strings.save_verb), painterResource(MR.images.ic_download), onClick = {
-    val saveIfExists = {
-      when (cItem.content.msgContent) {
-        is MsgContent.MCImage, is MsgContent.MCFile, is MsgContent.MCVoice, is MsgContent.MCVideo -> withLongRunningApi { saveFileLauncher.launch(cItem.file?.fileName ?: "") }
-        else -> {}
-      }
-      showMenu.value = false
-    }
-    var fileSource = getLoadedFileSource(cItem.file)
-    if (chatModel.connectedToRemote() && fileSource == null) {
-      withLongRunningApi(slow = 600_000) {
-        cItem.file?.loadRemoteFile(true)
-        fileSource = getLoadedFileSource(cItem.file)
-        saveIfExists()
-      }
-    } else saveIfExists()
+    save()
+    showMenu.value = false
   })
+}
+
+@Composable
+actual fun rememberSaveContentAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher): () -> Unit = {
+  val saveIfExists = {
+    when (cItem.content.msgContent) {
+      is MsgContent.MCImage, is MsgContent.MCFile, is MsgContent.MCVoice, is MsgContent.MCVideo -> withLongRunningApi { saveFileLauncher.launch(cItem.file?.fileName ?: "") }
+      else -> {}
+    }
+  }
+  var fileSource = getLoadedFileSource(cItem.file)
+  if (chatModel.connectedToRemote() && fileSource == null) {
+    withLongRunningApi(slow = 600_000) {
+      cItem.file?.loadRemoteFile(true)
+      fileSource = getLoadedFileSource(cItem.file)
+      saveIfExists()
+    }
+  } else saveIfExists()
 }
 
 actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) = withLongRunningApi(slow = 600_000) {
