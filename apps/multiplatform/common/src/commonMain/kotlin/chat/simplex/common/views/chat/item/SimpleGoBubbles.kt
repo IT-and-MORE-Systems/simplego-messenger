@@ -31,6 +31,7 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.GoColors
 import chat.simplex.common.views.chat.GoRing
+import chat.simplex.common.views.chat.goTime
 import chat.simplex.common.views.chat.goldGradient
 import chat.simplex.common.views.chat.ringGradient
 import chat.simplex.common.views.helpers.*
@@ -137,7 +138,7 @@ fun SimpleGoLinkCard(link: String, uriHandler: UriHandler?, showMenu: MutableSta
       }
     }
     // Room for the time and the ticks under the card, as the artboard's meta line
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
   }
 }
 
@@ -208,7 +209,7 @@ fun SimpleGoVoiceView(
           }
       )
       Text(
-        durationText(shownMs / 1000),
+        goTime(shownMs / 1000),
         Modifier.widthIn(min = 30.dp),
         style = simpleGoTextStyle(12f, if (onGold) SimpleGoBubble.Duration else SimpleGoBubble.ReceivedDuration, align = TextAlign.End).copy(fontFeatureSettings = "tnum"),
         maxLines = 1
@@ -250,6 +251,8 @@ private fun SimpleGoVoiceButton(
     .semantics { contentDescription = label; role = Role.Button }
   val content: @Composable BoxScope.() -> Unit = {
     when {
+      // Playing wins over the transfer state: the own message plays from its local file while it uploads
+      audioPlaying -> SimpleGoIconView(SimpleGoIcons.Pause, 16.dp, GoColors.GoldLight)
       transferring -> CircularProgressIndicator(Modifier.size(18.dp), color = GoColors.GoldLight, strokeWidth = 2.dp)
       failed -> SimpleGoIconView(SimpleGoIcons.AlertSmall, 16.dp, GoColors.GoldLight)
       else -> SimpleGoIconView(if (audioPlaying) SimpleGoIcons.Pause else SimpleGoIcons.Play, 16.dp, GoColors.GoldLight)

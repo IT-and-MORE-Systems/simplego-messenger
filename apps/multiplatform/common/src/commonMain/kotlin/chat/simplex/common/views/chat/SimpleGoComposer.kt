@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.model.CryptoFile
-import chat.simplex.common.model.durationText
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
@@ -133,6 +132,21 @@ internal fun GoRing(size: Dp, modifier: Modifier = Modifier, rim: Color = GoColo
   )
 }
 
+/**
+ * The ground of the compose area: upstream's Surface, or in the SimpleGo conversation the same colours
+ * without its clip, so that GO can stretch upward beyond the compose area.
+ */
+@Composable
+fun SimpleGoComposeGround(simpleGo: Boolean, content: @Composable () -> Unit) {
+  if (!simpleGo) {
+    androidx.compose.material.Surface(color = androidx.compose.material.MaterialTheme.colors.background, contentColor = androidx.compose.material.MaterialTheme.colors.onBackground, content = content)
+    return
+  }
+  Box(Modifier.background(androidx.compose.material.MaterialTheme.colors.background), propagateMinConstraints = true) {
+    CompositionLocalProvider(androidx.compose.material.LocalContentColor provides androidx.compose.material.MaterialTheme.colors.onBackground, content = content)
+  }
+}
+
 /** True for the text field inside [SimpleGoComposer]: no room for upstream's buttons, and the keyboard's action sends. */
 val LocalSimpleGoComposerField = staticCompositionLocalOf { false }
 
@@ -157,6 +171,19 @@ private const val MAX_VOICE_MS = 120_000
 private const val WARN_VOICE_MS = 110_000
 private const val MIN_VOICE_MS = 600
 private const val WAVE_MIN = 0.08f
+
+/**
+ * The bar height of a microphone peak (0..1 of full scale) on a decibel scale: -50 dB and below rest
+ * at the minimum, 0 dB is full height. Room noise stays low, speech fills the bars.
+ */
+internal fun goLevel(peak: Float): Float {
+  if (peak <= 0f) return WAVE_MIN
+  val db = 20f * log10(peak)
+  return ((db + 50f) / 50f).coerceIn(WAVE_MIN, 1f)
+}
+
+/** The design's time format: m:ss. */
+internal fun goTime(sec: Int): String = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
 @Composable
 fun SimpleGoComposer(
@@ -304,7 +331,7 @@ fun SimpleGoComposer(
   LaunchedEffect(mode) {
     while (mode == GoMode.REC || mode == GoMode.LOCKED) {
       val a = rec.amplitude()
-      amps.add(if (a <= 0f) WAVE_MIN else sqrt(a).coerceIn(WAVE_MIN, 1f))
+      amps.add(goLevel(a))
       if (amps.size > 2000) amps.removeAt(0)
       delay(80)
     }
@@ -637,8 +664,8 @@ private fun GoRecordingRow(mode: GoMode, amps: List<Float>, frozen: Boolean, ela
     val warn = mode != GoMode.REVIEW && elapsedMs >= WARN_VOICE_MS
     val timeText = when {
       warn -> String.format(generalGetString(MR.strings.sx_voice_seconds_left), max(0, ceil((MAX_VOICE_MS - elapsedMs) / 1000f).toInt()))
-      playing -> durationText((elapsedMs * pos / 1000).toInt())
-      else -> durationText(elapsedMs / 1000)
+      playing -> goTime((elapsedMs * pos / 1000).toInt())
+      else -> goTime(elapsedMs / 1000)
     }
     val timeColor by androidx.compose.animation.animateColorAsState(if (warn) GoColors.Red else SimpleGo.Text, tween(300, easing = GoEase))
     Text(
@@ -891,8 +918,11 @@ private fun GoButton(
   val out = if (axis == 'y') (stretch.value / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) else 0f
   val innY = if (axis == 'y') ((stretch.value - with(d) { 30.dp.toPx() }) / with(d) { 60.dp.toPx() }).coerceIn(0f, 1f) else 0f
   val pill = RoundedCornerShape(percent = 50)
+  // GO takes 44 dp in the layout; stretched, it grows upward over the conversation without moving the composer
   Box(
     modifier
+      .size(44.dp)
+      .wrapContentHeight(Alignment.Bottom, unbounded = true)
       .width(44.dp)
       .height(44.dp + extDp)
       .graphicsLayer { translationX = -knobX.value; alpha = goAlpha }

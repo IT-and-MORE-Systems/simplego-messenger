@@ -1775,7 +1775,8 @@ fun ComposeView(
       }
     }
 
-    Surface(color = MaterialTheme.colors.background, contentColor = MaterialTheme.colors.onBackground) {
+    // SimpleGo B17: the ground of the compose area does not clip, so that GO can stretch upward over the conversation
+    SimpleGoComposeGround(LocalSimpleGoChat.current) {
       Divider()
       if (chat.chatInfo is ChatInfo.Group && chat.chatInfo.groupInfo.nextConnectPrepared) {
         if (!GROUPS_ENABLED) {

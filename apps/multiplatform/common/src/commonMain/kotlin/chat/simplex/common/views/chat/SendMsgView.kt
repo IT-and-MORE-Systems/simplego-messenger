@@ -68,7 +68,8 @@ fun SendMsgView(
   ) {
   val simpleGoField = simpleGoSendMenu != null
   val showCustomDisappearingMessageDialog = remember { mutableStateOf(false) }
-  val padding = if (LocalSimpleGoChat.current) PaddingValues(vertical = 6.dp) else if (appPlatform.isAndroid) PaddingValues(vertical = 8.dp) else PaddingValues(top = 3.dp, bottom = 4.dp)
+  // SimpleGo B17: the GO composer gives the field its 6 dp itself, so that the pill stays 52 dp high
+  val padding = if (simpleGoField) PaddingValues(0.dp) else if (LocalSimpleGoChat.current) PaddingValues(vertical = 6.dp) else if (appPlatform.isAndroid) PaddingValues(vertical = 8.dp) else PaddingValues(top = 3.dp, bottom = 4.dp)
   Box(Modifier.padding(padding)) {
     val cs = composeState.value
     val showVoiceButton = !nextConnect && cs.message.text.isEmpty() && showVoiceRecordIcon && !composeState.value.editing &&
