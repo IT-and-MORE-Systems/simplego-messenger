@@ -3131,4 +3131,30 @@
   <string name="sx_reaction_heart">Heart</string>
   <string name="sx_reaction_rocket">Rocket</string>
   <string name="sx_reaction_check">Done</string>
+  <!-- SimpleGo B17: the multifunction send button of Sendeknopf.dc.html -->
+  <string name="sx_go_descr">GO. Tap: attachments, one-time link or send. Hold: voice message. Hold and slide left: cancel. Hold and slide up: lock.</string>
+  <string name="sx_one_time_link">One‑time link</string>
+  <string name="sx_one_time_link_sub">Tap to connect. Works once.</string>
+  <string name="sx_voice_lock">Lock</string>
+  <string name="sx_voice_slide_cancel">Slide to cancel</string>
+  <string name="sx_voice_slide_delete">Slide to delete</string>
+  <string name="sx_voice_discarded">Recording discarded</string>
+  <string name="sx_voice_seconds_left">%ds left</string>
+  <string name="sx_voice_recording">Recording voice message</string>
+  <string name="sx_voice_review">Stop and listen</string>
+  <string name="sx_voice_play">Play</string>
+  <string name="sx_voice_pause">Pause</string>
+  <string name="sx_chat_actions">Message actions</string>
+  <string name="sx_act_reply">Reply</string>
+  <string name="sx_act_copy">Copy</string>
+  <string name="sx_act_edit">Edit</string>
+  <string name="sx_act_forward">Forward</string>
+  <string name="sx_act_share">Share</string>
+  <string name="sx_act_info">Info</string>
+  <string name="sx_act_select">Select</string>
+  <string name="sx_act_delete">Delete</string>
+  <string name="sx_act_save">Save</string>
+  <string name="sx_act_download">Download</string>
+  <string name="sx_act_stop">Stop</string>
+  <string name="sx_act_hide">Hide</string>
 </resources>

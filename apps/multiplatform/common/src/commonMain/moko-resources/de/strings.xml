@@ -2902,4 +2902,30 @@
   <string name="sx_reaction_heart">Herz</string>
   <string name="sx_reaction_rocket">Rakete</string>
   <string name="sx_reaction_check">Erledigt</string>
+  <!-- SimpleGo B17: the multifunction send button of Sendeknopf.dc.html -->
+  <string name="sx_go_descr">GO. Antippen: Anhänge, Einmal-Link oder senden. Halten: Sprachnachricht. Halten und nach links schieben: abbrechen. Halten und nach oben schieben: sperren.</string>
+  <string name="sx_one_time_link">Einmal‑Link</string>
+  <string name="sx_one_time_link_sub">Antippen zum Verbinden. Gilt nur einmal.</string>
+  <string name="sx_voice_lock">Sperren</string>
+  <string name="sx_voice_slide_cancel">Zum Abbrechen schieben</string>
+  <string name="sx_voice_slide_delete">Zum Löschen schieben</string>
+  <string name="sx_voice_discarded">Aufnahme verworfen</string>
+  <string name="sx_voice_seconds_left">%d s übrig</string>
+  <string name="sx_voice_recording">Sprachnachricht wird aufgenommen</string>
+  <string name="sx_voice_review">Stoppen und anhören</string>
+  <string name="sx_voice_play">Abspielen</string>
+  <string name="sx_voice_pause">Pause</string>
+  <string name="sx_chat_actions">Aktionen der Nachricht</string>
+  <string name="sx_act_reply">Antworten</string>
+  <string name="sx_act_copy">Kopieren</string>
+  <string name="sx_act_edit">Bearbeiten</string>
+  <string name="sx_act_forward">Weiterleiten</string>
+  <string name="sx_act_share">Teilen</string>
+  <string name="sx_act_info">Info</string>
+  <string name="sx_act_select">Auswählen</string>
+  <string name="sx_act_delete">Löschen</string>
+  <string name="sx_act_save">Speichern</string>
+  <string name="sx_act_download">Herunterladen</string>
+  <string name="sx_act_stop">Stoppen</string>
+  <string name="sx_act_hide">Verbergen</string>
 </resources>
