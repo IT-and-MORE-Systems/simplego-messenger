@@ -1,6 +1,24 @@
 # Architecture
 
+*Part of the [SimpleGo security suite](../README.md#the-simplego-security-suite): SimpleGo Messenger, Desktop, OS, Phone, hardware client, Provisioning and Distribution.*
+
 SimpleGo Messenger is SimpleX Chat 7.1.4 with its core unchanged and the Kotlin apps changed. This document describes the parts, how data flows between them, and where the trust boundaries are.
+
+---
+
+## Place in the SimpleGo suite
+
+SimpleGo Messenger is one part of the SimpleGo security suite; the parts belong together (see also [the suite in the README](../README.md#the-simplego-security-suite)):
+
+| Part | Link | What it does |
+|:-----|:-----|:-------------|
+| SimpleGo Messenger | [simplego-messenger](https://github.com/IT-and-MORE-Systems/simplego-messenger) (this repository) | The messenger on the phone, today on a Pixel with GrapheneOS; the iPhone app is in preparation |
+| SimpleGo Desktop | [simplego-messenger/apps/multiplatform/desktop](https://github.com/IT-and-MORE-Systems/simplego-messenger/tree/main/apps/multiplatform/desktop) | The same messenger on the laptop; runs inside SimpleGo OS |
+| SimpleGo OS | [simplego-os](https://github.com/IT-and-MORE-Systems/simplego-os) | The hardened laptop system; off means encrypted |
+| SimpleGo Phone | [simplego-phone](https://github.com/IT-and-MORE-Systems/simplego-phone) | Our own phone with an ESP32-P4 and a touchscreen; in development |
+| SimpleGo hardware client | [SimpleGo](https://github.com/IT-and-MORE-Systems/SimpleGo) | The ESP32 client: dedicated secure communication devices |
+| SimpleGo Provisioning | [simplego-provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning) | The admin tool: checks, prepares, activates and delivers every device of a customer, sets its options, prepares its groups and directory |
+| SimpleGo Distribution | [simplego-distribution](https://github.com/IT-and-MORE-Systems/simplego-distribution) | Install images and packages, built from source |
 
 ---
 

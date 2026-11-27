@@ -1,5 +1,7 @@
 # Security Model
 
+*Part of the [SimpleGo security suite](../README.md#the-simplego-security-suite): SimpleGo Messenger, Desktop, OS, Phone, hardware client, Provisioning and Distribution.*
+
 What SimpleGo Messenger encrypts and how, which keys exist, what it protects against, and what it does not. It describes the code of version 0.1.0-alpha; it is not an audit.
 
 ---

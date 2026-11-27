@@ -1,5 +1,7 @@
 # Legal Information / Rechtliche Informationen
 
+*Part of the [SimpleGo security suite](../README.md#the-simplego-security-suite): SimpleGo Messenger, Desktop, OS, Phone, hardware client, Provisioning and Distribution.*
+
 SimpleGo Messenger - Legal Documentation Overview
 
 ---
