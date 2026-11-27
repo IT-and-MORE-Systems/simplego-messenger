@@ -974,7 +974,8 @@
   <string name="create_chat_profile">Create chat profile</string>
   <string name="database_passphrase_and_export">Database passphrase &amp; export</string>
   <string name="about_simplex_chat">About SimpleGo</string>
-  <string name="about_app_license_notice">SimpleGo is based on SimpleX Chat, licensed under the GNU Affero General Public License version 3 (AGPL-3.0).\nThe complete source code of this app is available from your SimpleGo administrator.</string>
+  <string name="about_app_license_notice">SimpleGo is based on SimpleX Chat, licensed under the GNU Affero General Public License version 3 (AGPL-3.0).</string>
+  <string name="about_app_source_code">Source code: github.com/IT-and-MORE-Systems/simplego-messenger (AGPL-3.0)</string>
   <string name="about_app_third_party_notice">Calculator icon and name: GrapheneOS ExactCalculator, Apache License 2.0.</string>
   <string name="how_to_use_simplex_chat">How to use it</string>
   <string name="markdown_help">Markdown help</string>

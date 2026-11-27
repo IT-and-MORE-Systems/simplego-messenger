@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +40,7 @@ import chat.simplex.common.views.chatlist.simpleGoTopPadding
 import chat.simplex.common.views.chatlist.simpleGoBelowStatusBar
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_HEIGHT
 import chat.simplex.common.views.helpers.ModalManager
+import chat.simplex.common.views.helpers.openUriCatching
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
@@ -342,6 +344,13 @@ private fun AboutPage(bottomInset: Dp) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       val style = simpleGoTextStyle(13f, SimpleGo.Secondary, lineHeight = 19f / 13f, align = TextAlign.Center)
       Text(stringResource(MR.strings.about_app_license_notice), Modifier.fillMaxWidth(), style = style)
+      // The public repository of the source code; a tap opens it in the browser
+      val uriHandler = LocalUriHandler.current
+      Text(
+        stringResource(MR.strings.about_app_source_code),
+        Modifier.fillMaxWidth().clickable { uriHandler.openUriCatching("https://github.com/IT-and-MORE-Systems/simplego-messenger") },
+        style = style.copy(color = SimpleGo.Gold)
+      )
       Text(stringResource(MR.strings.about_app_third_party_notice), Modifier.fillMaxWidth(), style = style)
     }
   }

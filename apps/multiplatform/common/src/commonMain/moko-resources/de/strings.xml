@@ -314,7 +314,8 @@
     <string name="your_simplex_contact_address">Ihre SimpleGo Adresse</string>
     <string name="database_passphrase_and_export">Datenbank-Passwort und -Export</string>
     <string name="about_simplex_chat">Über SimpleGo</string>
-    <string name="about_app_license_notice">SimpleGo basiert auf SimpleX Chat und steht unter der GNU Affero General Public License Version 3 (AGPL-3.0).\nDen vollständigen Quellcode dieser App erhalten Sie von Ihrem SimpleGo Administrator.</string>
+    <string name="about_app_license_notice">SimpleGo basiert auf SimpleX Chat und steht unter der GNU Affero General Public License Version 3 (AGPL-3.0).</string>
+    <string name="about_app_source_code">Quellcode: github.com/IT-and-MORE-Systems/simplego-messenger (AGPL-3.0)</string>
     <string name="about_app_third_party_notice">Rechner-Symbol und -Name: GrapheneOS ExactCalculator, Apache License 2.0.</string>
     <string name="how_to_use_simplex_chat">Wie man SimpleGo nutzt</string>
     <string name="markdown_help">Markdown-Hilfe</string>
