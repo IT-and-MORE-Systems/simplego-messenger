@@ -490,7 +490,8 @@ fun UserProfileRow(u: User, enabled: Boolean = remember { chatModel.chatRunning 
   ) {
     ProfileImage(
       image = u.image,
-      size = 54.dp * fontSizeSqrtMultiplier
+      size = 45.dp * fontSizeSqrtMultiplier,
+      modifier = Modifier.centeredIn(54.dp * fontSizeSqrtMultiplier)
     )
     Text(
       u.displayName,
