@@ -66,6 +66,10 @@ fun runMigrations() {
         }
         if (migrated != overrides) ChatController.appPrefs.themeOverrides.set(migrated)
         lastMigration.set(401)
+      } else if (lastMigration.get() < 403) {
+        // SimpleGo B17: screen protection is on by default, also for installs that stored "off" before
+        ChatController.appPrefs.privacyProtectScreen.set(true)
+        lastMigration.set(403)
       } else {
         lastMigration.set(BuildConfigCommon.ANDROID_VERSION_CODE)
         break

@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentActivity
 import chat.simplex.app.model.NtfManager
 import chat.simplex.app.model.NtfManager.getUserIdFromIntent
 import chat.simplex.app.unlock.MessengerSystemBars
+import chat.simplex.app.unlock.ScreenCapture
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.app.unlock.UnlockState
 import chat.simplex.common.*
@@ -62,7 +63,8 @@ class MainActivity: FragmentActivity() {
       processIntent(intent)
       processExternalIntent(intent)
     }
-    if (ChatController.appPrefs.privacyProtectScreen.get()) {
+    // SimpleGo: the lab switch of staging builds (ScreenCapture) still allows screenshots for reports
+    if (ChatController.appPrefs.privacyProtectScreen.get() && !ScreenCapture.allowed) {
       Log.d(TAG, "onCreate: set FLAG_SECURE")
       window.setFlags(
         WindowManager.LayoutParams.FLAG_SECURE,
@@ -117,7 +119,7 @@ class MainActivity: FragmentActivity() {
 
   override fun onResume() {
     super.onResume()
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !ChatController.appPrefs.privacyProtectScreen.get()) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && (!ChatController.appPrefs.privacyProtectScreen.get() || ScreenCapture.allowed)) {
       window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     AppLock.recheckAuthState()
