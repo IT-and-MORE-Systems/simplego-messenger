@@ -91,6 +91,9 @@ actual class RecorderNative: RecorderInterface {
 
   private fun progress(): Int? = recStartedAt?.let { (System.currentTimeMillis() - it).toInt() }
 
+  // SimpleGo B17: MediaRecorder's peak since the last call
+  override fun amplitude(): Float = runCatching { (recorder?.maxAmplitude ?: 0) / 32767f }.getOrDefault(0f)
+
   /**
   * Return real duration from [AudioPlayer] if it's possible (should always be possible).
   * As a fallback, return internally counted duration

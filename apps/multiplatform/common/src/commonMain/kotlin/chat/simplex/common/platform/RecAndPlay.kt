@@ -12,6 +12,8 @@ interface RecorderInterface {
   }
   fun start(onProgressUpdate: (position: Int?, finished: Boolean) -> Unit): String
   fun stop(): Int
+  /** SimpleGo B17: the level of the microphone since the last call, 0..1, for the live wave; 0 where the platform has none. */
+  fun amplitude(): Float = 0f
 }
 
 expect class RecorderNative(): RecorderInterface
