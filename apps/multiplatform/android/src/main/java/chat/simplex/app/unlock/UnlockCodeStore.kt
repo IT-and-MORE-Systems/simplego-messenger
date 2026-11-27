@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -20,7 +21,7 @@ class UnlockCodeStore(
   private val file: File,
   private val cipher: RecordCipher,
   private val hasher: UnlockCodeHasher = UnlockCodeHasher(),
-  private val isValid: (String) -> Boolean = UnlockCode::isValid
+  private val isValid: (String) -> Boolean = CalculatorCode::isValid
 ) {
   fun hasCode(): Boolean = file.isFile
 
