@@ -67,4 +67,31 @@ object SimpleGoIcons {
   val ReactionHeart = SimpleGoIcon(1.8f, listOf("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"), filled = setOf(0))
   val ReactionRocket = SimpleGoIcon(1.8f, listOf("M12 3c3 2 5 5.5 4.5 10.5L12 17l-4.5-3.5C7 8.5 9 5 12 3z", circle(12f, 9.5f, 1.6f), "M7.5 13.5L5 16.5l3 .5M16.5 13.5l2.5 3-3 .5M10.5 19l1.5 2.5 1.5-2.5"))
   val ReactionCheck = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M8 12.5l2.7 2.7L16 9.5"))
+
+  // Send button (Sendeknopf.dc.html)
+
+  /** The tile and the card of the one-time link. */
+  val OneTimeLink = SimpleGoIcon(1.8f, listOf("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"))
+  val Play = SimpleGoIcon(0.01f, listOf("M8 5.5v13l11-6.5z"), filled = setOf(0))
+  val Pause = SimpleGoIcon(0.01f, listOf("M7 5h3.5v14H7z", "M13.5 5H17v14h-3.5z"), filled = setOf(0, 1))
+  /** The lock of the stretched GO while the shackle is still open, and once it snapped in. */
+  val LockOpen = SimpleGoIcon(1.9f, listOf("M8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2", rect(5f, 11f, 14f, 10f, 2.5f)))
+  val LockClosed = SimpleGoIcon(1.9f, listOf("M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11", rect(5f, 11f, 14f, 10f, 2.5f)))
+  /** The check of "Recording discarded". */
+  val Discarded = SimpleGoIcon(2.4f, listOf("M5 12.5l4.5 4.5L19 7.5"))
+
+  // The action list of a message
+  val ActReply = SimpleGoIcon(1.8f, listOf("M10 7L4 12l6 5", "M4 12h10a6 6 0 0 1 6 6v1"))
+  val ActCopy = SimpleGoIcon(1.8f, listOf("M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z", "M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"))
+  val ActEdit = SimpleGoIcon(1.8f, listOf("M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"))
+  val ActForward = SimpleGoIcon(1.8f, listOf("M14 7l6 5-6 5", "M20 12H10a6 6 0 0 0-6 6v1"))
+  val ActShare = SimpleGoIcon(1.8f, listOf("M12 3v12", "M7.5 7.5L12 3l4.5 4.5", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"))
+  val ActInfo = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M12 11v5.5", "M12 7.5h.01"))
+  val ActSelect = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M8 12.5l2.7 2.7L16 9.5"))
+  val ActDelete = SimpleGoIcon(1.8f, listOf("M4 7h16", "M10 7V4.5h4V7", "M6.5 7l1 13h9l1-13", "M10 11v6", "M14 11v6"))
+
+  // Upstream actions of a message that the action list keeps, drawn in the same line style
+  val ActSave = SimpleGoIcon(1.8f, listOf("M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M5 19.5h14"))
+  val ActStop = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M9 9l6 6M15 9l-6 6"))
+  val ActHide = SimpleGoIcon(1.8f, listOf("M3 3l18 18", "M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.7 3.4", "M6.6 7.6C4 9.3 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1", "M9.9 10a3 3 0 0 0 4.2 4.2"))
 }
