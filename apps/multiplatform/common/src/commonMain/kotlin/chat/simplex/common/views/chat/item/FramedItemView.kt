@@ -71,7 +71,7 @@ fun FramedItemView(
 
   @Composable
   fun ciQuotedMsgTextView(qi: CIQuote, lines: Int, showTimestamp: Boolean, stripLink: String? = null, prefix: AnnotatedString? = null) {
-    val color = if (simpleGo) SimpleGo.SecondaryStrong else if (terminal) MaterialTheme.colors.onSurface.copy(alpha = 0.7f) else MaterialTheme.colors.onSurface
+    val color = if (simpleGo) (if (LocalSimpleGoOnGold.current) SimpleGoBubble.Quote else SimpleGo.SecondaryStrong) else if (terminal) MaterialTheme.colors.onSurface.copy(alpha = 0.7f) else MaterialTheme.colors.onSurface
     val fontSize = if (simpleGo) 13.sp else 15.sp
     MarkdownText(
       qi.text,
@@ -100,7 +100,7 @@ fun FramedItemView(
     if (simpleGo) {
       Column(Modifier.widthIn(max = 50000.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
         if (sender != null) {
-          Text(sender, style = simpleGoTextStyle(12f, SimpleGo.Gold, FontWeight.SemiBold, lineHeight = 18f / 12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(sender, style = simpleGoTextStyle(12f, if (LocalSimpleGoOnGold.current) SimpleGoBubble.Dark else SimpleGo.Gold, FontWeight.SemiBold, lineHeight = 18f / 12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ciQuotedMsgTextView(qi, lines = if (sender != null) 2 else 3, showTimestamp = showTimestamp, stripLink = stripLink, prefix = prefix)
       }
@@ -201,7 +201,7 @@ fun FramedItemView(
         .then(
           if (terminal) Modifier.padding(start = CHAT_ITEM_TEXT_PADDING, top = terminalQuoteTop(ci).toDp()).messageCard().quoteBar(MaterialTheme.colors.onSurface)
           // B15: the quote box of the artboard inside the bubble, rgba(10, 10, 11, .35)
-          else if (simpleGo) Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp).clip(RoundedCornerShape(10.dp)).background(SimpleGo.Background.copy(alpha = 0.35f))
+          else if (simpleGo) Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp).clip(RoundedCornerShape(10.dp)).background(if (LocalSimpleGoOnGold.current) SimpleGoBubble.QuoteGround else SimpleGo.Background.copy(alpha = 0.35f))
           else Modifier.background(quoteColor)
         )
         .fillMaxWidth()
@@ -273,25 +273,33 @@ fun FramedItemView(
 
   val sentColor = MaterialTheme.appColors.sentMessage
   val receivedColor = MaterialTheme.appColors.receivedMessage
+  val goldBubble = simpleGo && sent && !transparentBackground && !terminal
   val metaReserved = when (val mc = ci.content.msgContent) {
     is MsgContent.MCVoice -> mc.text != ""
     is MsgContent.MCChat -> mc.text != mc.chatLink.connLinkStr
     else -> !captionlessMedia
   }
   Box(Modifier
+    // B17: the gold bubble's glow, box-shadow 0 6px 18px gold 18 %
+    .then(if (goldBubble) Modifier.simpleGoGlow(18.dp, SimpleGoDesign.Gold.copy(alpha = 0.18f), RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)) else Modifier)
     .then(
       when {
         !terminal -> Modifier.clipChatItem(ci, tailVisible, revealed = true)
         else -> Modifier
       }
     )
-    .background(
-      when {
-        transparentBackground || terminal -> Color.Transparent
-        sent -> sentColor
-        else -> receivedColor
-      }
+    .then(
+      // B17: the own bubbles of the SimpleGo conversation are gold, with dark text and marks
+      if (goldBubble) Modifier.simpleGoGoldBubble()
+      else Modifier.background(
+        when {
+          transparentBackground || terminal -> Color.Transparent
+          sent -> sentColor
+          else -> receivedColor
+        }
+      )
     )) {
+    SimpleGoOnGold(goldBubble) {
     var metaColor = MaterialTheme.colors.secondary
     ItemWithMeta(
       meta = { CIMetaView(ci, chatTTL, metaColor, showViaProxy = showViaProxy, showTimestamp = showTimestamp) },
@@ -489,6 +497,15 @@ fun FramedItemView(
                   }
                   CIMarkdownText(chatsCtx, ci, chat, chatTTL, linkMode, uriHandler, onLinkLongClick, showViaProxy = showViaProxy, showTimestamp = showTimestamp, prefix = prefix)
                 }
+                is MsgContent.MCText -> {
+                  // B17: a one-time link sent with GO shows as the card of the artboard
+                  val oneTimeLink = if (simpleGo) remember(ci.formattedText) { simpleGoOneTimeLink(ci) } else null
+                  if (oneTimeLink != null) {
+                    SimpleGoLinkCard(oneTimeLink, uriHandler, showMenu)
+                  } else {
+                    CIMarkdownText(chatsCtx, ci, chat, chatTTL, linkMode, uriHandler, onLinkLongClick, showViaProxy = showViaProxy, showTimestamp = showTimestamp)
+                  }
+                }
                 else -> CIMarkdownText(chatsCtx, ci, chat, chatTTL, linkMode, uriHandler, onLinkLongClick, showViaProxy = showViaProxy, showTimestamp = showTimestamp)
               }
             }
@@ -506,6 +523,7 @@ fun FramedItemView(
           }
         }
       }
+    }
     }
   }
 }
@@ -541,7 +559,7 @@ fun CIMarkdownText(
       text, if (text.isEmpty()) emptyList() else ci.formattedText, if (text.isEmpty()) null else ci.markdownBlocks, toggleSecrets = true,
       sendCommandMsg = if (chatInfo.useCommands && chat.chatInfo.sndReady) { { msg -> sendCommandMsg(chatsCtx, chat, msg) } } else null,
       meta = ci.meta, chatTTL = chatTTL, encrypted = ci.encryptedFile, signedFileVerified = ci.file?.loaded, linkMode = linkMode,
-      style = if (LocalSimpleGoChat.current) MaterialTheme.typography.body1.copy(color = SimpleGo.Text, fontSize = 15.sp, lineHeight = 21.sp).merge(chatTextStyle(15.sp, SimpleGo.Text))
+      style = if (LocalSimpleGoChat.current) (if (LocalSimpleGoOnGold.current) SimpleGoBubble.Dark else SimpleGo.Text).let { c -> MaterialTheme.typography.body1.copy(color = c, fontSize = 15.sp, lineHeight = 21.sp).merge(chatTextStyle(15.sp, c)) }
         else MaterialTheme.typography.body1.copy(color = messageTextColor(), lineHeight = 22.sp).merge(chatTextStyle(MaterialTheme.typography.body1.fontSize)),
       mentions = ci.mentions, userMemberId = when {
         chatInfo is ChatInfo.Group -> chatInfo.groupInfo.membership.memberId

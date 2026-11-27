@@ -125,7 +125,7 @@ private fun CIMetaText(
   } else null
   if (showStatus && tick != null) {
     Spacer(Modifier.width(4.dp))
-    SimpleGoIconView(tick, 16.dp, SimpleGo.Gold)
+    SimpleGoIconView(tick, 16.dp, if (LocalSimpleGoOnGold.current) SimpleGoBubble.Dark else SimpleGo.Gold)
   } else if (showStatus) {
     Spacer(Modifier.width(4.dp))
     val statusIcon = meta.statusIcon(MaterialTheme.colors.primary, color, paleColor)

@@ -600,7 +600,7 @@ fun ChatItemView(
               if (!cItem.hasQuoteOrHeader) {
                 if (mc is MsgContent.MCText && isShortEmoji(cItem.content.text)) {
                   EmojiItemView(cItem, cInfo.timedMessagesTTL, showViaProxy = showViaProxy, showTimestamp = showTimestamp)
-                } else if (mc is MsgContent.MCVoice && cItem.content.text.isEmpty()) {
+                } else if (mc is MsgContent.MCVoice && cItem.content.text.isEmpty() && !simpleGo) {
                   CIVoiceView(mc.duration, cItem.file, cItem.meta.itemEdited, cItem.chatDir.sent, hasText = false, cItem, cInfo.timedMessagesTTL, showViaProxy = showViaProxy, showTimestamp = showTimestamp, longClick = { onLinkLongClick("") }, receiveFile = receiveFile)
                 } else {
                   framedItemView()

@@ -19,6 +19,7 @@ import dev.icerock.moko.resources.compose.painterResource
 import androidx.compose.ui.unit.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
+import chat.simplex.common.views.chat.LocalSimpleGoChat
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
 import chat.simplex.res.*
@@ -43,6 +44,11 @@ fun CIVoiceView(
   longClick: () -> Unit,
   receiveFile: (Long) -> Unit,
 ) {
+  // B17: the voice bubble of the SimpleGo conversation, with the waveform computed on this device
+  if (LocalSimpleGoChat.current && !smallView) {
+    SimpleGoVoiceView(providedDurationSec, file, sent, longClick, receiveFile)
+    return
+  }
   val sizeMultiplier = if (smallView) voiceMessageSizeBasedOnSquareSize(36f) / 56f else 1f
   val classicWithText = hasText && !LocalTerminalLayout.current
   val padding = when {
