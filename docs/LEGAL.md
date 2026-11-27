@@ -23,7 +23,7 @@ SimpleGo Messenger is a fork of [SimpleX Chat](https://github.com/simplex-chat/s
 
 ### Graphic assets of SimpleX Chat
 
-SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.md) that its graphic assets in this repository, including illustrations, images, icons, visual designs and screenshots such as the snapshot images of the tests, are not licensed under the AGPL-3.0 and may be used only as part of the unmodified SimpleX Chat application. SimpleGo Messenger does not use the folder `assets/` in its build (the optional Gradle property `simplex.assets.dir` is not set). The SimpleX artwork that the app does not use and the reference screenshots of the desktop tests have been removed. SimpleX graphic assets that the app still uses are being replaced by our own. The notice is kept because it concerns upstream files that are still in this repository.
+SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.md) that its graphic assets in this repository, including illustrations, images, icons, visual designs and screenshots such as the snapshot images of the tests, are not licensed under the AGPL-3.0 and may be used only as part of the unmodified SimpleX Chat application. SimpleGo Messenger does not use the folder `assets/` in its build (the optional Gradle property `simplex.assets.dir` is not set). The SimpleX artwork and screenshots have been removed or replaced by our own or by Material Symbols; the graphics that remain from the upstream repository are Material Symbols icons (listed below). The notice is kept as SimpleX Chat's statement about its assets.
 
 ---
 
@@ -52,9 +52,11 @@ SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.m
 
 | Graphics | License | Source |
 |----------|---------|--------|
-| Material Symbols: the `ic_*.svg` icons of `apps/multiplatform/common/src/commonMain/moko-resources/images` drawn on the 960-unit Material grid, `android/src/main/res/drawable/ic_lock.xml`, and the icons in `packages/simplex-chat-webrtc/src/desktop/images` | Apache License 2.0 | https://github.com/google/material-design-icons |
+| Material Symbols: the `ic_*.svg` icons of `apps/multiplatform/common/src/commonMain/moko-resources/images` drawn on the 960-unit Material grid, `android/src/main/res/drawable/ic_lock.xml`, and the icons in `packages/simplex-chat-webrtc/src/desktop/images`. Taken from the repository (style Rounded) for SimpleGo: `ic_heart` (favorite, filled; path filled red), `ic_double_check` (done_all), `ic_radiowaves_up_forward_1_bar` to `_4_bar` (network_wifi_1_bar, _2_bar, _3_bar, network_wifi), `ic_bolt_off` (flash_off), `ic_chevron_right_2` (keyboard_double_arrow_right), `ic_work_filled_padded` (work, filled) | Apache License 2.0 | https://github.com/google/material-design-icons |
 | Calculator resources (`apps/multiplatform/calculator/src/main/res`) and the launcher and notification icons derived from them (`android/src/main/res/*/calc_*`) | Apache License 2.0 | https://github.com/GrapheneOS/platform_packages_apps_ExactCalculator |
-| SimpleGo mark and wordmark (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) and the desktop icons rendered from the mark (`ic_simplego*.svg`, `icon_foreground_common@4x.png`, `distribute/simplego.*`) | Trademarks of IT & MORE Systems, not licensed under the AGPL-3.0 (see [TRADEMARK.md](TRADEMARK.md)) | this repository |
+| SimpleGo mark and wordmark (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) and the images rendered from the mark (`ic_simplego*.svg`, `icon_foreground_common@4x.png`, `decentralized*.png`, `distribute/simplego.*`) | Trademarks of IT & MORE Systems, not licensed under the AGPL-3.0 (see [TRADEMARK.md](TRADEMARK.md)) | this repository |
+
+| Wallpaper patterns (`wallpaper_rings`, `_dots`, `_waves`, `_circuit`, `_hexagons`, `_stars`, `@4x.png`) | AGPL-3.0, with the code | this repository |
 
 The Flux logos that SimpleX Chat ships for its preset operator Flux are not included: they are a third-party trademark without a licence. The app shows that operator by its name.
 
