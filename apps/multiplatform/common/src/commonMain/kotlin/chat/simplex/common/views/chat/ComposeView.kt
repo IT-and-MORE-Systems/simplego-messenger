@@ -1123,6 +1123,22 @@ fun ComposeView(
     composeState.value = composeState.value.copy(preview = ComposePreview.NoPreview)
   }
 
+  /**
+   * SimpleGo B17: the tile "One-time link". A new one-time invitation on the device's own servers
+   * (upstream's apiAddContact, as the link board), sent into this conversation as a message of its
+   * own; the bubble shows it as the card "One-time link", and a tap on it connects inside the app.
+   */
+  suspend fun sendOneTimeLink() {
+    val rh = chat.remoteHostId
+    val (r, alert) = chatModel.controller.apiAddContact(rh, incognito = chatModel.controller.appPrefs.incognito.get())
+    if (r == null) {
+      alert?.invoke()
+      return
+    }
+    withContext(Dispatchers.Main) { chatModel.chatsContext.updateContactConnection(rh, r.second) }
+    send(chat, MsgContent.MCText(r.first.simplexChatUri(short = true)), quoted = null, ttl = null, mentions = emptyMap())
+  }
+
   fun truncateToWords(s: String): String {
     var acc = ""
     val word = StringBuilder()
@@ -1199,7 +1215,8 @@ fun ComposeView(
         ::cancelImages,
         cancelEnabled = !composeState.value.editing && !composeState.value.inProgress
       )
-      is ComposePreview.VoicePreview -> ComposeVoiceView(
+      // SimpleGo B17: the composer itself shows the recording and its review
+      is ComposePreview.VoicePreview -> if (!LocalSimpleGoChat.current) ComposeVoiceView(
         preview.voice,
         preview.durationMs,
         preview.finished,
@@ -1464,7 +1481,8 @@ fun ComposeView(
   fun SendMsgView_(
     disableSendButton: Boolean,
     placeholder: String? = null,
-    sendToConnect: (() -> Unit)? = null
+    sendToConnect: (() -> Unit)? = null,
+    simpleGoSendMenu: MutableState<Boolean>? = null
   ) {
     val timedMessageAllowed = remember(chat.chatInfo) { chat.chatInfo.featureEnabled(ChatFeature.TimedMessages) }
     val sendButtonColor =
@@ -1511,6 +1529,7 @@ fun ComposeView(
       onMessageChange = ::onMessageChange,
       textStyle = textStyle,
       focusRequester = focusRequester,
+      simpleGoSendMenu = simpleGoSendMenu,
     )
   }
 
@@ -1834,12 +1853,37 @@ fun ComposeView(
           groupDirectInv = chat.chatInfo.contact.groupDirectInv
         )
       } else if (LocalSimpleGoChat.current) {
-        // B15: the composer of the artboard; the plus button opens the tray instead of upstream's sheet
+        // B17: the multifunction send button of Sendeknopf.dc.html; GO opens the attachments, sends and records
         val cInfo = chat.chatInfo
         val attachmentEnabled = !composeState.value.attachmentDisabled && sendMsgEnabled.value && !nextSendGrpInv.value &&
             (cInfo !is ChatInfo.Direct || cInfo.contact.profile.peerType != ChatPeerType.Bot || cInfo.featureEnabled(ChatFeature.Files))
-        SimpleGoComposerRow(attachmentEnabled) {
-          SendMsgView_(disableSendButton = disableSendButton)
+        val sendMenu = remember { mutableStateOf(false) }
+        SimpleGoComposer(
+          composeState,
+          recState,
+          access = SimpleGoComposerAccess(
+            cantSend = userCantSendReason.value,
+            sendBlocked = disableSendButton,
+            attachmentsEnabled = attachmentEnabled,
+            linkEnabled = cInfo is ChatInfo.Direct && sendMsgEnabled.value && !composeState.value.inProgress,
+            voiceAllowed = allowedVoiceByPrefs && !needToAllowVoiceToContact,
+            voiceRefused = {
+              if (needToAllowVoiceToContact) showNeedToAllowVoiceAlert(::allowVoiceToContact)
+              else showDisabledVoiceAlert(cInfo is ChatInfo.Direct)
+            }
+          ),
+          pickAttachment = { attachmentOption.value = it },
+          sendOneTimeLink = { withBGApi { sendOneTimeLink() } },
+          send = {
+            sendMessage(null)
+            resetLinkPreview()
+          },
+          cancelVoice = ::cancelVoice,
+          showSendMenu = { sendMenu.value = true },
+        ) {
+          CompositionLocalProvider(LocalSimpleGoComposerField provides true) {
+            SendMsgView_(disableSendButton = disableSendButton, simpleGoSendMenu = sendMenu)
+          }
         }
       } else {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {

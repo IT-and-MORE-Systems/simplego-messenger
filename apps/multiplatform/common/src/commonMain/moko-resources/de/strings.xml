@@ -2886,8 +2886,6 @@
   <string name="sx_chat_contact_info">Kontaktinfo</string>
   <string name="sx_chat_today">Heute</string>
   <string name="sx_chat_yesterday">Gestern</string>
-  <string name="sx_chat_attach_open">Anhang hinzufügen</string>
-  <string name="sx_chat_attach_close">Anhänge schließen</string>
   <string name="sx_chat_tray_gallery">Galerie</string>
   <string name="sx_chat_tray_camera">Kamera</string>
   <string name="sx_chat_tray_file">Datei</string>

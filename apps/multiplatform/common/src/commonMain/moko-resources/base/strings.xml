@@ -3115,8 +3115,6 @@
   <string name="sx_chat_contact_info">Contact info</string>
   <string name="sx_chat_today">Today</string>
   <string name="sx_chat_yesterday">Yesterday</string>
-  <string name="sx_chat_attach_open">Add attachment</string>
-  <string name="sx_chat_attach_close">Close attachments</string>
   <string name="sx_chat_tray_gallery">Gallery</string>
   <string name="sx_chat_tray_camera">Camera</string>
   <string name="sx_chat_tray_file">File</string>

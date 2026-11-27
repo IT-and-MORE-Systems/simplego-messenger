@@ -16,9 +16,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -27,18 +24,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.BackHandler
-import chat.simplex.common.platform.LocalMultiplatformView
 import chat.simplex.common.platform.appPreferences
-import chat.simplex.common.platform.hideKeyboard
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.DefaultDropdownMenu
 import chat.simplex.common.views.helpers.ProfileImage
 import chat.simplex.common.views.chatlist.simpleGoInitials
-import chat.simplex.common.views.helpers.AttachmentOption
 import chat.simplex.res.*
 import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.compose.stringResource
@@ -46,7 +39,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.*
-import kotlin.math.roundToInt
 
 /**
  * B15: the conversation of Gespraech.dc.html on top of upstream's chat view. True inside the chat
@@ -506,63 +498,12 @@ private fun SimpleGoPickerButton(r: SimpleGoReaction, index: Int, open: Boolean,
   }
 }
 
-// Composer and tray
+// Send button
 
-/** The composer of the artboard around upstream's field and buttons: the plus button and the field. */
-@Composable
-fun SimpleGoComposerRow(attachmentEnabled: Boolean, field: @Composable () -> Unit) {
-  val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-  val bottomGap = (24.dp - navBottom).coerceAtLeast(8.dp)
-  Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomGap)) {
-    Row(
-      Modifier
-        .fillMaxWidth()
-        .heightIn(min = 52.dp)
-        .simpleGoComposerTop()
-        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 26.dp, bottomEnd = 26.dp))
-        .background(SimpleGo.Surface)
-        .padding(horizontal = 6.dp),
-      verticalAlignment = Alignment.Bottom
-    ) {
-      Box(Modifier.padding(vertical = 6.dp)) {
-        SimpleGoPlusButton(attachmentEnabled)
-      }
-      Spacer(Modifier.width(6.dp))
-      Box(Modifier.weight(1f)) { field() }
-    }
-  }
-}
-
-private fun Modifier.simpleGoComposerTop(): Modifier =
-  onGloballyPositioned { c ->
-    val rootHeight = c.findRootCoordinates().size.height
-    SimpleGoConversation.composerTopPx.value = (rootHeight - c.positionInRoot().y).roundToInt()
-  }
-
-@Composable
-private fun SimpleGoPlusButton(enabled: Boolean) {
-  val open = SimpleGoConversation.trayOpen.value
-  val rotation by animateFloatAsState(if (open) 45f else 0f, SimpleGo.stage())
-  val label = stringResource(if (open) MR.strings.sx_chat_attach_close else MR.strings.sx_chat_attach_open)
-  val view = LocalMultiplatformView()
-  Box(
-    Modifier
-      .size(40.dp)
-      .clip(CircleShape)
-      .background(SimpleGo.DiscTop)
-      .clickable(enabled = enabled || open, role = Role.Button) {
-        // The keyboard gives way to the tray
-        if (!open) hideKeyboard(view)
-        SimpleGoConversation.trayOpen.value = !open
-      }
-      .semantics { contentDescription = label },
-    contentAlignment = Alignment.Center
-  ) {
-    SimpleGoIconView(SimpleGoIcons.Plus, 18.dp, if (enabled || open) SimpleGo.Gold else SimpleGo.Gold.copy(alpha = 0.45f), Modifier.graphicsLayer { rotationZ = rotation })
-  }
-}
-
-/** The send button of the artboard: gold with text, dark gold without; it gives way when pressed. */
+/**
+ * The gold send button of B15, for the composers of upstream that stay in the SimpleGo conversation
+ * (a contact request, a prepared contact). The conversation's own composer is GO (SimpleGoComposer).
+ */
 @Composable
 fun SimpleGoSendButton(enabled: Boolean, arrow: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, otherIcon: @Composable (Color) -> Unit) {
   val interaction = remember { MutableInteractionSource() }
@@ -584,101 +525,3 @@ fun SimpleGoSendButton(enabled: Boolean, arrow: Boolean, onClick: () -> Unit, on
     if (arrow) SimpleGoIconView(SimpleGoIcons.SendArrow, 18.dp, fg) else otherIcon(fg)
   }
 }
-
-private class TrayTile(val icon: SimpleGoIcon, val label: StringResource, val option: AttachmentOption)
-
-/**
- * The attachment tray of the artboard. It rises behind the composer with the spring "stage"; its
- * tiles rise one after the other with the spring "item". Each tile starts upstream's action. The
- * tile "Voice" comes with the designed recording state (Sascha, 2026-11-25); until then the
- * recording stays upstream's button in the composer, and the tray has three tiles.
- */
-@Composable
-fun BoxScope.SimpleGoTray(attachmentOption: MutableState<AttachmentOption?>) {
-  val open = SimpleGoConversation.trayOpen.value
-  val progress by animateFloatAsState(if (open) 1f else 0f, SimpleGo.stage())
-  if (open) BackHandler { SimpleGoConversation.trayOpen.value = false }
-  // The field takes the focus: the tray closes, as the artboard's onFocus
-  val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-  LaunchedEffect(imeOpen) { if (imeOpen) SimpleGoConversation.trayOpen.value = false }
-  if (progress == 0f && !open) return
-  val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { SimpleGoConversation.composerTopPx.value.toDp() } - 26.dp
-  val tiles = remember {
-    listOf(
-      TrayTile(SimpleGoIcons.Gallery, MR.strings.sx_chat_tray_gallery, AttachmentOption.GalleryMedia),
-      TrayTile(SimpleGoIcons.Camera, MR.strings.sx_chat_tray_camera, AttachmentOption.CameraPhoto),
-      TrayTile(SimpleGoIcons.File, MR.strings.sx_chat_tray_file, AttachmentOption.File),
-    )
-  }
-  Box(
-    Modifier
-      .align(Alignment.BottomCenter)
-      .padding(start = 16.dp, end = 16.dp, bottom = bottom.coerceAtLeast(0.dp))
-      .fillMaxWidth()
-      .height(168.dp)
-      .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-  ) {
-    Box(
-      Modifier
-        .fillMaxSize()
-        .graphicsLayer { translationY = (1f - progress) * size.height }
-        .clip(RoundedCornerShape(24.dp, 24.dp, 20.dp, 20.dp))
-        .background(SimpleGo.Sheet)
-        .border(2.dp, SimpleGo.DiscTop, RoundedCornerShape(24.dp, 24.dp, 20.dp, 20.dp))
-        .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 42.dp)
-    ) {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.forEachIndexed { i, tile ->
-          SimpleGoTrayTile(tile, i, open, Modifier.weight(1f)) {
-            SimpleGoConversation.trayOpen.value = false
-            attachmentOption.value = tile.option
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun SimpleGoTrayTile(tile: TrayTile, index: Int, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
-  val rise = remember { Animatable(0f) }
-  val alpha = remember { Animatable(0f) }
-  LaunchedEffect(open) {
-    val delay = 60 + index * 30
-    if (open) {
-      coroutineScope {
-        launch { alpha.animateTo(1f, tween(240, delayMillis = delay, easing = CssEase)) }
-        delay(delay.toLong())
-        rise.animateTo(1f, SimpleGo.item())
-      }
-    } else {
-      coroutineScope {
-        launch { alpha.animateTo(0f, tween(140, easing = CssEase)) }
-        rise.animateTo(0f, tween(140, easing = CssEase))
-      }
-    }
-  }
-  Column(
-    modifier
-      .height(96.dp)
-      .graphicsLayer { translationY = (1f - rise.value) * 16.dp.toPx(); this.alpha = alpha.value }
-      .clip(RoundedCornerShape(14.dp))
-      .background(SimpleGo.Surface)
-      .clickable(enabled = open, onClick = onClick, role = Role.Button)
-      .padding(top = 14.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(8.dp)
-  ) {
-    Leuchtring(tile.icon, 42.dp, iconSize = 20.dp)
-    Text(stringResource(tile.label), style = simpleGoTextStyle(13f, Color(0xFFEDEDEF), FontWeight.Medium, align = TextAlign.Center), maxLines = 1)
-  }
-}
-
-/** The lift of the messages while the tray is open: 128 dp, with the spring of the tray. */
-@Composable
-fun simpleGoTrayLift(): State<Float> {
-  val open = SimpleGoConversation.trayOpen.value
-  return animateFloatAsState(if (open) 1f else 0f, SimpleGo.stage())
-}
-
-val SimpleGoTrayLiftDistance: Dp = 128.dp

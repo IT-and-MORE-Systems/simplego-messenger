@@ -15,3 +15,9 @@ actual fun VoiceButtonWithoutPermissionByPlatform() {
   val permissionsState = rememberMultiplePermissionsState(listOf(Manifest.permission.RECORD_AUDIO))
   VoiceButtonWithoutPermission { permissionsState.launchMultiplePermissionRequest() }
 }
+
+@Composable
+actual fun voiceRecordPermission(): (() -> Unit)? {
+  val permissionsState = rememberMultiplePermissionsState(listOf(Manifest.permission.RECORD_AUDIO))
+  return if (permissionsState.allPermissionsGranted) null else ({ permissionsState.launchMultiplePermissionRequest() })
+}

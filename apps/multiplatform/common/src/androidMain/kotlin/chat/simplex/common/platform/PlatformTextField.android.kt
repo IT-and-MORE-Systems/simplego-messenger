@@ -66,10 +66,14 @@ actual fun PlatformTextField(
   val cs = composeState.value
   val textColor = MaterialTheme.colors.onBackground
   val hintColor = MaterialTheme.colors.secondary
-  val padding = PaddingValues(0.dp, 7.dp, 50.dp, 0.dp)
+  // SimpleGo B17: inside the GO composer the field has no buttons of its own at its end
+  val simpleGoField = LocalSimpleGoComposerField.current
+  val padding = PaddingValues(0.dp, 7.dp, if (simpleGoField) 0.dp else 50.dp, 0.dp)
   val paddingStart = 0
   val paddingTop = with(LocalDensity.current) { 7.dp.roundToPx() }
-  val paddingEnd = with(LocalDensity.current) { 50.dp.roundToPx() }
+  val paddingEnd = with(LocalDensity.current) { (if (simpleGoField) 0.dp else 50.dp).roundToPx() }
+  val onDoneNow = rememberUpdatedState(onDone)
+  val sendDisabledNow = rememberUpdatedState(sendMsgButtonDisabled)
   val paddingBottom = with(LocalDensity.current) { 7.dp.roundToPx() }
   var showKeyboard by remember { mutableStateOf(false) }
   var freeFocus by remember { mutableStateOf(false) }
@@ -131,6 +135,25 @@ actual fun PlatformTextField(
     editText.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     editText.maxLines = 16
     editText.inputType = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or editText.inputType
+    if (simpleGoField) {
+      // SimpleGo B17: the keyboard's action key sends, as GO does; the text still wraps over several lines
+      editText.setRawInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+      editText.imeOptions = EditorInfo.IME_ACTION_SEND
+      editText.setHorizontallyScrolling(false)
+      editText.maxLines = 6
+      editText.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == EditorInfo.IME_ACTION_SEND) {
+          if (!sendDisabledNow.value) onDoneNow.value()
+          true
+        } else false
+      }
+      editText.setOnKeyListener { _, keyCode, event ->
+        if (keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN && !event.isShiftPressed) {
+          if (!sendDisabledNow.value) onDoneNow.value()
+          true
+        } else false
+      }
+    }
     editText.setTextColor(textColor.toArgb())
     editText.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
     editText.background = ColorDrawable(Color.Transparent.toArgb())

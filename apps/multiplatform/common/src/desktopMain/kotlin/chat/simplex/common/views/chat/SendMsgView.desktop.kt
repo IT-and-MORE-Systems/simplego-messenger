@@ -9,3 +9,6 @@ actual fun allowedToRecordVoiceByPlatform(): Boolean = true
 actual fun VoiceButtonWithoutPermissionByPlatform() {
   VoiceButtonWithoutPermission {}
 }
+
+@Composable
+actual fun voiceRecordPermission(): (() -> Unit)? = null

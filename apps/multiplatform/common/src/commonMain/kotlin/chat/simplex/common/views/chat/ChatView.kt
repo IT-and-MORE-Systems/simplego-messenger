@@ -1036,10 +1036,8 @@ fun ChatLayout(
                   override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
                 }
               ) {
-                val simpleGo = LocalSimpleGoChat.current
-                val trayLift = simpleGoTrayLift()
-                // SimpleGo: the messages rise by 128 dp while the tray is open, as in the artboard
-                Box(Modifier.matchParentSize().then(if (simpleGo) Modifier.graphicsLayer { translationY = -trayLift.value * SimpleGoTrayLiftDistance.toPx() } else Modifier)) {
+                // SimpleGo B17: the attachments open inside the composer, which grows; the list's bottom padding follows it
+                Box(Modifier.matchParentSize()) {
                   ChatItemsList(
                     chatsCtx, remoteHostId, chat, unreadCount, composeState, composeViewHeight, searchValue,
                     useLinkPreviews, linkMode, scrollToItemId, selectedChatItems, showMemberInfo, showChatInfo = info, loadMessages, deleteMessage, deleteMessages, archiveReports,
@@ -1047,9 +1045,6 @@ fun ChatLayout(
                     updateContactStats, updateMemberStats, syncContactConnection, syncMemberConnection, findModelChat, findModelMember,
                     setReaction, showItemDetails, markItemsRead, markChatRead, closeSearch, remember { { onComposed(it) } }, developerTools, showViaProxy, contentFilter,
                   )
-                }
-                if (simpleGo) {
-                  SimpleGoTray(attachmentOption)
                 }
               }
               if (chatInfo is ChatInfo.Group && composeState.value.message.text.isNotEmpty()) {

@@ -63,7 +63,10 @@ fun SendMsgView(
   onMessageChange: (ComposeMessage) -> Unit,
   textStyle: MutableState<TextStyle>,
   focusRequester: FocusRequester? = null,
+  // SimpleGo B17: only the text field; GO of the composer sends, and its hold opens this send menu
+  simpleGoSendMenu: MutableState<Boolean>? = null,
   ) {
+  val simpleGoField = simpleGoSendMenu != null
   val showCustomDisappearingMessageDialog = remember { mutableStateOf(false) }
   val padding = if (LocalSimpleGoChat.current) PaddingValues(vertical = 6.dp) else if (appPlatform.isAndroid) PaddingValues(vertical = 8.dp) else PaddingValues(top = 3.dp, bottom = 4.dp)
   Box(Modifier.padding(padding)) {
@@ -131,11 +134,11 @@ fun SendMsgView(
         }
       }
       when {
-        cs.progressByTimeout -> ComposeProgressIndicator()
-        cs.contextItem is ComposeContextItem.ReportedItem -> {
+        cs.progressByTimeout && !simpleGoField -> ComposeProgressIndicator()
+        cs.contextItem is ComposeContextItem.ReportedItem && !simpleGoField -> {
           SendMsgButton(painterResource(MR.images.ic_check_filled), sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
         }
-        showVoiceButton && sendMsgEnabled -> {
+        showVoiceButton && sendMsgEnabled && !simpleGoField -> {
           Row(verticalAlignment = Alignment.CenterVertically) {
             val stopRecOnNextClick = remember { mutableStateOf(false) }
             when {
@@ -167,7 +170,7 @@ fun SendMsgView(
             }
           }
         }
-        cs.liveMessage?.sent == false && cs.message.text.isEmpty() -> {
+        cs.liveMessage?.sent == false && cs.message.text.isEmpty() && !simpleGoField -> {
           CancelLiveMessageButton {
             cancelLiveMessage?.invoke()
           }
@@ -175,7 +178,7 @@ fun SendMsgView(
         else -> {
           val cs = composeState.value
           val icon = if (cs.editing || cs.liveMessage != null) painterResource(MR.images.ic_check_filled) else painterResource(MR.images.ic_arrow_upward)
-          val showDropdown = rememberSaveable { mutableStateOf(false) }
+          val showDropdown = simpleGoSendMenu ?: rememberSaveable { mutableStateOf(false) }
 
           @Composable
           fun MenuItems(): List<@Composable () -> Unit> {
@@ -244,7 +247,9 @@ fun SendMsgView(
             val menuItems = MenuItems()
             val arrow = !(cs.editing || cs.liveMessage != null)
             if (menuItems.isNotEmpty()) {
-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage, arrow = arrow) { showDropdown.value = true }
+              if (!simpleGoField) {
+                SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage, arrow = arrow) { showDropdown.value = true }
+              }
               DefaultDropdownMenu(showDropdown) {
                 menuItems.forEach { composable -> composable() }
               }
@@ -253,7 +258,7 @@ fun SendMsgView(
                 sendMessage = sendMessage,
                 customDisappearingMessageTimePref = customDisappearingMessageTimePref
               )
-            } else {
+            } else if (!simpleGoField) {
               SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage, arrow = arrow)
             }
           }
@@ -268,6 +273,10 @@ expect fun allowedToRecordVoiceByPlatform(): Boolean
 
 @Composable
 expect fun VoiceButtonWithoutPermissionByPlatform()
+
+/** SimpleGo B17: null when the app may record audio; otherwise the request for the permission. */
+@Composable
+expect fun voiceRecordPermission(): (() -> Unit)?
 
 @Composable
 private fun CustomDisappearingMessageDialog(
@@ -586,7 +595,7 @@ private fun startLiveMessage(
   }
 }
 
-private fun showNeedToAllowVoiceAlert(onConfirm: () -> Unit) {
+internal fun showNeedToAllowVoiceAlert(onConfirm: () -> Unit) {
   AlertManager.shared.showAlertDialog(
     title = generalGetString(MR.strings.allow_voice_messages_question),
     text = generalGetString(MR.strings.you_need_to_allow_to_send_voice),
@@ -596,7 +605,7 @@ private fun showNeedToAllowVoiceAlert(onConfirm: () -> Unit) {
   )
 }
 
-private fun showDisabledVoiceAlert(isDirectChat: Boolean) {
+internal fun showDisabledVoiceAlert(isDirectChat: Boolean) {
   AlertManager.shared.showAlertMsg(
     title = generalGetString(MR.strings.voice_messages_prohibited),
     text = generalGetString(
