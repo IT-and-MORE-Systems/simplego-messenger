@@ -4414,10 +4414,11 @@ val operatorsInfo: Map<OperatorTag, ServerOperatorInfo> = mapOf(
       "SimpleX Chat Ltd develops the communication software for SimpleX network."
     ),
     website = "https://simplex.chat",
-    logo = MR.images.decentralized,
-    largeLogo = MR.images.logo,
-    logoDarkMode = MR.images.decentralized_light,
-    largeLogoDarkMode = MR.images.logo_light
+    // SimpleGo: no logo; SimpleX Chat's graphic assets are not licensed for modified apps
+    logo = null,
+    largeLogo = null,
+    logoDarkMode = null,
+    largeLogoDarkMode = null
   ),
   OperatorTag.Flux to ServerOperatorInfo(
     description = listOf(
@@ -4512,10 +4513,10 @@ data class ServerOperator(
     val dummyOperatorInfo = ServerOperatorInfo(
       description = listOf("Default"),
       website = "https://simplex.chat",
-      logo = MR.images.decentralized,
-      largeLogo = MR.images.logo,
-      logoDarkMode = MR.images.decentralized_light,
-      largeLogoDarkMode = MR.images.logo_light
+      logo = null,
+      largeLogo = null,
+      logoDarkMode = null,
+      largeLogoDarkMode = null
     )
 
     val sampleData1 = ServerOperator(
