@@ -65,12 +65,12 @@ compose {
           //, TargetFormat.AppImage // Gradle doesn't sync on Mac with it
         )
         linux {
-          iconFile.set(project.file("src/jvmMain/resources/distribute/simplex.png"))
+          iconFile.set(project.file("src/jvmMain/resources/distribute/simplego.png"))
           appCategory = "Messenger"
         }
         windows {
           packageName = "SimpleX"
-          iconFile.set(project.file("src/jvmMain/resources/distribute/simplex.ico"))
+          iconFile.set(project.file("src/jvmMain/resources/distribute/simplego.ico"))
           console = false
           perUserInstall = false
           dirChooser = true
@@ -79,7 +79,7 @@ compose {
         }
         macOS {
           packageName = "SimpleX"
-          iconFile.set(project.file("src/jvmMain/resources/distribute/simplex.icns"))
+          iconFile.set(project.file("src/jvmMain/resources/distribute/simplego.icns"))
           appCategory = "public.app-category.social-networking"
           bundleID = "chat.simplex.app"
           infoPlist {
