@@ -3,7 +3,7 @@ package chat.simplex.app.setup
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import chat.simplex.app.unlock.Activation
-import chat.simplex.app.unlock.UnlockCode
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import kotlinx.coroutines.*
 
 /**
@@ -89,7 +89,7 @@ object SetupSession {
     firstCheck?.cancel()
     firstCheck = null
     calculatorStep = CalculatorStep.CONFIRM
-    if (!UnlockCode.isActivationCode(code)) return
+    if (!CalculatorCode.isActivationCode(code)) return
     // Argon2id: never on the main thread
     val check = scope.async(Dispatchers.Default) {
       try {

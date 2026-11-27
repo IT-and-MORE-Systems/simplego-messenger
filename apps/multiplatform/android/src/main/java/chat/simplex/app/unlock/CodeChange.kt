@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import android.animation.ObjectAnimator
 import android.app.Activity
 import android.os.Handler
@@ -16,7 +17,7 @@ import java.util.concurrent.Executors
 
 /**
  * The rules of changing the calculator code, apart from the calculator and the stores so that
- * they can be tested. All codes are normalized ([UnlockCode.normalize]) and stay in this object
+ * they can be tested. All codes are normalized ([CalculatorCode.normalize]) and stay in this object
  * only; [clear] drops them. [enter] may block (Argon2id), so it runs on a worker thread.
  *
  * 1. CURRENT: the current code, checked with [verifyCurrent].
@@ -58,7 +59,7 @@ class CodeChangeFlow(
 
   @Synchronized
   fun enter(code: String): Outcome {
-    if (!UnlockCode.isValid(code)) return Outcome.Invalid
+    if (!CalculatorCode.isValid(code)) return Outcome.Invalid
     return when (step) {
       Step.CURRENT ->
         if (verifyCurrent(code)) {
@@ -158,7 +159,7 @@ object CodeChange {
     generation++
     flow = CodeChangeFlow(
       verifyCurrent = { store.verify(it) },
-      isActivationCode = { UnlockCode.isActivationCode(it) && activation.hasCode() && activation.verify(it) },
+      isActivationCode = { CalculatorCode.isActivationCode(it) && activation.hasCode() && activation.verify(it) },
       setCode = { store.setCode(it) }
     )
     active = true
@@ -183,7 +184,7 @@ object CodeChange {
   fun onEquals(code: String, callback: FormulaHook.EqualsCallback): Int {
     val f = flow ?: return FormulaHook.CONSUMED
     if (busy.value || flash.value || weakAsked.value) return FormulaHook.PENDING
-    if (!UnlockCode.isValid(code)) {
+    if (!CalculatorCode.isValid(code)) {
       hint.value = CodeChangeFlow.Hint.INVALID
       shake()
       // The formula stays: no decision is ever sent for it

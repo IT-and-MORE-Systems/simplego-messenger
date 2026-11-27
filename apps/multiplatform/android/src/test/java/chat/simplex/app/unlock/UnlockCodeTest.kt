@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,26 +26,26 @@ class UnlockCodeTest {
 
   @Test
   fun normalizesOperatorsDigitsAndSeparators() {
-    assertEquals("123456+654321", UnlockCode.normalize("123456+654321"))
-    assertEquals("123456-654321", UnlockCode.normalize("123456−654321"))
-    assertEquals("123456-654321", UnlockCode.normalize("123456–654321"))
-    assertEquals("123456*654321", UnlockCode.normalize("123456×654321"))
-    assertEquals("123456*654321", UnlockCode.normalize("123456x654321"))
-    assertEquals("123456/654321", UnlockCode.normalize("123456÷654321"))
-    assertEquals("123456/654321", UnlockCode.normalize("123456:654321"))
-    assertEquals("123456+654321", UnlockCode.normalize(" 123 456 + 654 321 = "))
-    assertEquals("123456+654321", UnlockCode.normalize("123,456+654,321", ',', '.'))
-    assertEquals("123456+654321", UnlockCode.normalize("123.456+654.321", '.', ','))
-    assertEquals("123456+654321", UnlockCode.normalize("123 456+654 321"))
+    assertEquals("123456+654321", CalculatorCode.normalize("123456+654321"))
+    assertEquals("123456-654321", CalculatorCode.normalize("123456−654321"))
+    assertEquals("123456-654321", CalculatorCode.normalize("123456–654321"))
+    assertEquals("123456*654321", CalculatorCode.normalize("123456×654321"))
+    assertEquals("123456*654321", CalculatorCode.normalize("123456x654321"))
+    assertEquals("123456/654321", CalculatorCode.normalize("123456÷654321"))
+    assertEquals("123456/654321", CalculatorCode.normalize("123456:654321"))
+    assertEquals("123456+654321", CalculatorCode.normalize(" 123 456 + 654 321 = "))
+    assertEquals("123456+654321", CalculatorCode.normalize("123,456+654,321", ',', '.'))
+    assertEquals("123456+654321", CalculatorCode.normalize("123.456+654.321", '.', ','))
+    assertEquals("123456+654321", CalculatorCode.normalize("123 456+654 321"))
     // Arabic-Indic digits as shown by the calculator in Arabic locales
-    assertEquals("123456+654321", UnlockCode.normalize("١٢٣٤٥٦+٦٥٤٣٢١"))
+    assertEquals("123456+654321", CalculatorCode.normalize("١٢٣٤٥٦+٦٥٤٣٢١"))
   }
 
   @Test
   fun keepsTheDecimalSeparator() {
-    assertEquals("12345.6+654321", UnlockCode.normalize("12345.6+654321", ',', '.'))
-    assertEquals("12345,6+654321", UnlockCode.normalize("12345,6+654321", '.', ','))
-    assertFalse(UnlockCode.isValid(UnlockCode.normalize("12345.6+654321", ',', '.')))
+    assertEquals("12345.6+654321", CalculatorCode.normalize("12345.6+654321", ',', '.'))
+    assertEquals("12345,6+654321", CalculatorCode.normalize("12345,6+654321", '.', ','))
+    assertFalse(CalculatorCode.isValid(CalculatorCode.normalize("12345.6+654321", ',', '.')))
   }
 
   /**
@@ -57,38 +58,38 @@ class UnlockCodeTest {
     val en = ',' to '.'
     val de = '.' to ','
     fun code(formula: String, separators: Pair<Char, Char>) =
-      UnlockCode.normalize(formula, separators.first, separators.second)
+      CalculatorCode.normalize(formula, separators.first, separators.second)
 
     // Activation code, with digit grouping
     assertEquals("482917*305186", code("482,917×305,186", en))
     assertEquals("482917*305186", code("482.917×305.186", de))
-    assertTrue(UnlockCode.isActivationCode(code("482,917×305,186", en)))
-    assertTrue(UnlockCode.isActivationCode(code("482.917×305.186", de)))
+    assertTrue(CalculatorCode.isActivationCode(code("482,917×305,186", en)))
+    assertTrue(CalculatorCode.isActivationCode(code("482.917×305.186", de)))
     // Unlock code, with digit grouping
     assertEquals("735184+962371", code("735,184+962,371", en))
     assertEquals("735184+962371", code("735.184+962.371", de))
-    assertTrue(UnlockCode.isValid(code("735,184+962,371", en)))
-    assertTrue(UnlockCode.isValid(code("735.184+962.371", de)))
-    assertTrue(UnlockCode.isValid(code("4,829+3,051", en)))
-    assertTrue(UnlockCode.isValid(code("4.829+3.051", de)))
+    assertTrue(CalculatorCode.isValid(code("735,184+962,371", en)))
+    assertTrue(CalculatorCode.isValid(code("735.184+962.371", de)))
+    assertTrue(CalculatorCode.isValid(code("4,829+3,051", en)))
+    assertTrue(CalculatorCode.isValid(code("4.829+3.051", de)))
     // Without digit grouping: numbers up to 3 digits, and formulas shown without it
-    assertTrue(UnlockCode.isValid(code("482+305", en)))
-    assertTrue(UnlockCode.isValid(code("482+305", de)))
-    assertTrue(UnlockCode.isActivationCode(code("482917×305186", en)))
-    assertTrue(UnlockCode.isActivationCode(code("482917×305186", de)))
-    assertTrue(UnlockCode.isValid(code("735184+962371", de)))
+    assertTrue(CalculatorCode.isValid(code("482+305", en)))
+    assertTrue(CalculatorCode.isValid(code("482+305", de)))
+    assertTrue(CalculatorCode.isActivationCode(code("482917×305186", en)))
+    assertTrue(CalculatorCode.isActivationCode(code("482917×305186", de)))
+    assertTrue(CalculatorCode.isValid(code("735184+962371", de)))
 
     // A decimal number never matches
-    assertFalse(UnlockCode.isValid(code("735,184.5+962,371", en)))
-    assertFalse(UnlockCode.isValid(code("735.184,5+962.371", de)))
-    assertFalse(UnlockCode.isActivationCode(code("482,917×305,186.5", en)))
-    assertFalse(UnlockCode.isActivationCode(code("482.917×305.186,5", de)))
-    assertFalse(UnlockCode.isValid(code("482.5+305", en)))
-    assertFalse(UnlockCode.isValid(code("482,5+305", de)))
+    assertFalse(CalculatorCode.isValid(code("735,184.5+962,371", en)))
+    assertFalse(CalculatorCode.isValid(code("735.184,5+962.371", de)))
+    assertFalse(CalculatorCode.isActivationCode(code("482,917×305,186.5", en)))
+    assertFalse(CalculatorCode.isActivationCode(code("482.917×305.186,5", de)))
+    assertFalse(CalculatorCode.isValid(code("482.5+305", en)))
+    assertFalse(CalculatorCode.isValid(code("482,5+305", de)))
     // Before the fix the calculator could write "." both for the grouping and the decimal
     // point; such a formula stays a decimal number for the hook and never matches
-    assertFalse(UnlockCode.isValid(code("735.184+962.371", '.' to '.')))
-    assertFalse(UnlockCode.isActivationCode(code("482,917×305,186", ',' to ',')))
+    assertFalse(CalculatorCode.isValid(code("735.184+962.371", '.' to '.')))
+    assertFalse(CalculatorCode.isActivationCode(code("482,917×305,186", ',' to ',')))
   }
 
   @Test
@@ -112,44 +113,44 @@ class UnlockCodeTest {
         if (fraction.isNotEmpty()) grouped.append(decimal).append(fraction.map { s.zeroDigit + (it - '0') }.joinToString(""))
         return grouped.toString()
       }
-      fun code(formula: String) = UnlockCode.normalize(formula, s.groupingSeparator, decimal)
+      fun code(formula: String) = CalculatorCode.normalize(formula, s.groupingSeparator, decimal)
 
       assertEquals(tag, "735184+962371", code(number("735184") + "+" + number("962371")))
-      assertTrue(tag, UnlockCode.isValid(code(number("4829") + "+" + number("3051"))))
-      assertTrue(tag, UnlockCode.isActivationCode(code(number("482917") + "×" + number("305186"))))
-      assertFalse(tag, UnlockCode.isValid(code(number("735184", "5") + "+" + number("962371"))))
-      assertFalse(tag, UnlockCode.isActivationCode(code(number("482917") + "×" + number("305186", "5"))))
+      assertTrue(tag, CalculatorCode.isValid(code(number("4829") + "+" + number("3051"))))
+      assertTrue(tag, CalculatorCode.isActivationCode(code(number("482917") + "×" + number("305186"))))
+      assertFalse(tag, CalculatorCode.isValid(code(number("735184", "5") + "+" + number("962371"))))
+      assertFalse(tag, CalculatorCode.isActivationCode(code(number("482917") + "×" + number("305186", "5"))))
     }
   }
 
   @Test
   fun validatesStrictly() {
-    assertTrue(UnlockCode.isValid("123456+654321"))
-    assertTrue(UnlockCode.isValid("999999/100000"))
-    assertTrue(UnlockCode.isValid("100000-999999"))
-    assertTrue(UnlockCode.isValid("555555*555555"))
+    assertTrue(CalculatorCode.isValid("123456+654321"))
+    assertTrue(CalculatorCode.isValid("999999/100000"))
+    assertTrue(CalculatorCode.isValid("100000-999999"))
+    assertTrue(CalculatorCode.isValid("555555*555555"))
     // 2 to 6 digits per number
-    assertTrue(UnlockCode.isValid("12+34"))
-    assertTrue(UnlockCode.isValid("10-99"))
-    assertTrue(UnlockCode.isValid("4829+3051"))
-    assertTrue(UnlockCode.isValid("12345+654321"))
-    assertTrue(UnlockCode.isValid("123456+65432"))
-    assertTrue(UnlockCode.isValid("123456/12"))
-    assertFalse(UnlockCode.isValid("1+34"))
-    assertFalse(UnlockCode.isValid("12+3"))
-    assertFalse(UnlockCode.isValid("02+34"))
-    assertFalse(UnlockCode.isValid("12+04"))
-    assertFalse(UnlockCode.isValid("023456+654321"))
-    assertFalse(UnlockCode.isValid("123456+054321"))
-    assertFalse(UnlockCode.isValid("1234567+654321"))
-    assertFalse(UnlockCode.isValid("123456+6543210"))
-    assertFalse(UnlockCode.isValid("123456^654321"))
-    assertFalse(UnlockCode.isValid("123456+-654321"))
-    assertFalse(UnlockCode.isValid("123456+654321+1"))
-    assertFalse(UnlockCode.isValid("123456654321"))
-    assertFalse(UnlockCode.isValid(""))
-    assertFalse(UnlockCode.isValid(UnlockCode.normalize("123456+654321)")))
-    assertFalse(UnlockCode.isValid(UnlockCode.normalize("sin(123456)+654321")))
+    assertTrue(CalculatorCode.isValid("12+34"))
+    assertTrue(CalculatorCode.isValid("10-99"))
+    assertTrue(CalculatorCode.isValid("4829+3051"))
+    assertTrue(CalculatorCode.isValid("12345+654321"))
+    assertTrue(CalculatorCode.isValid("123456+65432"))
+    assertTrue(CalculatorCode.isValid("123456/12"))
+    assertFalse(CalculatorCode.isValid("1+34"))
+    assertFalse(CalculatorCode.isValid("12+3"))
+    assertFalse(CalculatorCode.isValid("02+34"))
+    assertFalse(CalculatorCode.isValid("12+04"))
+    assertFalse(CalculatorCode.isValid("023456+654321"))
+    assertFalse(CalculatorCode.isValid("123456+054321"))
+    assertFalse(CalculatorCode.isValid("1234567+654321"))
+    assertFalse(CalculatorCode.isValid("123456+6543210"))
+    assertFalse(CalculatorCode.isValid("123456^654321"))
+    assertFalse(CalculatorCode.isValid("123456+-654321"))
+    assertFalse(CalculatorCode.isValid("123456+654321+1"))
+    assertFalse(CalculatorCode.isValid("123456654321"))
+    assertFalse(CalculatorCode.isValid(""))
+    assertFalse(CalculatorCode.isValid(CalculatorCode.normalize("123456+654321)")))
+    assertFalse(CalculatorCode.isValid(CalculatorCode.normalize("sin(123456)+654321")))
   }
 
   @Test
@@ -162,7 +163,7 @@ class UnlockCodeTest {
     assertTrue(store.hasCode())
     assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("123456"))
     assertTrue(store.verify("123456+654321"))
-    assertTrue(store.verify(UnlockCode.normalize("123.456 + 654.321", '.', ',')))
+    assertTrue(store.verify(CalculatorCode.normalize("123.456 + 654.321", '.', ',')))
     assertFalse(store.verify("123456-654321"))
     assertFalse(store.verify("123456+654322"))
     assertFalse(store.verify("654321+123456"))

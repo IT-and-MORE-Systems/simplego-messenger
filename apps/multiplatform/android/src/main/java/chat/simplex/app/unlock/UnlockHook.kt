@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import android.app.Activity
 import android.content.Context
 import android.os.Handler
@@ -67,14 +68,14 @@ class UnlockHook(
   /** The store [code] is checked against, or null if it is not checked at all. */
   private fun target(code: String): UnlockCodeStore? = when {
     setupMode -> null
-    store.hasCode() -> if (UnlockCode.isValid(code)) store else null
-    UnlockCode.isActivationCode(code) && activation.hasCode() -> activation
+    store.hasCode() -> if (CalculatorCode.isValid(code)) store else null
+    CalculatorCode.isActivationCode(code) && activation.hasCode() -> activation
     else -> null
   }
 
   override fun onFormulaChanged(formula: String, groupingSeparator: Char, decimalSeparator: Char) {
     if (CodeChange.active) CodeChange.formulaChanged()
-    val code = UnlockCode.normalize(formula, groupingSeparator, decimalSeparator)
+    val code = CalculatorCode.normalize(formula, groupingSeparator, decimalSeparator)
     val target = target(code)
     if (target == null) {
       clear()
@@ -90,13 +91,13 @@ class UnlockHook(
     decimalSeparator: Char,
     callback: FormulaHook.EqualsCallback
   ): Int {
-    val code = UnlockCode.normalize(formula, groupingSeparator, decimalSeparator)
+    val code = CalculatorCode.normalize(formula, groupingSeparator, decimalSeparator)
     if (CodeChange.active) {
       clear()
       return CodeChange.onEquals(code, callback)
     }
     if (setupMode) {
-      if (!UnlockCode.isValid(code)) return FormulaHook.EVALUATE
+      if (!CalculatorCode.isValid(code)) return FormulaHook.EVALUATE
       clear()
       onSetupCode(activity, code)
       return FormulaHook.CONSUMED
@@ -129,7 +130,7 @@ class UnlockHook(
     groupingSeparator: Char,
     decimalSeparator: Char
   ) {
-    val code = UnlockCode.normalize(formula, groupingSeparator, decimalSeparator)
+    val code = CalculatorCode.normalize(formula, groupingSeparator, decimalSeparator)
     val changeMode = CodeChange.active && CodeChange.isFlowCalculator(activity)
     if (changeMode) CodeChange.displayShown(display)
     setupDisplay.update(activity, header, footer, display, SetupSession.calculatorStep, SetupCode.strength(code), changeMode)

@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,32 +23,32 @@ class ActivationTest {
 
   // Small Argon2id parameters: the tests check the logic, not the cost
   private fun activationStore(file: File = File(tmp.root, "activation")) =
-    UnlockCodeStore(file, FakeCipher(), UnlockCodeHasher(BcArgon2id, memoryKiB = 1024, iterations = 1), UnlockCode::isActivationCode)
+    UnlockCodeStore(file, FakeCipher(), UnlockCodeHasher(BcArgon2id, memoryKiB = 1024, iterations = 1), CalculatorCode::isActivationCode)
 
   @Test
   fun activationCodeHasTheFullFormat() {
-    assertTrue(UnlockCode.isActivationCode("482917+305186"))
-    assertTrue(UnlockCode.isActivationCode("482917-305186"))
-    assertTrue(UnlockCode.isActivationCode("482917*305186"))
-    assertTrue(UnlockCode.isActivationCode("482917/305186"))
-    assertFalse(UnlockCode.isActivationCode("48291+305186"))
-    assertFalse(UnlockCode.isActivationCode("482917+30518"))
-    assertFalse(UnlockCode.isActivationCode("4829+3051"))
-    assertFalse(UnlockCode.isActivationCode("082917+305186"))
-    assertFalse(UnlockCode.isActivationCode("482917+005186"))
-    assertFalse(UnlockCode.isActivationCode("4829170+305186"))
-    assertFalse(UnlockCode.isActivationCode("482917^305186"))
-    assertFalse(UnlockCode.isActivationCode(""))
+    assertTrue(CalculatorCode.isActivationCode("482917+305186"))
+    assertTrue(CalculatorCode.isActivationCode("482917-305186"))
+    assertTrue(CalculatorCode.isActivationCode("482917*305186"))
+    assertTrue(CalculatorCode.isActivationCode("482917/305186"))
+    assertFalse(CalculatorCode.isActivationCode("48291+305186"))
+    assertFalse(CalculatorCode.isActivationCode("482917+30518"))
+    assertFalse(CalculatorCode.isActivationCode("4829+3051"))
+    assertFalse(CalculatorCode.isActivationCode("082917+305186"))
+    assertFalse(CalculatorCode.isActivationCode("482917+005186"))
+    assertFalse(CalculatorCode.isActivationCode("4829170+305186"))
+    assertFalse(CalculatorCode.isActivationCode("482917^305186"))
+    assertFalse(CalculatorCode.isActivationCode(""))
   }
 
   @Test
   fun normalizesTheAsciiOfTheDeliveryCommand() {
-    assertEquals("482917*305186", UnlockCode.normalize("482917*305186"))
-    assertEquals("482917*305186", UnlockCode.normalize("482917x305186"))
-    assertEquals("482917*305186", UnlockCode.normalize("482917X305186"))
-    assertEquals("482917/305186", UnlockCode.normalize("482917:305186"))
-    assertEquals("482917/305186", UnlockCode.normalize("482917/305186"))
-    assertEquals("482917-305186", UnlockCode.normalize(" 482917 - 305186 "))
+    assertEquals("482917*305186", CalculatorCode.normalize("482917*305186"))
+    assertEquals("482917*305186", CalculatorCode.normalize("482917x305186"))
+    assertEquals("482917*305186", CalculatorCode.normalize("482917X305186"))
+    assertEquals("482917/305186", CalculatorCode.normalize("482917:305186"))
+    assertEquals("482917/305186", CalculatorCode.normalize("482917/305186"))
+    assertEquals("482917-305186", CalculatorCode.normalize(" 482917 - 305186 "))
   }
 
   @Test

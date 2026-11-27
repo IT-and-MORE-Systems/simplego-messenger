@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import android.content.Context
 import android.os.Process
 import java.io.File
@@ -17,7 +18,7 @@ object Activation {
   fun cipher(context: Context) = KeystoreRecordCipher(context, KEY_ALIAS)
 
   fun store(context: Context) =
-    UnlockCodeStore(File(context.noBackupFilesDir, FILE), cipher(context), isValid = UnlockCode::isActivationCode)
+    UnlockCodeStore(File(context.noBackupFilesDir, FILE), cipher(context), isValid = CalculatorCode::isActivationCode)
 
   /** The setup is done once an unlock code is stored; installs that already have one count as done. */
   fun setupDone(context: Context): Boolean = File(context.noBackupFilesDir, Unlock.UNLOCK_CODE_FILE).isFile
@@ -31,8 +32,8 @@ class ActivationCommands(private val store: UnlockCodeStore, private val setupDo
   /** Stores the record of [arg] while the setup is not done; a second call replaces it. */
   fun activate(arg: String?): String {
     if (setupDone()) return ERROR_SETUP_DONE
-    val code = UnlockCode.normalize(arg ?: "")
-    if (!UnlockCode.isActivationCode(code)) return ERROR_FORMAT
+    val code = CalculatorCode.normalize(arg ?: "")
+    if (!CalculatorCode.isActivationCode(code)) return ERROR_FORMAT
     return try {
       store.setCode(code)
       OK

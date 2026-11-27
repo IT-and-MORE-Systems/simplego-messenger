@@ -1,6 +1,6 @@
 package chat.simplex.app.setup
 
-import chat.simplex.app.unlock.UnlockCode
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,8 +44,8 @@ class SetupCodeTest {
 
   @Test
   fun strengthOfWhatTheCalculatorShows() {
-    assertEquals(CodeStrength.STRONG, SetupCode.strength(UnlockCode.normalize("482,917×305,186", ',', '.')))
-    assertEquals(CodeStrength.MEDIUM, SetupCode.strength(UnlockCode.normalize("4 829 − 3 051")))
+    assertEquals(CodeStrength.STRONG, SetupCode.strength(CalculatorCode.normalize("482,917×305,186", ',', '.')))
+    assertEquals(CodeStrength.MEDIUM, SetupCode.strength(CalculatorCode.normalize("4 829 − 3 051")))
   }
 
   @Test
@@ -67,7 +67,7 @@ class SetupCodeTest {
   @Test
   fun confirmationMustMatchTheFirstEntry() {
     assertTrue(SetupCode.matches("4829+3051", "4829+3051"))
-    assertTrue(SetupCode.matches("4829+3051", UnlockCode.normalize("4 829 + 3 051 =")))
+    assertTrue(SetupCode.matches("4829+3051", CalculatorCode.normalize("4 829 + 3 051 =")))
     assertFalse(SetupCode.matches("4829+3051", "4829-3051"))
     assertFalse(SetupCode.matches("4829+3051", "3051+4829"))
   }
@@ -75,7 +75,7 @@ class SetupCodeTest {
   @Test
   fun everyValidUnlockCodeHasAStrength() {
     for (code in listOf("12+34", "123456+12", "99/10", "123456*654321")) {
-      assertTrue(UnlockCode.isValid(code))
+      assertTrue(CalculatorCode.isValid(code))
       assertTrue(SetupCode.strength(code) != CodeStrength.NONE)
     }
   }

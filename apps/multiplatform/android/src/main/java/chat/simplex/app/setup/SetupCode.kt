@@ -1,6 +1,6 @@
 package chat.simplex.app.setup
 
-import chat.simplex.app.unlock.UnlockCode
+import chat.simplex.common.simplego.unlock.CalculatorCode
 
 /** Strength of a personal code by the number of digits of both numbers. */
 enum class CodeStrength(val bar: Int) {
@@ -19,7 +19,7 @@ enum class FirstEntry {
   OK
 }
 
-/** Rules for choosing the personal code; all inputs are normalized with [UnlockCode.normalize]. */
+/** Rules for choosing the personal code; all inputs are normalized with [CalculatorCode.normalize]. */
 object SetupCode {
   // A code while it is typed: the first number, then the operator, then the second number
   private val PARTIAL = Regex("^[1-9][0-9]{0,5}([+\\-*/]([1-9][0-9]{0,5})?)?$")
@@ -39,7 +39,7 @@ object SetupCode {
     }
   }
 
-  /** [code] passed [UnlockCode.isValid]; [isActivationCode] checks it against the activation record. */
+  /** [code] passed [CalculatorCode.isValid]; [isActivationCode] checks it against the activation record. */
   fun checkFirst(code: String, isActivationCode: (String) -> Boolean): FirstEntry = when {
     isActivationCode(code) -> FirstEntry.ACTIVATION_CODE
     strength(code) == CodeStrength.WEAK -> FirstEntry.WEAK
