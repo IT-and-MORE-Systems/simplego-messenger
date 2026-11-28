@@ -58,7 +58,6 @@ SimpleX Chat Ltd states in [assets/ASSETS_LICENSE.md](../assets/ASSETS_LICENSE.m
 | Calculator resources (`apps/multiplatform/calculator/src/main/res`) and the launcher and notification icons derived from them (`android/src/main/res/*/calc_*`) | Apache License 2.0 | https://github.com/GrapheneOS/platform_packages_apps_ExactCalculator |
 | SimpleGo mark and wordmark (`simplego_mark_gold.svg`, `simplego_wordmark.svg`) and the images rendered from the mark (`ic_simplego*.svg`, `icon_foreground_common@4x.png`, `decentralized*.png`, `distribute/simplego.*`) | Trademarks of IT & MORE Systems, not licensed under the AGPL-3.0 (see [TRADEMARK.md](TRADEMARK.md)) | this repository |
 | README banner (`.github/assets/simplego_messenger_banner.png`, 1200 x 300) with the SimpleGo mark and wordmark | Trademarks of IT & MORE Systems, all rights reserved, not licensed under the AGPL-3.0 (see [TRADEMARK.md](TRADEMARK.md)) | this repository |
-
 | Wallpaper patterns (`wallpaper_rings`, `_dots`, `_waves`, `_circuit`, `_hexagons`, `_stars`, `@4x.png`) | AGPL-3.0, with the code | this repository |
 
 The Flux logos that SimpleX Chat ships for its preset operator Flux are not included: they are a third-party trademark without a licence. The app shows that operator by its name.
