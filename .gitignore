@@ -97,3 +97,22 @@ CLAUDE.local.md
 .claude/
 *.jks
 *.keystore
+
+# SimpleGo: files that live only on our machines and must never be committed
+# (scripts/simplego/README.md). The activation test vectors are the only tracked .sxact files.
+*.sxact
+!apps/multiplatform/common/src/commonTest/resources/sxact/*.sxact
+*.p12
+*.pfx
+*.ppk
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*signing-key
+*signing-key-encrypted
+*private-key*
+_secrets/
+.build-commit
+.env
+.env.*
