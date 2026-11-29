@@ -14,9 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
-import chat.simplex.common.ui.theme.DEFAULT_START_MODAL_WIDTH
+import chat.simplex.common.simplego.desktop.SimpleGoGate
+import chat.simplex.common.simplego.desktop.simpleGoWindowIcon
+import chat.simplex.common.simplego.desktop.simpleGoWindowTitle
 import chat.simplex.common.ui.theme.SimpleXTheme
-import chat.simplex.common.views.TerminalView
 import chat.simplex.common.views.chat.item.addPinchListener
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
@@ -86,8 +87,12 @@ fun showApp() {
 private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
   // Creates file if not exists; comes with proper defaults
   val state = getStoredWindowState()
+  // SimpleGo: the window starts maximized on every start. It stays decorated on purpose: an undecorated
+  // window in WindowPlacement.Maximized can cover the whole screen like fullscreen on Linux (compose-multiplatform
+  // issue 1553), which would hide the shell bars. The title bar is hidden by the compositor rule for this app_id.
+  // The stored geometry is only the floating size and position used after leaving the maximized state.
   val windowState: WindowState = rememberWindowState(
-    placement = WindowPlacement.Floating,
+    placement = WindowPlacement.Maximized,
     width = state.width.dp,
     height = state.height.dp,
     position = WindowPosition(state.x.dp, state.y.dp)
@@ -95,12 +100,15 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
 
   val storingJob: MutableState<Job> = remember { mutableStateOf(Job()) }
   LaunchedEffect(
+    windowState.placement,
     windowState.position.x.value,
     windowState.position.y.value,
     windowState.size.width.value,
     windowState.size.height.value
   ) {
     storingJob.value.cancel()
+    // SimpleGo: Compose reports the maximized size and position too; storing them would replace the floating geometry.
+    if (windowState.placement != WindowPlacement.Floating) return@LaunchedEffect
     storingJob.value = launch {
       delay(1000L)
       storeWindowState(
@@ -117,19 +125,21 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
   simplexWindowState.windowState = windowState
   // Reload all strings in all @Composable's after language change at runtime
   if (remember { ChatController.appPrefs.appLanguage.state }.value != "") {
-    Window(state = windowState, visible = simplexWindowState.windowVisible.value, icon = painterResource(MR.images.ic_simplego), onCloseRequest = { handleCloseRequest(closedByError) }, onKeyEvent = {
+    // SimpleGo: "Calculator" and the calculator's icon while the disguise is on
+    Window(state = windowState, visible = simplexWindowState.windowVisible.value, icon = simpleGoWindowIcon(), onCloseRequest = { handleCloseRequest(closedByError) }, onKeyEvent = {
       if (it.key == Key.Escape && it.type == KeyEventType.KeyUp) {
         simplexWindowState.backstack.lastOrNull()?.invoke() != null
       } else {
         false
       }
-    }, title = "SimpleX") {
+    }, title = simpleGoWindowTitle()) {
 //      val hardwareAccelerationDisabled = remember { listOf(GraphicsApi.SOFTWARE_FAST, GraphicsApi.SOFTWARE_COMPAT, GraphicsApi.UNKNOWN).contains(window.renderApi) }
       simplexWindowState.window = window
-      AppScreen()
+      // SimpleGo: before the first unlock only the calculator; the messenger's screens are not composed
+      SimpleGoGate { AppScreen() }
       if (simplexWindowState.openDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "SimpleGo",
           isLoad = true,
           params = simplexWindowState.openDialog.params,
           onResult = {
@@ -140,7 +150,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
 
       if (simplexWindowState.openMultipleDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "SimpleGo",
           isLoad = true,
           params = simplexWindowState.openMultipleDialog.params,
           onResult = {
@@ -151,7 +161,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
 
       if (simplexWindowState.saveDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "SimpleGo",
           isLoad = false,
           params = simplexWindowState.saveDialog.params,
           onResult = { simplexWindowState.saveDialog.onResult(it.firstOrNull()) }
@@ -198,30 +208,6 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
           }
         })
         if (desktopPlatform.isMac()) addPinchListener(window.rootPane)
-      }
-    }
-  }
-  // Reload all strings in all @Composable's after language change at runtime
-  if (remember { ChatController.appPrefs.developerTools.state }.value && remember { ChatController.appPrefs.terminalAlwaysVisible.state }.value && remember { ChatController.appPrefs.appLanguage.state }.value != "") {
-    var hiddenUntilRestart by remember { mutableStateOf(false) }
-    if (!hiddenUntilRestart) {
-      val cWindowState = rememberWindowState(placement = WindowPlacement.Floating, width = DEFAULT_START_MODAL_WIDTH * fontSizeSqrtMultiplier, height =
-      768.dp)
-      Window(state = cWindowState, onCloseRequest = { hiddenUntilRestart = true }, title = stringResource(MR.strings.chat_console)) {
-        val data = remember { ModalData() }
-        SimpleXTheme {
-          CompositionLocalProvider(LocalAppBarHandler provides data.appBarHandler) {
-            ModalView({ hiddenUntilRestart = true }) {
-              TerminalView(true)
-            }
-            ModalManager.floatingTerminal.showInView()
-            DisposableEffect(Unit) {
-              onDispose {
-                ModalManager.floatingTerminal.closeModals()
-              }
-            }
-          }
-        }
       }
     }
   }

@@ -19,9 +19,32 @@ import kotlin.math.max
 // enumeration and throws NoSuchElementException from CompoundEnumeration.nextElement.
 private val vlcFactoryLock = Any()
 private const val VLC_QUIET = "--quiet"
-internal val vlcFactory: MediaPlayerFactory by lazy { synchronized(vlcFactoryLock) { MediaPlayerFactory(VLC_QUIET) } }
+internal val vlcFactory: MediaPlayerFactory by lazy { synchronized(vlcFactoryLock) { newVlcFactory(VLC_QUIET) } }
 // No hardware acceleration - more secure for previews
-internal val vlcPreviewFactory: MediaPlayerFactory by lazy { synchronized(vlcFactoryLock) { MediaPlayerFactory("--avcodec-hw=none", VLC_QUIET) } }
+internal val vlcPreviewFactory: MediaPlayerFactory by lazy { synchronized(vlcFactoryLock) { newVlcFactory("--avcodec-hw=none", VLC_QUIET) } }
+
+// SimpleGo: VLC comes from the system packages and can be missing. vlcj then throws on the first use
+// (UnsatisfiedLinkError, later NativeLibraryMappingException): audio playback crashed the window, and
+// recording and video playback failed silently. The media entry points check this first and tell the user.
+internal val vlcAvailable: Boolean by lazy {
+  try {
+    vlcFactory
+    true
+  } catch (e: Throwable) {
+    Log.e(TAG, "VLC is not available: ${e.stackTraceToString()}")
+    false
+  }
+}
+
+internal fun vlcAvailableOrAlert(): Boolean {
+  if (!vlcAvailable) {
+    AlertManager.shared.showAlertMsg(
+      title = generalGetString(MR.strings.sx_vlc_not_found_title),
+      text = generalGetString(MR.strings.sx_vlc_not_found_text)
+    )
+  }
+  return vlcAvailable
+}
 
 actual class RecorderNative: RecorderInterface {
   private var player: MediaPlayer? = null
@@ -30,6 +53,7 @@ actual class RecorderNative: RecorderInterface {
   private var recStartedAt: Long? = null
 
   override fun start(onProgressUpdate: (position: Int?, finished: Boolean) -> Unit): String {
+    if (!vlcAvailableOrAlert()) return ""
     VideoPlayerHolder.stopAll()
     AudioPlayer.stop()
     val fileToSave = File.createTempFile(generateNewFileName("voice", "${RecorderInterface.extension}_", tmpDir), ".tmp", tmpDir)
@@ -200,6 +224,10 @@ actual object AudioPlayer: AudioPlayerInterface {
     resetOnEnd: Boolean,
     smallView: Boolean,
   ) {
+    if (!vlcAvailableOrAlert()) {
+      audioPlaying.value = false
+      return
+    }
     if (progress.value == duration.value) {
       progress.value = 0
     }
@@ -234,6 +262,7 @@ actual object AudioPlayer: AudioPlayerInterface {
   }
 
   override fun duration(unencryptedFilePath: String): Int? {
+    if (!vlcAvailable) return null
     var res: Int? = null
     try {
       val helperPlayer = AudioPlayerComponent(vlcFactory).mediaPlayer()

@@ -1,27 +1,27 @@
 package chat.simplex.common.views.usersettings
 
+import SectionDividerSpaced
 import SectionView
+import itemHPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Text
 import androidx.compose.runtime.*
-import chat.simplex.common.model.ChatController.appPrefs
+import androidx.compose.ui.Modifier
 import chat.simplex.common.model.ChatModel
-import chat.simplex.common.platform.*
-import chat.simplex.common.views.helpers.*
-import chat.simplex.res.*
-import dev.icerock.moko.resources.compose.painterResource
-import dev.icerock.moko.resources.compose.stringResource
+import chat.simplex.common.simplego.desktop.DesktopActivationKeys
+import chat.simplex.common.ui.theme.DEFAULT_PADDING_HALF
 
 @Composable
 actual fun AdvancedSettingsAppSection(
   showSettingsModal: (@Composable (ChatModel) -> Unit) -> (() -> Unit),
   withAuth: (title: String, desc: String, block: () -> Unit) -> Unit,
 ) {
-  SectionView {
-    SettingsActionItem(painterResource(MR.images.ic_code), stringResource(MR.strings.settings_developer_tools), showSettingsModal { DeveloperView(withAuth) })
-    val selectedChannel = remember { appPrefs.appUpdateChannel.state }
-    val values = AppUpdatesChannel.entries.map { it to it.text }
-    ExposedDropDownSettingRow(stringResource(MR.strings.app_check_for_updates), values, selectedChannel) {
-      appPrefs.appUpdateChannel.set(it)
-      setupUpdateChecker()
+  // SimpleGo: no developer tools on the desktop (chat console, developer options, storage view)
+  // SimpleGo: a test package says that it trusts the TEST ONLY activation key; a release build never does
+  if (DesktopActivationKeys.testKeyTrusted) {
+    SectionDividerSpaced()
+    SectionView {
+      Text("Test build: trusts the test activation key", Modifier.padding(horizontal = itemHPadding, vertical = DEFAULT_PADDING_HALF))
     }
   }
 }

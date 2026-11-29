@@ -89,6 +89,13 @@ fun AppearanceScope.AppearanceLayout(
     SectionDividerSpaced()
     DensityScaleSection()
 
+    // SimpleGo: moved here from the developer tools
+    SectionDividerSpaced()
+    SectionView {
+      val unchangedHints = remember { mutableStateOf(unchangedHintPreferences()) }
+      ResetHintsItem(unchangedHints)
+    }
+
     SectionBottomSpacer()
   }
 }
