@@ -126,6 +126,8 @@ abstract class NtfManager {
           is Format.Secret -> "..."
           is Format.Markup -> ft.format.token.previewText
           is Format.Escape -> ""
+          // SimpleGo: a link shows its type, never the link with its relay host
+          is Format.SimplexLink -> ft.format.showText ?: ft.format.linkType.description
           else -> ft.text
         }
       }

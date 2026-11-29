@@ -115,7 +115,7 @@ fun segmentDisplayText(ft: FormattedText, mentions: Map<String, CIMention>?, lin
     is Format.SimplexLink -> {
       val t = ft.format.showText
         ?: if (linkMode == SimplexLinkMode.DESCRIPTION) ft.format.linkType.description else null
-      if (t != null) "$t ${ft.format.viaHosts}" else ft.text
+      t ?: ft.text
     }
     is Format.Command -> ft.text
     is Format.Escape -> ""
@@ -396,12 +396,8 @@ fun MarkdownText (
                 else ft.format.simplexUri
               val t = ft.format.showText ?: if (linkMode == SimplexLinkMode.DESCRIPTION) ft.format.linkType.description else null
               withAnnotation(tag = "SIMPLEX_URL", annotation = link) {
-                if (t == null) {
-                  withStyle(ftStyle) { append(ft.text) }
-                } else {
-                  withStyle(ftStyle) { append("$t ") }
-                  withStyle(ftStyle.copy(fontStyle = FontStyle.Italic)) { append(ft.format.viaHosts) }
-                }
+                // SimpleGo: the description without the relay host (segmentDisplayText matches)
+                withStyle(ftStyle) { append(t ?: ft.text) }
               }
             }
             is Format.SimplexName -> append(ft.text)

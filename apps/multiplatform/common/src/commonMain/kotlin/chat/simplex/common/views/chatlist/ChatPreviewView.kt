@@ -230,12 +230,15 @@ fun ChatPreviewView(
     if (chatModelDraftChatId == chat.id && chatModelDraft != null) {
       val sp20 = with(LocalDensity.current) { 20.sp.toDp() }
       val (text: CharSequence, inlineTextContent) = remember(chatModelDraft) { chatModelDraft.message.text to messageDraft(chatModelDraft, sp20) }
-      val formattedText = null
+      // SimpleGo: a link in the draft shows its type, never the link with its relay host
+      val formattedText = remember(chatModelDraft) {
+        parseToMarkdown(chatModelDraft.message.text)?.takeIf { fts -> fts.any { it.format is Format.SimplexLink } }
+      }
       MarkdownText(
         text,
         formattedText,
         toggleSecrets = false,
-        linkMode = linkMode,
+        linkMode = SimplexLinkMode.DESCRIPTION,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         style = simpleGoStyle ?: TextStyle(
@@ -250,6 +253,15 @@ fun ChatPreviewView(
     } else if (ci?.content?.hasMsgContent != true && previewText != null) {
       if (simpleGoStyle != null) SimpleGoPreviewText(previewText.first, previewText.second)
       else Text(previewText.first, color = previewText.second)
+    } else if (
+      ci != null && showChatPreviews && simpleGoStyle != null && ci.meta.itemDeleted == null &&
+      cInfo !is ChatInfo.Group && remember(ci.formattedText) { simpleGoOneTimeLink(ci) } != null
+    ) {
+      // SimpleGo: the one-time link card in one line, with the card's link icon
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SimpleGoIconView(SimpleGoIcons.OneTimeLink, 16.dp, simpleGoPalette().gold)
+        SimpleGoPreviewText(stringResource(MR.strings.sx_one_time_link))
+      }
     } else if (ci != null && showChatPreviews) {
       val (text: CharSequence, inlineTextContent) = when {
         ci.meta.itemDeleted != null -> markedDeletedText(ci, chat.chatInfo) to null
@@ -290,7 +302,8 @@ fun ChatPreviewView(
           else -> null
         },
         toggleSecrets = false,
-        linkMode = linkMode,
+        // SimpleGo: a preview never shows a link with its relay host, whatever the link setting
+        linkMode = SimplexLinkMode.DESCRIPTION,
         senderBold = true,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

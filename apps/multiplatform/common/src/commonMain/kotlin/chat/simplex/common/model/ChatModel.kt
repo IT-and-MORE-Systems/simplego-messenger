@@ -5281,10 +5281,8 @@ sealed class Format {
     val isEmail: Boolean get() = linkUri.startsWith("mailto:")
   }
   @Serializable @SerialName("simplexLink") class SimplexLink(val showText: String?, val linkType: SimplexLinkType, val simplexUri: String, val smpHosts: List<String>): Format() {
-    val simplexLinkText: String get() =
-      "${linkType.description} $viaHosts"
-    val viaHosts: String get() =
-      "(${String.format(generalGetString(MR.strings.simplex_link_connection), smpHosts.firstOrNull() ?: "?")})"
+    // SimpleGo: the relay host of a link is never shown in the UI, so the text is the link type only
+    val simplexLinkText: String get() = linkType.description
   }
   @Serializable @SerialName("simplexName") class SimplexName(val nameInfo: SimplexNameInfo): Format()
   @Serializable @SerialName("command") class Command(val commandStr: String): Format()
@@ -5420,7 +5418,8 @@ enum class SimplexLinkType(val linkType: String) {
 
   val description: String get() = generalGetString(when (this) {
       contact -> MR.strings.simplex_link_contact
-      invitation -> MR.strings.simplex_link_invitation
+      // SimpleGo: the name of the one-time link card
+      invitation -> MR.strings.sx_one_time_link
       group -> MR.strings.simplex_link_group
       channel -> MR.strings.simplex_link_channel
       relay -> MR.strings.simplex_link_relay
