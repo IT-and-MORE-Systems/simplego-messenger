@@ -11,20 +11,30 @@ import androidx.compose.ui.input.pointer.*
 import chat.simplex.common.acquireSingleInstance
 import chat.simplex.common.installOpenUriHandler
 import chat.simplex.common.linkFromArgs
-import chat.simplex.common.model.ChatController.appPrefs
-import chat.simplex.common.model.size
 import chat.simplex.common.platform.*
 import chat.simplex.common.platform.DesktopPlatform
 import chat.simplex.common.showApp
+import chat.simplex.common.simplego.desktop.DesktopActivationKeys
+import chat.simplex.common.simplego.desktop.OwnerOnlyFiles
+import chat.simplex.common.simplego.desktop.SimpleGoBuild
 import chat.simplex.common.singleInstanceLock
 import chat.simplex.common.startShowFileWatcher
 import chat.simplex.common.views.helpers.*
-import chat.simplex.common.views.onboarding.OnboardingStage
 import kotlinx.coroutines.*
 import java.io.File
 
 fun main(args: Array<String>) {
+  // SimpleGo: owner-only folders and files from the first write on, then an earlier install corrected once
+  if (!OwnerOnlyFiles.restrictProcessUmask() && OwnerOnlyFiles.posix) Log.e(TAG, "OwnerOnlyFiles: umask not set")
+  OwnerOnlyFiles.narrow(listOf(File(desktopPlatform.configPath), dataDir, tmpDir))
+  // SimpleGo: the build flag, before anything could ask which activation keys are trusted
+  DesktopActivationKeys.configure(ActivationBuildConfig.TRUST_TEST_KEY)
+  configureSimpleGoBuild()
   try {
+    // SimpleGo: before anything can create a window, so every window of this process carries
+    // our WM_CLASS. It initializes AWT, so it stays inside the try like showApp (see below).
+    setAppWmClass()
+    markWlrootsWmNonReparenting()
     val link = linkFromArgs(args)
     if (!acquireSingleInstance(link)) return
     link?.let { chatModel.appOpenUrl.value = null to it }
@@ -37,7 +47,6 @@ fun main(args: Array<String>) {
     //System.setProperty("skiko.renderApi", "SOFTWARE")
     initHaskell()
     runMigrations()
-    setupUpdateChecker()
     initApp()
     registerLinkSchemes()
     tmpDir.deleteRecursively()
@@ -53,6 +62,10 @@ fun main(args: Array<String>) {
     throw e
   }
 }
+
+// SimpleGo: the version and the commit of the build, from the generated build config
+internal fun configureSimpleGoBuild() =
+  SimpleGoBuild.configure(ActivationBuildConfig.VERSION, ActivationBuildConfig.BUILD_COMMIT)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Suppress("UnsafeDynamicallyLoadedCode")
@@ -71,31 +84,7 @@ private fun initHaskell() {
   //discoverVlcLibs(File(File(vlcDir, "vlc"), "plugins").absolutePath)
   initHS()
 
-  platform = object: PlatformInterface {
-    @Composable
-    override fun desktopShowAppUpdateNotice() {
-      fun showNoticeIfNeeded() {
-        if (
-          !chatModel.controller.appPrefs.appUpdateNoticeShown.get()
-          && chatModel.controller.appPrefs.onboardingStage.get() == OnboardingStage.OnboardingComplete
-          && chatModel.chats.size > 3
-        ) {
-          appPrefs.appUpdateNoticeShown.set(true)
-          showAppUpdateNotice()
-        }
-      }
-      // Will show notice if chats were loaded before that moment and number of chats > 3
-      LaunchedEffect(Unit) {
-        showNoticeIfNeeded()
-      }
-      // Will show notice if chats were loaded later (a lot of chats/slow query) and number of chats > 3
-      KeyChangeEffect(chatModel.chats.size) { oldSize ->
-        if (oldSize == 0) {
-          showNoticeIfNeeded()
-        }
-      }
-    }
-  }
+  platform = object: PlatformInterface {}
 }
 
 private fun windowsLoadRequiredLibs(libsTmpDir: File, vlcDir: File) {
