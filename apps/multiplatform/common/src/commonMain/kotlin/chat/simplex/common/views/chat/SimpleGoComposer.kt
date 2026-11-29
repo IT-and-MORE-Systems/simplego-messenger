@@ -909,11 +909,12 @@ private fun GoButton(
   )
   val scale by animateFloatAsState(if (tray) 1.06f else 1f, GoSprings.press())
   val glowRadius = when {
-    recording && axis == null -> 26.dp
+    // While recording the glow stays inside the field with the halo (Sendeknopf.dc.html)
+    recording && axis == null -> 8.dp
     canSend && !recLike -> 18.dp
     else -> 14.dp
   }
-  val glowAlpha = if (recording && axis == null) 0.6f else 0.3f
+  val glowAlpha = if (recording && axis == null) 0.45f else 0.3f
   val extDp = with(d) { stretch.value.toDp() }
   val out = if (axis == 'y') (stretch.value / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) else 0f
   val innY = if (axis == 'y') ((stretch.value - with(d) { 30.dp.toPx() }) / with(d) { 60.dp.toPx() }).coerceIn(0f, 1f) else 0f
@@ -995,7 +996,10 @@ private fun GoButton(
   }
 }
 
-/** The halo of a running recording: a gold ring that grows to 1.8 and fades, every 1.3 s. */
+/**
+ * The halo of a running recording (`.rec-halo`): a gold ring that grows from 44 dp to exactly 52 dp,
+ * the height of the field, and fades from 0.7 to 0, every 1.3 s. It stays inside the field.
+ */
 @Composable
 private fun GoHalo(modifier: Modifier) {
   val t = rememberInfiniteTransition()
@@ -1003,7 +1007,7 @@ private fun GoHalo(modifier: Modifier) {
   Box(
     modifier
       .size(44.dp)
-      .graphicsLayer { val s = 1f + 0.8f * p; scaleX = s; scaleY = s; alpha = 0.6f * (1f - p) }
+      .graphicsLayer { val s = 1f + (52f / 44f - 1f) * p; scaleX = s; scaleY = s; alpha = 0.7f * (1f - p) }
       .border(2.dp, GoColors.GoldB, CircleShape)
   )
 }
