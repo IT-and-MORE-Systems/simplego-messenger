@@ -35,6 +35,7 @@ import chat.simplex.common.views.helpers.ModalManager.Companion.fromStartToEndTr
 import chat.simplex.common.views.localauth.VerticalDivider
 import chat.simplex.common.views.newchat.*
 import chat.simplex.common.views.onboarding.*
+import chat.simplex.common.views.remote.LAPTOP_LINK_ENABLED
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
@@ -153,6 +154,8 @@ fun MainScreen() {
         }
       }
       remember { chatModel.chatDbEncrypted }.value == null || localUserCreated == null -> SplashView()
+      // SimpleGo: on the desktop the activation replaces upstream's first-start steps
+      SimpleGoFirstStart.isShown() -> SimpleGoFirstStart.view()
       onboarding == OnboardingStage.OnboardingComplete -> {
         Box {
           showAdvertiseLAAlert = true
@@ -162,8 +165,11 @@ fun MainScreen() {
               userPickerState.value = AnimatedViewState.VISIBLE
             }
           }
+          val simpleGoMain = SimpleGoMainWindow.view
           if (appPlatform.isAndroid) {
             AndroidScreen(userPickerState)
+          } else if (simpleGoMain != null) {
+            simpleGoMain()
           } else {
             DesktopScreen(userPickerState)
           }
@@ -186,7 +192,7 @@ fun MainScreen() {
               OnboardingStage.OnboardingComplete -> {}
               OnboardingStage.Step1_SimpleXInfo -> SimpleXInfo(chatModel, onboarding = true)
               OnboardingStage.Step2_CreateProfile -> CreateFirstProfile(chatModel) {}
-              OnboardingStage.LinkAMobile -> LinkAMobile()
+              OnboardingStage.LinkAMobile -> if (LAPTOP_LINK_ENABLED) LinkAMobile() else SimpleXInfo(chatModel, onboarding = true)
               OnboardingStage.Step2_5_SetupDatabasePassphrase -> SetupDatabasePassphrase(chatModel)
               OnboardingStage.Step3_ChooseServerOperators,
               OnboardingStage.Step3_CreateSimpleXAddress,
@@ -250,7 +256,9 @@ fun MainScreen() {
 }
 
 @Composable
-private fun DesktopOnboarding(onboarding: OnboardingStage, chatModel: ChatModel) {
+private fun DesktopOnboarding(stage: OnboardingStage, chatModel: ChatModel) {
+  // SimpleGo: the pairing screen starts a listener on the local network, so it is only shown with the laptop link on
+  val onboarding = if (stage == OnboardingStage.LinkAMobile && !LAPTOP_LINK_ENABLED) OnboardingStage.Step1_SimpleXInfo else stage
   if (onboarding == OnboardingStage.LinkAMobile) {
     LinkAMobile()
     ModalManager.fullscreen.showInView()

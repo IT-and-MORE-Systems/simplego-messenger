@@ -1,7 +1,6 @@
 package chat.simplex.common.views.usersettings
 
 import SectionBottomSpacer
-import SectionDividerSpaced
 import SectionView
 import itemHPadding
 import androidx.compose.foundation.layout.Column
@@ -47,11 +46,7 @@ fun VersionInfoView(
         }
       }
     }
-    // SimpleGo: no developer tools section on Android, so no divider before it
-    if (!appPlatform.isAndroid) {
-      SectionDividerSpaced()
-    }
-
+    // SimpleGo: the app section draws its own divider, so the divider only appears when a section follows
     AdvancedSettingsAppSection(showSettingsModal, withAuth)
     SectionBottomSpacer()
   }

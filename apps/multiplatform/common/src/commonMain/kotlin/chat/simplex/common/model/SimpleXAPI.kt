@@ -590,14 +590,15 @@ object ChatController {
         Log.d(TAG, "startChat: running")
       }
       apiStartChat()
-      // SimpleGo: exactly the built-in servers before anything else can use a connection;
-      // without them the chat stops again
+      // SimpleGo: the configured servers and network before anything else can use a connection;
+      // without them the chat stops again. The desktop's activation flow shows its own failed apply,
+      // so only the Android app shows the server check message.
       val serversInUse = SimpleGoChatStart.serversInUse()
-      SimpleGoServerCheck.checked(serversInUse)
+      if (appPlatform.isAndroid) SimpleGoServerCheck.checked(serversInUse)
       if (!serversInUse) {
         apiStopChat()
         chatModel.chatRunning.value = false
-        Log.e(TAG, "startChat: stopped, the built-in servers are not in use")
+        Log.e(TAG, "startChat: stopped, the configured servers are not in use")
         return
       }
       turnOffGroupInvitationAutoAccept(chatModel, users)
