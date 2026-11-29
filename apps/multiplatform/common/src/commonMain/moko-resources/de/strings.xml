@@ -1421,7 +1421,7 @@
     <string name="developer_options_section">Optionen für Entwickler</string>
     <string name="group_member_status_unknown">unbekannter Gruppenmitglieds-Status</string>
     <string name="clear_note_folder_warning">Es werden alle Nachrichten gelöscht. Dies kann nicht rückgängig gemacht werden!</string>
-    <string name="clear_note_folder_question">Private Notizen entfernen?</string>
+    <string name="clear_note_folder_question">Tresor leeren?</string>
     <string name="rcv_group_event_member_blocked">hat %s blockiert</string>
     <string name="rcv_group_event_member_unblocked">hat %s freigegeben</string>
     <string name="snd_group_event_member_blocked">Sie haben %s blockiert</string>
@@ -1439,7 +1439,7 @@
     <string name="blocked_by_admin_items_description">%d Nachrichten wurden vom Administrator blockiert</string>
     <string name="error_blocking_member_for_all">Fehler beim Blockieren des Mitglieds für Alle</string>
     <string name="error_creating_message">Fehler beim Erstellen der Nachricht</string>
-    <string name="error_deleting_note_folder">Fehler beim Löschen der privaten Notizen</string>
+    <string name="error_deleting_note_folder">Fehler beim Leeren des Tresors</string>
     <string name="profile_update_event_contact_name_changed">Der Kontaktname wurde von %1$s auf %2$s geändert</string>
     <string name="profile_update_event_member_name_changed">Der Mitgliedsname von %1$s wurde auf %2$s geändert</string>
     <string name="profile_update_event_set_new_address">Es wurde eine neue Kontaktadresse festgelegt</string>
@@ -1447,7 +1447,7 @@
     <string name="profile_update_event_updated_profile">Das Profil wurde aktualisiert</string>
     <string name="profile_update_event_removed_picture">Das Profil-Bild wurde entfernt</string>
     <string name="profile_update_event_removed_address">Die Kontaktadresse wurde entfernt</string>
-    <string name="note_folder_local_display_name">Private Notizen</string>
+    <string name="note_folder_local_display_name">Tresor</string>
     <string name="database_migration_in_progress">Momentan wird eine Datenbank-Migration durchgeführt. \nDies kann einige Minuten andauern.</string>
     <string name="message_too_large">Die Nachricht ist zu lang</string>
     <string name="welcome_message_is_too_long">Die Begrüßungsmeldung ist zu lang</string>
@@ -1994,7 +1994,7 @@
     <string name="chat_list_add_list">Liste hinzufügen</string>
     <string name="add_to_list">Zur Liste hinzufügen</string>
     <string name="open_with_app">Mit %s öffnen</string>
-    <string name="chat_list_notes">Anmerkungen</string>
+    <string name="chat_list_notes">Tresor</string>
     <string name="change_order_chat_list_menu_action">Anordnung ändern</string>
     <string name="change_list">Liste ändern</string>
     <string name="error_creating_report">Fehler beim Erstellen der Meldung</string>
@@ -2779,7 +2779,7 @@
     <string name="sx_chats_filter">Filter</string>
     <string name="sx_chats_filter_all">Alle</string>
     <string name="sx_chats_filter_contacts">Kontakte</string>
-    <string name="sx_chats_filter_data">Daten</string>
+    <string name="sx_chats_filter_data">Tresor</string>
     <string name="sx_vault">Tresor</string>
     <string name="sx_vault_preview">Ihre Dateien und Notizen, nur auf diesem Gerät</string>
     <!-- SimpleGo: GO-Knopf -->

@@ -88,7 +88,7 @@
   <string name="e2ee_info_pq_short">This chat is protected by quantum resistant end-to-end encryption.</string>
 
   <!-- NoteFolder - ChatModel.kt -->
-  <string name="note_folder_local_display_name">Private notes</string>
+  <string name="note_folder_local_display_name">Vault</string>
 
   <!-- PendingContactConnection - ChatModel.kt -->
   <string name="connection_local_display_name">connection %1$d</string>
@@ -214,7 +214,7 @@
   <string name="sender_may_have_deleted_the_connection_request">The sender deleted the connection request.</string>
   <string name="error_deleting_contact">Error deleting contact</string>
   <string name="error_deleting_group">Error deleting group</string>
-  <string name="error_deleting_note_folder">Error deleting private notes</string>
+  <string name="error_deleting_note_folder">Error clearing the vault</string>
   <string name="error_deleting_contact_request">Error deleting contact request</string>
   <string name="error_deleting_message">Error deleting message</string>
   <string name="error_deleting_pending_contact_connection">Error deleting pending contact connection</string>
@@ -508,7 +508,7 @@
   <string name="chat_list_groups">Groups</string>
   <string name="chat_list_channels">Channels</string>
   <string name="chat_list_businesses">Businesses</string>
-  <string name="chat_list_notes">Notes</string>
+  <string name="chat_list_notes">Vault</string>
   <string name="chat_list_group_reports">Reports</string>
   <string name="notification_group_report">Report: %s</string>
   <string name="chat_list_all">All</string>
@@ -816,7 +816,7 @@
 
   <!-- Clear Chat - ChatListNavLinkView.kt -->
   <string name="clear_chat_question">Clear chat?</string>
-  <string name="clear_note_folder_question">Clear private notes?</string>
+  <string name="clear_note_folder_question">Clear the vault?</string>
   <string name="clear_chat_warning">All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you.</string>
   <string name="clear_note_folder_warning">All messages will be deleted - this cannot be undone!</string>
   <string name="clear_verb">Clear</string>
@@ -3008,7 +3008,7 @@
   <string name="sx_chats_filter">Filter</string>
   <string name="sx_chats_filter_all">All</string>
   <string name="sx_chats_filter_contacts">Contacts</string>
-  <string name="sx_chats_filter_data">Data</string>
+  <string name="sx_chats_filter_data">Vault</string>
   <string name="sx_vault">Vault</string>
   <string name="sx_vault_preview">Your files and notes, only on this device</string>
   <!-- SimpleGo: GO button -->
