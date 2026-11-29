@@ -27,7 +27,10 @@ fun CIChatFeatureView(
   revealed: State<Boolean>,
   showMenu: MutableState<Boolean>,
 ) {
-  val merged = if (!revealed.value) mergedFeatures(chatsCtx, chatItem, chatInfo) else emptyList()
+  // SimpleGo: calls are not part of the app, so the calls feature is never shown (no phone icon)
+  val calls = feature == ChatFeature.Calls
+  val merged = if (!revealed.value) mergedFeatures(chatsCtx, chatItem, chatInfo, single = calls) else emptyList()
+  if (calls && (revealed.value || merged == null)) return
   Box(
     Modifier
       .combinedClickable(
@@ -76,23 +79,35 @@ private fun Feature.toFeatureInfo(color: Color, param: Int?, type: String): Feat
   )
 
 @Composable
-private fun mergedFeatures(chatsCtx: ChatModel.ChatsContext, chatItem: ChatItem, chatInfo: ChatInfo): List<FeatureInfo>? {
+private fun mergedFeatures(chatsCtx: ChatModel.ChatsContext, chatItem: ChatItem, chatInfo: ChatInfo, single: Boolean = false): List<FeatureInfo>? {
   val fs: ArrayList<FeatureInfo> = arrayListOf()
   val icons: MutableSet<PainterBox> = mutableSetOf()
   val reversedChatItems = chatsCtx.chatItems.value.asReversed()
   var i = getChatItemIndexOrNull(chatItem, reversedChatItems)
   if (i != null) {
     while (i < reversedChatItems.size) {
-      val f = featureInfo(reversedChatItems[i], chatInfo) ?: break
-      if (!icons.contains(f.icon)) {
+      val ci = reversedChatItems[i]
+      val f = featureInfo(ci, chatInfo) ?: break
+      // SimpleGo: the calls feature is skipped in the merged icons
+      if (!isCallsFeature(ci) && !icons.contains(f.icon)) {
         fs.add(0, f)
         icons.add(f.icon)
       }
       i++
     }
   }
-  return if (fs.size > 1) fs else null
+  // A calls item that heads a group still shows the other features, even if there is only one
+  return if (fs.size > 1 || (single && fs.isNotEmpty())) fs else null
 }
+
+private fun isCallsFeature(ci: ChatItem): Boolean =
+  when (val c = ci.content) {
+    is CIContent.RcvChatFeature -> c.feature == ChatFeature.Calls
+    is CIContent.SndChatFeature -> c.feature == ChatFeature.Calls
+    is CIContent.SndChatPreference -> c.feature == ChatFeature.Calls
+    is CIContent.RcvChatFeatureRejected -> c.feature == ChatFeature.Calls
+    else -> false
+  }
 
 @Composable
 private fun featureInfo(ci: ChatItem, chatInfo: ChatInfo): FeatureInfo? =

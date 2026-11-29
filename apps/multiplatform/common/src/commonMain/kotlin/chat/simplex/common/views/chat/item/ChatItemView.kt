@@ -872,9 +872,12 @@ fun ChatItemView(
                   MsgContentItemDropdownMenu()
                 }
                 is CIContent.RcvChatPreference -> {
-                  val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
-                  CIFeaturePreferenceView(cItem, ct, c.feature, c.allowed, acceptFeature)
-                  DeleteItemMenu()
+                  // SimpleGo: calls are not part of the app, so a contact's calls offer is not shown
+                  if (c.feature != ChatFeature.Calls) {
+                    val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
+                    CIFeaturePreferenceView(cItem, ct, c.feature, c.allowed, acceptFeature)
+                    DeleteItemMenu()
+                  }
                 }
                 is CIContent.SndChatPreference -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
