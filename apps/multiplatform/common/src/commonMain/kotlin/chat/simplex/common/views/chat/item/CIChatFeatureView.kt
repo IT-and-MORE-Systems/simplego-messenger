@@ -100,11 +100,13 @@ private fun mergedFeatures(chatsCtx: ChatModel.ChatsContext, chatItem: ChatItem,
   return if (fs.size > 1 || (single && fs.isNotEmpty())) fs else null
 }
 
-private fun isCallsFeature(ci: ChatItem): Boolean =
+/** SimpleGo: an item about the calls feature, which the app never shows. */
+fun isCallsFeature(ci: ChatItem): Boolean =
   when (val c = ci.content) {
     is CIContent.RcvChatFeature -> c.feature == ChatFeature.Calls
     is CIContent.SndChatFeature -> c.feature == ChatFeature.Calls
     is CIContent.SndChatPreference -> c.feature == ChatFeature.Calls
+    is CIContent.RcvChatPreference -> c.feature == ChatFeature.Calls
     is CIContent.RcvChatFeatureRejected -> c.feature == ChatFeature.Calls
     else -> false
   }

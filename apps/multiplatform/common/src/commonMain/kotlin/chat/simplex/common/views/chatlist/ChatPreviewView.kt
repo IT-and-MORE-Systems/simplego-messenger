@@ -265,6 +265,11 @@ fun ChatPreviewView(
     } else if (ci != null && showChatPreviews) {
       val (text: CharSequence, inlineTextContent) = when {
         ci.meta.itemDeleted != null -> markedDeletedText(ci, chat.chatInfo) to null
+        // SimpleGo: calls are not part of the app; a calls item shows the chat's encryption instead
+        isCallsFeature(ci) -> {
+          val pq = (cInfo as? ChatInfo.Direct)?.contact?.activeConn?.connPQEnabled
+          CIContent.directE2EEInfoStr(E2EEInfo(pqEnabled = pq)) to null
+        }
         ci.content.msgContent is MsgContent.MCChat -> {
           val chatLink = (ci.content.msgContent as MsgContent.MCChat).chatLink
           val descr = chatLink.shortDescription?.let { "\n$it" } ?: ""
@@ -274,6 +279,7 @@ fun ChatPreviewView(
       }
       val formattedText: List<FormattedText>? = when {
         ci.meta.itemDeleted != null -> null
+        isCallsFeature(ci) -> null
         ci.content.msgContent is MsgContent.MCChat -> null
         else -> ci.formattedText
       }
