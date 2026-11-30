@@ -702,13 +702,6 @@ fun ChatItemView(
               }
             }
 
-            @Composable fun CallItem(status: CICallStatus, duration: Int) {
-              CompositionLocalProvider(LocalBubbleLayout provides false) {
-                CICallItemView(cItem, status, duration, showTimestamp = showTimestamp, cInfo.timedMessagesTTL)
-              }
-              DeleteItemMenu()
-            }
-
             fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
               val (count, ns) = chatModel.getConnectedMemberNames(chatItem, reversedChatItems)
               val members = when {
@@ -815,8 +808,9 @@ fun ChatItemView(
                 is CIContent.RcvMsgContent -> ContentItem()
                 is CIContent.SndDeleted -> LegacyDeletedItem()
                 is CIContent.RcvDeleted -> LegacyDeletedItem()
-                is CIContent.SndCall -> CallItem(c.status, c.duration)
-                is CIContent.RcvCall -> CallItem(c.status, c.duration)
+                // SimpleGo: calls are not part of the app, so call history items are not shown (no call icon)
+                is CIContent.SndCall -> {}
+                is CIContent.RcvCall -> {}
                 is CIContent.RcvIntegrityError -> {
                   IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
                   DeleteItemMenu()
