@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.SimpleGoPreferences
 import chat.simplex.common.platform.ntfManager
 import chat.simplex.common.platform.TAG
 import chat.simplex.common.platform.rememberLauncherForResult
@@ -42,9 +43,7 @@ import chat.simplex.common.ui.theme.SimpleGoOnGold
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 
-// The name of the existing preferences file. It is not renamed: phones that update in
-// place would lose the settings stored under it.
-private const val PREFS = "sentinelx"
+private const val PREFS = SimpleGoPreferences.FILE
 private const val PREF_ASKED = "notificationsPermissionAsked"
 
 // A result faster than this came without a system dialog: Android no longer asks

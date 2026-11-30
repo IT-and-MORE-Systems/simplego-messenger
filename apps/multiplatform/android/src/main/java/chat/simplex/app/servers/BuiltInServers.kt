@@ -4,6 +4,7 @@ import android.content.Context
 import chat.simplex.app.TAG
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.SimpleGoPreferences
 import chat.simplex.common.platform.androidAppContext
 import chat.simplex.common.platform.chatModel
 import kotlinx.coroutines.sync.Mutex
@@ -36,9 +37,7 @@ object BuiltInServers {
   // XFTP servers keep its default there
   private val XFTP_ROLES = ServerRolesOverride(storage = true)
 
-  // The name of the existing preferences file. It is not renamed: phones that update in
-  // place would lose the settings stored under it.
-  internal const val PREFS = "sentinelx"
+  internal const val PREFS = SimpleGoPreferences.FILE
   private const val PREF_HASH = "builtInServersHash"
 
   private val mutex = Mutex()

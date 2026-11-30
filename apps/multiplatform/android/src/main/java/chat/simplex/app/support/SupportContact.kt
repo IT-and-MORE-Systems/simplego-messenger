@@ -6,6 +6,7 @@ import chat.simplex.app.servers.BuiltInSecrets
 import chat.simplex.app.servers.BuiltInServers
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.SimpleGoPreferences
 import chat.simplex.common.platform.androidAppContext
 import chat.simplex.common.platform.chatModel
 import kotlinx.coroutines.*
@@ -21,9 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * console ([SimpleGoApi]).
  */
 object SupportContact {
-  // The name of the existing preferences file. It is not renamed: phones that update in
-  // place would lose the settings stored under it.
-  private const val PREFS = "sentinelx"
+  private const val PREFS = SimpleGoPreferences.FILE
   private const val PREF_SENT = "supportRequestSent"
   private const val PREF_CONN_ID = "supportConnectionId"
   private const val PREF_ALIAS_SET = "supportAliasSet"
@@ -38,7 +37,6 @@ object SupportContact {
   fun ensureRequested() {
     val p = prefs()
     if (p.contains(PREF_CONN_ID)) SimpleGoSupport.pendingConnectionId.value = p.getLong(PREF_CONN_ID, 0)
-    renameOldName(if (p.contains(PREF_CONN_ID)) p.getLong(PREF_CONN_ID, 0) else null)
     if (p.getBoolean(PREF_SENT, false) && p.getBoolean(PREF_ALIAS_SET, false)) return
     if (!running.compareAndSet(false, true)) return
     CoroutineScope(Dispatchers.Default).launch {
@@ -51,27 +49,6 @@ object SupportContact {
       } finally {
         running.set(false)
       }
-    }
-  }
-
-  // Earlier installs stored the old local name for the support: renamed once, without any UI, and
-  // the log names neither the contact nor its address
-  private fun renameOldName(supportConnId: Long?) {
-    CoroutineScope(Dispatchers.Default).launch {
-      if (chatModel.chatRunning.value != true) return@launch
-      val chats = withContext(Dispatchers.Main) { chatModel.chats.value.map { it.chatInfo } }
-      val renamed = when (val target = SimpleGoSupport.oldNameTarget(chats, supportConnId)) {
-        is SimpleGoSupport.OldNameTarget.Connection ->
-          SimpleGoApi.setConnectionAlias(target.connId, SimpleGoSupport.LOCAL_NAME)?.also {
-            withContext(Dispatchers.Main) { chatModel.chatsContext.updateContactConnection(null, it) }
-          } != null
-        is SimpleGoSupport.OldNameTarget.Contact ->
-          SimpleGoApi.setContactAlias(target.contactId, SimpleGoSupport.LOCAL_NAME)?.also {
-            withContext(Dispatchers.Main) { chatModel.chatsContext.updateContact(null, it) }
-          } != null
-        null -> false
-      }
-      Log.i(TAG, "SupportContact: renamed: ${if (renamed) 1 else 0}")
     }
   }
 
