@@ -2,6 +2,7 @@ package chat.simplex.app.servers
 
 import android.content.Context
 import chat.simplex.app.TAG
+import chat.simplex.app.unlock.ImportedActivation
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.SimpleGoPreferences
@@ -12,9 +13,12 @@ import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 
 /**
- * The servers built into the APK (from the secret files at build time, [BuiltInSecrets]) are
- * the only servers of the profile: every preset operator (SimpleX Chat, Flux) is off with all
- * its servers and chat relays, our servers are the only enabled custom servers, every SMP
+ * The servers of the activation are the only servers of the profile: the servers of the
+ * imported activation file ([ImportedActivation]), or, after a code-only activation, the servers
+ * built into the APK (from the secret files at build time, [BuiltInSecrets]). A stored import that
+ * cannot be read never falls back to the built-in servers: the chat does not start then. In
+ * the profile every preset operator (SimpleX Chat, Flux) is off with all its servers and chat
+ * relays, our servers are the only enabled custom servers, every SMP
  * server for storage and proxy, every XFTP server for storage. No operator conditions are
  * accepted. Everything goes through the existing core commands (get, validate, set user
  * servers), sent without the chat console ([SimpleGoApi]).
@@ -29,8 +33,17 @@ import java.security.MessageDigest
 object BuiltInServers {
   data class Server(val protocol: ServerProtocol, val address: String)
 
-  val servers: List<Server> =
+  private val builtIn: List<Server> by lazy {
     BuiltInSecrets.SMP.map { Server(ServerProtocol.SMP, it) } + BuiltInSecrets.XFTP.map { Server(ServerProtocol.XFTP, it) }
+  }
+
+  /** The servers in force now; null if the stored import cannot be read. */
+  fun servers(): List<Server>? = when (val s = ImportedActivation.source(androidAppContext)) {
+    is ImportedActivation.Source.BuiltIn -> builtIn
+    is ImportedActivation.Source.Unreadable -> null
+    is ImportedActivation.Source.Imported ->
+      s.config.smp.map { Server(ServerProtocol.SMP, it) } + s.config.xftp.map { Server(ServerProtocol.XFTP, it) }
+  }
 
   private val SMP_ROLES = ServerRolesOverride(storage = true, proxy = true, names = false)
   // The core also requires the proxy role for XFTP (validateUserServers, USEProxyMissing), so the
@@ -45,22 +58,23 @@ object BuiltInServers {
   private fun prefs() = androidAppContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   /**
-   * Checks that exactly the built-in servers are in use and applies them again if not; true if
+   * Checks that exactly the servers of the activation are in use and applies them again if not; true if
    * they are in use. Called on every start of the chat (SimpleGoChatStart), right after the core
    * started, and before the support request. Logs only the result.
    */
   suspend fun ensureApplied(): Boolean = mutex.withLock {
+    val servers = servers()
     val userId = chatModel.currentUser.value?.userId
     val current = userId?.let { SimpleGoApi.getUserServers(it) }
-    if (current == null) {
+    if (servers == null || current == null) {
       logResult("failed")
       return@withLock false
     }
-    if (!BuiltInServerRules.mustApply(prefs().getString(PREF_HASH, null), BuiltInServerRules.hash(servers), isApplied(current))) {
+    if (!BuiltInServerRules.mustApply(prefs().getString(PREF_HASH, null), BuiltInServerRules.hash(servers), isApplied(current, servers))) {
       logResult("ok")
       return@withLock true
     }
-    val applied = applyLocked()
+    val applied = applyLocked(servers)
     logResult(if (applied) "reapplied" else "failed")
     applied
   }
@@ -70,10 +84,10 @@ object BuiltInServers {
     android.util.Log.i(TAG, "BuiltInServers: $result")
   }
 
-  private suspend fun applyLocked(): Boolean {
+  private suspend fun applyLocked(servers: List<Server>): Boolean {
     val userId = chatModel.currentUser.value?.userId ?: return false
     val current = SimpleGoApi.getUserServers(userId) ?: return false
-    val target = target(current)
+    val target = target(current, servers)
     val (errors, _) = SimpleGoApi.validateServers(userId, target) ?: return false
     if (errors.isNotEmpty()) {
       Log.e(TAG, "BuiltInServers: validation errors ${errors.map { it.javaClass.simpleName }}")
@@ -82,7 +96,7 @@ object BuiltInServers {
     if (!SimpleGoApi.setUserServers(userId, target)) return false
     // Read back: exactly our servers, the operators off
     val after = SimpleGoApi.getUserServers(userId) ?: return false
-    if (!isApplied(after)) return false
+    if (!isApplied(after, servers)) return false
     prefs().edit().putString(PREF_HASH, BuiltInServerRules.hash(servers)).apply()
     ChatController.getServerOperators(null)?.let { chatModel.conditions.value = it }
     return true
@@ -97,11 +111,11 @@ object BuiltInServers {
 
   private fun roles(protocol: ServerProtocol) = if (protocol == ServerProtocol.SMP) SMP_ROLES else XFTP_ROLES
 
-  private fun wanted(): Set<Triple<ServerProtocol, String, ServerRolesOverride>> =
+  private fun wanted(servers: List<Server>): Set<Triple<ServerProtocol, String, ServerRolesOverride>> =
     servers.map { Triple(it.protocol, key(it.address), roles(it.protocol)) }.toSet()
 
-  /** Exactly the built-in servers are in use: no operator, no other server, no chat relay. */
-  private fun isApplied(current: List<UserOperatorServers>): Boolean {
+  /** Exactly [servers] are in use: no operator, no other server, no chat relay. */
+  private fun isApplied(current: List<UserOperatorServers>, servers: List<Server>): Boolean {
     if (current.any { it.operator?.enabled == true }) return false
     val inUse = current.filter { it.operator == null }
     if (inUse.any { g -> g.chatRelays.any { it.enabled && !it.deleted } }) return false
@@ -109,10 +123,10 @@ object BuiltInServers {
       g.smpServers.filter { it.enabled && !it.deleted }.map { Triple(ServerProtocol.SMP, key(it.server), it.roles) } +
         g.xftpServers.filter { it.enabled && !it.deleted }.map { Triple(ServerProtocol.XFTP, key(it.server), it.roles) }
     }
-    return active.size == servers.size && active.toSet() == wanted()
+    return active.size == servers.size && active.toSet() == wanted(servers)
   }
 
-  private fun target(current: List<UserOperatorServers>): List<UserOperatorServers> {
+  private fun target(current: List<UserOperatorServers>, servers: List<Server>): List<UserOperatorServers> {
     val operators = current.filter { it.operator != null }.map { g ->
       g.copy(
         operator = g.operator?.copy(enabled = false),
@@ -123,14 +137,14 @@ object BuiltInServers {
     }
     val custom = current.firstOrNull { it.operator == null } ?: UserOperatorServers(operator = null, smpServers = emptyList(), xftpServers = emptyList())
     return operators + custom.copy(
-      smpServers = customServers(custom.smpServers, ServerProtocol.SMP),
-      xftpServers = customServers(custom.xftpServers, ServerProtocol.XFTP),
+      smpServers = customServers(custom.smpServers, ServerProtocol.SMP, servers),
+      xftpServers = customServers(custom.xftpServers, ServerProtocol.XFTP, servers),
       chatRelays = custom.chatRelays.map { it.copy(enabled = false) }
     )
   }
 
   // Our servers enabled with their roles, every other custom server deleted, preset servers off
-  private fun customServers(existing: List<UserServer>, protocol: ServerProtocol): List<UserServer> {
+  private fun customServers(existing: List<UserServer>, protocol: ServerProtocol, servers: List<Server>): List<UserServer> {
     val ours = servers.filter { it.protocol == protocol }
     val ourKeys = ours.map { key(it.address) }.toSet()
     val kept = mutableSetOf<String>()

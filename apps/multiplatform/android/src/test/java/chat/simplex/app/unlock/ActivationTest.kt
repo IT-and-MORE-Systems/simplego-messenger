@@ -77,10 +77,10 @@ class ActivationTest {
     val store = activationStore()
     var setupDone = false
     val commands = ActivationCommands(store) { setupDone }
-    assertEquals(mapOf("activation" to "no", "setup" to "open"), commands.status())
+    assertEquals(mapOf("activation" to "no", "setup" to "open", "support_optional" to "yes"), commands.status())
 
     assertEquals(ActivationCommands.OK, commands.activate("482917x305186"))
-    assertEquals(mapOf("activation" to "yes", "setup" to "open"), commands.status())
+    assertEquals(mapOf("activation" to "yes", "setup" to "open", "support_optional" to "yes"), commands.status())
     assertTrue(store.verify("482917*305186"))
 
     // A second call replaces a mistyped code
@@ -92,7 +92,7 @@ class ActivationTest {
     setupDone = true
     assertEquals(ActivationCommands.ERROR_SETUP_DONE, commands.activate("111111+222222"))
     assertFalse(store.verify("111111+222222"))
-    assertEquals(mapOf("activation" to "yes", "setup" to "done"), commands.status())
+    assertEquals(mapOf("activation" to "yes", "setup" to "done", "support_optional" to "yes"), commands.status())
   }
 
   @Test

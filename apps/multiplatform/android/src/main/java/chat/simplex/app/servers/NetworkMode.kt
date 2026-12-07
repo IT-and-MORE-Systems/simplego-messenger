@@ -10,8 +10,9 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The network mode of the phone. Phones have one mode today, [TOR_REQUIRED]: every connection
  * goes through Orbot's SOCKS proxy at 127.0.0.1:9050, only onion hosts are used, and private
- * routing is used only for servers that are not ours (upstream's mode "unknown"). The
- * activation import will set the mode later (request 38) through [NetworkModeStore.set].
+ * routing is used only for servers that are not ours (upstream's mode "unknown"). An
+ * activation file sets the mode at its import ([NetworkModeStore.set]); the phone takes only
+ * files with this mode until the other modes have their backend.
  */
 enum class NetworkMode(val value: String) {
   TOR_REQUIRED("tor_required");
@@ -35,9 +36,14 @@ object NetworkModeStore {
 
   fun get(): NetworkMode? = NetworkMode.of(prefs().getString(PREF_MODE, NetworkMode.DEFAULT.value))
 
-  /** For the activation import. */
-  fun set(mode: NetworkMode) {
-    prefs().edit().putString(PREF_MODE, mode.value).apply()
+  /**
+   * For the activation import, which may run in the provider before the app's own start, so
+   * with its own [context]; written at once.
+   */
+  fun set(context: Context, mode: NetworkMode) {
+    if (!context.getSharedPreferences(BuiltInServers.PREFS, Context.MODE_PRIVATE).edit().putString(PREF_MODE, mode.value).commit()) {
+      throw IllegalStateException("the network mode could not be stored")
+    }
   }
 }
 
