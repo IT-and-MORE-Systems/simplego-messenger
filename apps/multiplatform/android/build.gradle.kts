@@ -79,10 +79,13 @@ android {
             // Also staging, which starts from debug
             buildConfigField("boolean", "SIMPLEGO_ALLOW_SCREEN_CAPTURE", "$simplegoAllowScreenCapture")
             buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"${simplegoFailServerCheck.value}\"")
+            // The TEST ONLY activation key is trusted by the test builds only (simplego.build.ActivationKeys)
+            buildConfigField("String", "SIMPLEGO_ACTIVATION_KEYS", "\"${simplego.build.ActivationKeys.field(simplego.build.ActivationKeys.testBuild())}\"")
         }
         release {
             buildConfigField("boolean", "SIMPLEGO_ALLOW_SCREEN_CAPTURE", "false")
             buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"off\"")
+            buildConfigField("String", "SIMPLEGO_ACTIVATION_KEYS", "\"${simplego.build.ActivationKeys.field(simplego.build.ActivationKeys.RELEASE)}\"")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -215,6 +218,7 @@ gradle.taskGraph.whenReady {
     try {
         simplego.build.ScreenCapture.checkRelease(simplegoAllowScreenCapture, buildsRelease)
         simplego.build.FailServerCheck.checkRelease(simplegoFailServerCheck, buildsRelease)
+        if (buildsRelease) simplego.build.ActivationKeys.checkRelease(simplego.build.ActivationKeys.RELEASE)
     } catch (e: IllegalStateException) {
         throw GradleException(e.message ?: "", e)
     }
