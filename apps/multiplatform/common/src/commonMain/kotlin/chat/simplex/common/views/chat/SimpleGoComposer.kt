@@ -31,7 +31,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.CryptoFile
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
@@ -443,6 +445,8 @@ fun SimpleGoComposer(
         GoFieldArea(mode, leavingUp, knob, field, amps, elapsedMs, voicePath, onWaveTap = { toReview() })
         GoSlideText(mode, knob, redPhase)
         GoRedTrack(knob, armed, redPhase, composerWidth)
+        // The recording glow of GO: drawn inside the pill's clip, so it never leaves the field
+        if (mode == GoMode.REC && axis == null && redPhase == null && !goHidden) GoRecGlow(pulse.value)
       }
     }
     // GO, outside the pill's clip: it stretches upward to lock and becomes the knob of the slide
@@ -504,7 +508,8 @@ fun SimpleGoComposer(
 
 // Tray
 
-private class GoTile(val icon: SimpleGoIcon, val label: StringResource, val option: AttachmentOption?)
+// oneLine: the label stays on one line (the link tile: "One-time link" is one line on the canvas, Sendeknopf.dc.html)
+private class GoTile(val icon: SimpleGoIcon, val label: StringResource, val option: AttachmentOption?, val oneLine: Boolean = false)
 
 @Composable
 private fun BoxScope.GoTray(open: Boolean, access: SimpleGoComposerAccess, pick: (AttachmentOption) -> Unit, sendLink: () -> Unit) {
@@ -513,7 +518,7 @@ private fun BoxScope.GoTray(open: Boolean, access: SimpleGoComposerAccess, pick:
       GoTile(SimpleGoIcons.Gallery, MR.strings.sx_chat_tray_gallery, AttachmentOption.GalleryMedia),
       GoTile(SimpleGoIcons.Camera, MR.strings.sx_chat_tray_camera, AttachmentOption.CameraPhoto),
       GoTile(SimpleGoIcons.File, MR.strings.sx_chat_tray_file, AttachmentOption.File),
-      GoTile(SimpleGoIcons.OneTimeLink, MR.strings.sx_one_time_link, null),
+      GoTile(SimpleGoIcons.OneTimeLink, MR.strings.sx_one_time_link, null, oneLine = true),
     )
   }
   val scope = rememberCoroutineScope()
@@ -565,7 +570,15 @@ private fun GoTrayTile(tile: GoTile, index: Int, open: Boolean, enabled: Boolean
     verticalArrangement = Arrangement.spacedBy(7.dp)
   ) {
     GoRing(42.dp) { GlowingLineIcon(tile.icon, 20.dp, GoColors.GoldLight) }
-    Text(label, style = simpleGoTextStyle(12.5f, GoColors.TileText, FontWeight.Medium, lineHeight = 15f / 12.5f, align = TextAlign.Center), maxLines = 2)
+    // A one-line label gets a slightly tighter letter spacing (-0.4 sp), so "One-time link" fits the tile without wrapping
+    Text(
+      label,
+      style = simpleGoTextStyle(
+        12.5f, GoColors.TileText, FontWeight.Medium, lineHeight = 15f / 12.5f, align = TextAlign.Center,
+        letterSpacing = if (tile.oneLine) (-0.4f).sp else TextUnit.Unspecified
+      ),
+      maxLines = if (tile.oneLine) 1 else 2
+    )
   }
 }
 
@@ -908,13 +921,13 @@ private fun GoButton(
     tween(220, easing = GoEase)
   )
   val scale by animateFloatAsState(if (tray) 1.06f else 1f, GoSprings.press())
+  // While recording at rest the glow is drawn by GoRecGlow inside the field's clip
+  val inField = recording && axis == null
   val glowRadius = when {
-    // While recording the glow stays inside the field with the halo (Sendeknopf.dc.html)
-    recording && axis == null -> 8.dp
     canSend && !recLike -> 18.dp
     else -> 14.dp
   }
-  val glowAlpha = if (recording && axis == null) 0.45f else 0.3f
+  val glowAlpha = 0.3f
   val extDp = with(d) { stretch.value.toDp() }
   val out = if (axis == 'y') (stretch.value / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) else 0f
   val innY = if (axis == 'y') ((stretch.value - with(d) { 30.dp.toPx() }) / with(d) { 60.dp.toPx() }).coerceIn(0f, 1f) else 0f
@@ -933,7 +946,7 @@ private fun GoButton(
       Modifier
         .matchParentSize()
         .graphicsLayer { val s = scale * pulse; scaleX = s; scaleY = s }
-        .simpleGoGlow(glowRadius, GoColors.GoldB.copy(alpha = glowAlpha), pill)
+        .then(if (inField) Modifier else Modifier.simpleGoGlow(glowRadius, GoColors.GoldB.copy(alpha = glowAlpha), pill))
         .clip(pill)
         .drawBehind {
           drawRect(ringGradient(size))
@@ -994,6 +1007,22 @@ private fun GoButton(
       }
     }
   }
+}
+
+/**
+ * The glow of GO while recording (8 dp at 45 %, `Sendeknopf.dc.html`). It is drawn in the field, inside the
+ * pill's clip, so the glow fades out at the field edge. [pulse] is GO's press scale. The same 44 dp cap as GO.
+ */
+@Composable
+private fun BoxScope.GoRecGlow(pulse: Float) {
+  Box(
+    Modifier
+      .align(Alignment.BottomEnd)
+      .padding(end = 4.dp, bottom = 4.dp)
+      .size(44.dp)
+      .graphicsLayer { scaleX = pulse; scaleY = pulse }
+      .simpleGoGlow(8.dp, GoColors.GoldB.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+  )
 }
 
 /**
