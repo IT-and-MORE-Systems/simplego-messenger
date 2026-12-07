@@ -27,9 +27,45 @@ val simplegoFailServerCheck = simplego.build.FailServerCheck.parse(
     simplegoLocalProperties.getProperty(simplego.build.FailServerCheck.KEY)
 )
 
+// Release signing: simplego.releaseSigning of local.properties names a properties file outside the
+// repository with storeFile, storePassword, keyAlias and keyPassword. Gradle reads it; nothing about
+// the key is in the repository. Without it every release build fails (checked below), so a release
+// apk is never built unsigned.
+val simplegoReleaseSigningPath: String? =
+    simplegoLocalProperties.getProperty("simplego.releaseSigning")?.trim()?.takeIf { it.isNotEmpty() }
+val simplegoReleaseSigning: Properties? = simplegoReleaseSigningPath?.let { path ->
+    val file = File(path)
+    if (file.isFile) Properties().apply { file.inputStream().use { load(it) } } else null
+}
+fun simplegoCheckReleaseSigning() {
+    if (simplegoReleaseSigningPath == null) {
+        throw GradleException("simplego.releaseSigning is not set in local.properties; a release apk must be signed, set it to the path of the release keystore.properties")
+    }
+    val props = simplegoReleaseSigning
+        ?: throw GradleException("simplego.releaseSigning points to a file that does not exist: $simplegoReleaseSigningPath")
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword").forEach { key ->
+        if (props.getProperty(key).isNullOrBlank()) throw GradleException("The release signing file $simplegoReleaseSigningPath has no $key")
+    }
+    if (!File(props.getProperty("storeFile")).isFile) {
+        throw GradleException("The release keystore named in $simplegoReleaseSigningPath does not exist")
+    }
+}
+
 android {
     compileSdk = 36
 
+    signingConfigs {
+        simplegoReleaseSigning?.let { props ->
+            create("release") {
+                storeFile = File(props.getProperty("storeFile") ?: "")
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
     defaultConfig {
         applicationId = simplegoApplicationId
         namespace = "chat.simplex.app"
@@ -86,6 +122,7 @@ android {
             buildConfigField("boolean", "SIMPLEGO_ALLOW_SCREEN_CAPTURE", "false")
             buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"off\"")
             buildConfigField("String", "SIMPLEGO_ACTIVATION_KEYS", "\"${simplego.build.ActivationKeys.field(simplego.build.ActivationKeys.RELEASE)}\"")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -219,6 +256,7 @@ gradle.taskGraph.whenReady {
         simplego.build.ScreenCapture.checkRelease(simplegoAllowScreenCapture, buildsRelease)
         simplego.build.FailServerCheck.checkRelease(simplegoFailServerCheck, buildsRelease)
         if (buildsRelease) simplego.build.ActivationKeys.checkRelease(simplego.build.ActivationKeys.RELEASE)
+        if (buildsRelease) simplegoCheckReleaseSigning()
     } catch (e: IllegalStateException) {
         throw GradleException(e.message ?: "", e)
     }
