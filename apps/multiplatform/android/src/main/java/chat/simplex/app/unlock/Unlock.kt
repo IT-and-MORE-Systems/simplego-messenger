@@ -80,7 +80,7 @@ object Unlock {
 
   fun install(app: Application) {
     store = UnlockCodeStore(File(app.noBackupFilesDir, UNLOCK_CODE_FILE), KeystoreRecordCipher(app))
-    hook = UnlockHook(app, store, Activation.store(app), ::openMessenger, ::startSetup, ::setupCodeEntered, ::returnToSetup)
+    hook = UnlockHook(app, store, Activation.store(app), ::openMessenger, ::startSetup, ::setupCodeEntered, ::returnToSetup, ::startFileSetup)
     FormulaHook.Registry.set(hook)
     app.registerActivityLifecycleCallbacks(object : ActivityCallbacks() {
       override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
@@ -163,6 +163,15 @@ object Unlock {
   /** The activation code and "=" were typed in the calculator: the setup assistant starts. */
   private fun startSetup(activity: Activity) {
     SetupSession.start()
+    activity.startActivity(Intent(activity, SetupActivity::class.java))
+  }
+
+  /**
+   * The activation code and "=" on an app that is not activated yet: the setup assistant starts
+   * in file mode and keeps [code] in memory only (self-installation).
+   */
+  private fun startFileSetup(activity: Activity, code: String) {
+    SetupSession.startFile(code)
     activity.startActivity(Intent(activity, SetupActivity::class.java))
   }
 

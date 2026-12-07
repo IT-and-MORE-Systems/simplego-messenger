@@ -3,6 +3,8 @@ package chat.simplex.app.setup
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import chat.simplex.app.unlock.Activation
+import chat.simplex.app.unlock.ImportProblem
+import chat.simplex.common.simplego.activation.VerifiedActivationFile
 import chat.simplex.common.simplego.unlock.CalculatorCode
 import kotlinx.coroutines.*
 
@@ -13,7 +15,7 @@ import kotlinx.coroutines.*
  * setup then starts again from the activation code.
  */
 object SetupSession {
-  enum class Page { WELCOME, PROTECTION, NAME, CODE, WEAK_CODE, MISMATCH, ACTIVATION_CODE, WORKING, NOTIFICATIONS, FINISH, ERROR }
+  enum class Page { FILE, FILE_CODE, WELCOME, PROTECTION, NAME, CODE, WEAK_CODE, MISMATCH, ACTIVATION_CODE, WORKING, NOTIFICATIONS, FINISH, ERROR }
 
   /** The calculator in setup mode: which entry of the personal code it asks for. */
   enum class CalculatorStep { NONE, SET, CONFIRM }
@@ -42,9 +44,50 @@ object SetupSession {
   // The profile and the unlock code are stored; from here the setup counts as done
   var committed = false
 
+  /**
+   * File mode (self-installation): the app is not activated yet and the activation code was typed
+   * in the calculator. The assistant asks for the activation file first ([Page.FILE]) and tries
+   * that code on it; the code is kept here in memory only, until the file is imported or the
+   * setup is left.
+   */
+  var fileMode = false
+    private set
+
+  private var fileCode: String? = null
+
+  /** The chosen file after its signature check, for another try with a typed code. */
+  var verifiedFile: VerifiedActivationFile? = null
+
+  /** Why the last file or code was not taken, shown on the file pages. */
+  val fileProblem = mutableStateOf<ImportProblem?>(null)
+
+  /** True when the file could not be read at all. */
+  val fileUnreadable = mutableStateOf(false)
+
   fun start() {
     clear()
     active = true
+  }
+
+  fun startFile(code: String) {
+    clear()
+    active = true
+    fileMode = true
+    fileCode = code
+    page.value = Page.FILE
+  }
+
+  /** The activation code from the calculator, for the first try on the chosen file. */
+  fun fileCode(): String? = fileCode
+
+  /** The file was imported: the setup continues as after an activation with the code. */
+  fun fileImported() {
+    fileMode = false
+    fileCode = null
+    verifiedFile = null
+    fileProblem.value = null
+    fileUnreadable.value = false
+    page.value = Page.WELCOME
   }
 
   fun clear() {
@@ -57,6 +100,11 @@ object SetupSession {
     firstCheck?.cancel()
     firstCheck = null
     committed = false
+    fileMode = false
+    fileCode = null
+    verifiedFile = null
+    fileProblem.value = null
+    fileUnreadable.value = false
   }
 
   /**

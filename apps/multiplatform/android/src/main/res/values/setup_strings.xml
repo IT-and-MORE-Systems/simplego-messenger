@@ -6,6 +6,19 @@
     <string name="setup_continue">Continue</string>
     <string name="setup_try_again">Try again</string>
 
+    <string name="setup_file_title">Activation file</string>
+    <string name="setup_file_text">Choose the activation file for this phone.</string>
+    <string name="setup_file_button">Choose file</string>
+    <string name="setup_file_not_issued">This file was not issued by IT &amp; MORE Systems.</string>
+    <string name="setup_file_newer_app">This file needs a newer version of the app.</string>
+    <string name="setup_file_desktop">This file is for the desktop app.</string>
+    <string name="setup_file_unusable">This file cannot be used to activate this app.</string>
+    <string name="setup_file_not_stored">The activation could not be saved. Please try again.</string>
+    <string name="setup_file_unreadable">The file could not be read.</string>
+    <string name="setup_file_code_title">Activation code</string>
+    <string name="setup_file_code_text">Type the code from your activation card.</string>
+    <string name="setup_file_wrong_code">The code does not match this file.</string>
+
     <string name="setup_welcome_title">Welcome</string>
     <string name="setup_welcome_text">Your secure messenger will be ready in a few minutes.</string>
     <string name="setup_welcome_button">Let\'s go</string>

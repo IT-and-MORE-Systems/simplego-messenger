@@ -27,7 +27,9 @@ import java.util.concurrent.Future
  *   match opens the messenger.
  * - No unlock code, but an activation record (stored at delivery): a formula in the
  *   activation code format is checked against it; a match starts the setup assistant.
- * - Neither: the calculator only calculates.
+ * - Neither (not activated yet, self-installation): "=" with a formula in the activation code
+ *   format starts the setup assistant in file mode with that code, in memory only; it is tried
+ *   on the activation file the customer chooses there. Every other formula is calculated.
  * - Setup mode (the assistant asks for the personal code): "=" with a formula in the unlock
  *   code format hands it to the assistant without evaluating it; no check runs then.
  * - Code change mode (the calculator of the code change of the settings, [CodeChange]): every
@@ -46,7 +48,8 @@ class UnlockHook(
   private val onUnlocked: (Activity) -> Unit,
   private val onActivated: (Activity) -> Unit,
   private val onSetupCode: (Activity, String) -> Unit,
-  private val onSetupCancelled: () -> Unit
+  private val onSetupCancelled: () -> Unit,
+  private val onFileSetup: (Activity, String) -> Unit
 ) : FormulaHook {
   private val executor: ExecutorService = Executors.newSingleThreadExecutor { r ->
     Thread(r, "formula").apply { isDaemon = true }
@@ -102,6 +105,11 @@ class UnlockHook(
       onSetupCode(activity, code)
       return FormulaHook.CONSUMED
     }
+    if (isFileSetupCode(code)) {
+      clear()
+      onFileSetup(activity, code)
+      return FormulaHook.CONSUMED
+    }
     val target = target(code) ?: return FormulaHook.EVALUATE
     if (code != candidate || target !== candidateStore) check(code, target)
     return when (result) {
@@ -136,6 +144,10 @@ class UnlockHook(
     setupDisplay.update(activity, header, footer, display, SetupSession.calculatorStep, SetupCode.strength(code), changeMode)
     RecentsPreview.update(activity)
   }
+
+  /** Not activated and not set up: an activation code opens the file mode of the setup. */
+  private fun isFileSetupCode(code: String): Boolean =
+    !store.hasCode() && !activation.hasCode() && CalculatorCode.isActivationCode(code)
 
   /** Drops a check in progress and a pending "=", for example when the messenger is locked. */
   fun clear() {

@@ -6,6 +6,19 @@
     <string name="setup_continue">Weiter</string>
     <string name="setup_try_again">Erneut versuchen</string>
 
+    <string name="setup_file_title">Aktivierungsdatei</string>
+    <string name="setup_file_text">Wählen Sie die Aktivierungsdatei für dieses Telefon.</string>
+    <string name="setup_file_button">Datei auswählen</string>
+    <string name="setup_file_not_issued">Diese Datei wurde nicht von IT &amp; MORE Systems ausgestellt.</string>
+    <string name="setup_file_newer_app">Diese Datei braucht eine neuere Version der App.</string>
+    <string name="setup_file_desktop">Diese Datei ist für die Desktop-App bestimmt.</string>
+    <string name="setup_file_unusable">Mit dieser Datei kann diese App nicht aktiviert werden.</string>
+    <string name="setup_file_not_stored">Die Aktivierung konnte nicht gespeichert werden. Bitte versuchen Sie es noch einmal.</string>
+    <string name="setup_file_unreadable">Die Datei konnte nicht gelesen werden.</string>
+    <string name="setup_file_code_title">Aktivierungscode</string>
+    <string name="setup_file_code_text">Geben Sie den Code Ihrer Aktivierungskarte ein.</string>
+    <string name="setup_file_wrong_code">Der Code passt nicht zu dieser Datei.</string>
+
     <string name="setup_welcome_title">Willkommen</string>
     <string name="setup_welcome_text">In wenigen Minuten ist Ihr sicherer Messenger bereit.</string>
     <string name="setup_welcome_button">Los geht\'s</string>

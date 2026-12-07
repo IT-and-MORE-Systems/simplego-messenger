@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -20,12 +21,17 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -33,9 +39,12 @@ import chat.simplex.app.R
 import chat.simplex.app.TAG
 import chat.simplex.app.setup.SetupSession.CalculatorStep
 import chat.simplex.app.setup.SetupSession.Page
+import chat.simplex.app.unlock.ImportProblem
 import chat.simplex.app.unlock.ScreenCapture
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.rememberLauncherForResult
+import chat.simplex.common.simplego.unlock.CalculatorCode
 import chat.simplex.common.ui.theme.SimpleGoWordmark
 import chat.simplex.common.views.mkValidName
 import kotlinx.coroutines.launch
@@ -168,6 +177,9 @@ private fun SetupView(
 
   fun back() {
     SetupSession.page.value = when (page) {
+      // File mode: cancel returns to the calculator and forgets the code
+      Page.FILE -> return leave()
+      Page.FILE_CODE -> Page.FILE
       Page.WELCOME -> return leave()
       Page.PROTECTION -> Page.WELCOME
       Page.NAME -> Page.PROTECTION
@@ -182,6 +194,8 @@ private fun SetupView(
   BackHandler { back() }
 
   when (page) {
+    Page.FILE -> FilePage(leave)
+    Page.FILE_CODE -> FileCodePage(::back)
     Page.WELCOME -> WelcomePage()
     Page.PROTECTION -> ProtectionPage(::back)
     Page.NAME -> NamePage(::back)
@@ -215,6 +229,121 @@ private fun SetupView(
       primary = setupString(R.string.setup_try_again),
       onPrimary = commit
     )
+  }
+}
+
+/**
+ * File mode, first page: the activation file. "Choose file" opens the system picker for any
+ * file (the content is checked, not the name); a refused file shows why, here.
+ */
+@Composable
+private fun FilePage(leave: () -> Unit) {
+  val context = LocalContext.current.applicationContext
+  val picker = rememberLauncherForResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) SetupFile.chosen(context, uri)
+  }
+  val message = when {
+    SetupSession.fileUnreadable.value -> R.string.setup_file_unreadable
+    else -> when (SetupSession.fileProblem.value) {
+      null, ImportProblem.WRONG_CODE -> null
+      ImportProblem.NOT_ISSUED -> R.string.setup_file_not_issued
+      ImportProblem.DESKTOP_FILE -> R.string.setup_file_desktop
+      ImportProblem.NEEDS_NEWER_APP -> R.string.setup_file_newer_app
+      ImportProblem.UNUSABLE -> R.string.setup_file_unusable
+      ImportProblem.NOT_STORED -> R.string.setup_file_not_stored
+    }
+  }
+  SetupScreen(
+    primary = setupString(R.string.setup_file_button),
+    onPrimary = { picker.launch(arrayOf("*/*")) },
+    gap = 28.dp
+  ) {
+    CircleTile(SetupIcons.File, 88.dp, 40.dp)
+    TitleBlock(setupString(R.string.setup_file_title), setupString(R.string.setup_file_text), 30, 10.dp)
+    if (message != null) {
+      Text(setupString(message), style = setupTextStyle(15, SetupColors.Warning, lineHeight = 1.4f))
+    }
+    SecondaryPill(setupString(R.string.setup_close), leave)
+  }
+}
+
+/**
+ * File mode, after a wrong code: the activation code typed again, shown as on the code page
+ * (two six-digit numbers around the operator), with the input mapping of the format (x and *,
+ * : and / are the same). No counter and no lockout; the delay after a wrong code is the import's.
+ */
+@Composable
+private fun FileCodePage(back: () -> Unit) {
+  val context = LocalContext.current.applicationContext
+  var code by remember { mutableStateOf("") }
+  val valid = CalculatorCode.isActivationCode(code)
+  val submit = {
+    if (valid) {
+      val typed = code
+      code = ""
+      SetupSession.fileProblem.value = null
+      SetupFile.tryCode(context, typed)
+    }
+  }
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(Unit) { focus.requestFocus() }
+  SetupScreen(
+    primary = setupString(R.string.setup_continue),
+    onPrimary = submit,
+    primaryEnabled = valid,
+    onBack = back,
+    gap = 24.dp
+  ) {
+    TitleBlock(setupString(R.string.setup_file_code_title), setupString(R.string.setup_file_code_text), 30, 8.dp)
+    if (SetupSession.fileProblem.value == ImportProblem.WRONG_CODE) {
+      Text(setupString(R.string.setup_file_wrong_code), style = setupTextStyle(15, SetupColors.Warning, lineHeight = 1.4f))
+    }
+    BasicTextField(
+      value = code,
+      onValueChange = { typed -> FileCodeInput.accept(typed)?.let { code = it } },
+      singleLine = true,
+      // The gold border of the next tile is the cursor; the field itself draws none
+      cursorBrush = SolidColor(Color.Transparent),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+      keyboardActions = KeyboardActions(onDone = { submit() }),
+      modifier = Modifier.focusRequester(focus),
+      decorationBox = { inner ->
+        Column(
+          Modifier
+            .background(SetupColors.Card, RoundedCornerShape(20.dp))
+            .padding(horizontal = 18.dp, vertical = 20.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+          val (first, op, second) = FileCodeInput.parts(code)
+          CodeTiles(first, active = op == null)
+          ExampleOperator(op?.let(FileCodeInput::shown) ?: " ")
+          CodeTiles(second, active = op != null)
+          // The field itself stays invisible: the tiles show what was typed
+          Box(Modifier.size(1.dp)) { inner() }
+        }
+      }
+    )
+  }
+}
+
+/** Six digit tiles; the next empty tile of the [active] number has a gold border. */
+@Composable
+private fun CodeTiles(digits: String, active: Boolean) {
+  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (i in 0 until 6) {
+      val shape = RoundedCornerShape(10.dp)
+      val next = active && i == digits.length
+      Box(
+        Modifier
+          .size(34.dp, 42.dp)
+          .background(SetupColors.DigitTile, shape)
+          .then(if (next) Modifier.border(1.5.dp, SetupColors.Gold, shape) else Modifier),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(digits.getOrNull(i)?.toString() ?: "", style = setupTextStyle(21, SetupColors.Text, FontWeight.Medium))
+      }
+    }
   }
 }
 
