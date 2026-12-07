@@ -1,8 +1,8 @@
 package chat.simplex.common.simplego.activation
 
 // SimpleGo activation and update files (.sxact), format version 1. The specification is the
-// format document of the Admin app (activation-file-format.md, version 1 with the amendments of
-// 2026-11-19 23:10); section numbers in this package refer to it.
+// format document of the Admin app (activation-file-format.md, version 1 with the amendments up to
+// section 12.4 of 2026-11-27 and section 13 of 2026-12-01); section numbers in this package refer to it.
 //
 // The core is pure Kotlin on the JVM, shared by Android and the desktop: no platform API, no UI,
 // no files, no preferences, no chat core and no logging. Codes, keys, passwords and plaintext are

@@ -2,6 +2,8 @@ package chat.simplex.common.simplego.activation
 
 import chat.simplex.common.simplego.activation.ActivationHostsTest.Companion.ONION_SMP
 import chat.simplex.common.simplego.activation.ActivationHostsTest.Companion.ONION_XFTP
+import chat.simplex.common.simplego.activation.ActivationPayloadTest.Companion.FP_SMP
+import chat.simplex.common.simplego.activation.ActivationPayloadTest.Companion.FP_XFTP
 import chat.simplex.common.simplego.activation.ActivationPayloadTest.Companion.UPDATE_KEY_HEX
 import chat.simplex.common.simplego.activation.ActivationPayloadTest.Companion.sample
 import chat.simplex.common.simplego.activation.ActivationPayloadTest.Companion.servers
@@ -75,15 +77,15 @@ class ActivationUpdateTest {
     return AppliedConfiguration(mode, listOf(smp), listOf(xftp), support)
   }
 
-  private fun payload(mode: NetworkMode, smp: List<String>? = null, xftp: List<String>? = null, support: String? = null): ActivationPayload {
+  private fun payload(mode: NetworkMode, smp: List<String>? = null, xftp: List<String>? = null, support: String? = null, noSupport: Boolean = false): ActivationPayload {
     val (s, x, sup) = servers(mode)
     val json = updateJson(mode = mode)
       .with("servers", buildJsonObject {
         putJsonArray("smp") { (smp ?: listOf(s)).forEach { add(it) } }
         putJsonArray("xftp") { (xftp ?: listOf(x)).forEach { add(it) } }
       })
-      .with("support_address", JsonPrimitive(support ?: sup))
-    return ActivationPayload.parse(json.toString().toByteArray(), ActivationFileKind.UPDATE)
+      .with("support_address", if (noSupport) null else JsonPrimitive(support ?: sup))
+    return RawPayload.parse(json.toString().toByteArray(), ActivationFileKind.UPDATE).finish()
   }
 
   @Test
@@ -97,13 +99,13 @@ class ActivationUpdateTest {
   @Test
   fun summaryOfServersShowsHostsOnly() {
     val (smp, xftp, _) = servers(NetworkMode.TOR_REQUIRED)
-    val second = "smp://TEST-ONLY-FINGERPRINT-SMP2:TEST-ONLY-PASSWORD-2@smp-b.example.invalid,$ONION_SMP:5223"
+    val second = "smp://$FP_XFTP:TEST-ONLY-PASSWORD-2@smp-b.example.invalid,$ONION_SMP:5223"
     val added = summariseUpdate(stored(), payload(NetworkMode.TOR_REQUIRED, smp = listOf(smp, second)))
     assertEquals(listOf(ServerHosts("smp", listOf("smp-b.example.invalid", ONION_SMP))), added.serversAdded)
     assertTrue(added.serversRemoved.isEmpty())
     assertTrue(added.hasChanges)
 
-    val newXftp = "xftp://TEST-ONLY-FINGERPRINT-XFTP:TEST-ONLY-PASSWORD@$ONION_SMP"
+    val newXftp = "xftp://$FP_XFTP:TEST-ONLY-PASSWORD@$ONION_SMP"
     val replaced = summariseUpdate(stored(), payload(NetworkMode.TOR_REQUIRED, xftp = listOf(newXftp)))
     assertEquals(listOf(ServerHosts("xftp", listOf(ONION_SMP))), replaced.serversAdded)
     assertEquals(listOf(ServerHosts("xftp", listOf(ONION_XFTP))), replaced.serversRemoved)
@@ -114,7 +116,8 @@ class ActivationUpdateTest {
     assertEquals(password.serversAdded.map { it.hosts }, password.serversRemoved.map { it.hosts })
     for (text in listOf(password.toString(), added.toString(), replaced.toString())) {
       assertNotContains(text, "PASSWORD")
-      assertNotContains(text, "FINGERPRINT")
+      assertNotContains(text, FP_SMP)
+      assertNotContains(text, FP_XFTP)
     }
   }
 
@@ -122,8 +125,18 @@ class ActivationUpdateTest {
   fun summaryOfTheSupportAddress() {
     val changed = summariseUpdate(stored(), payload(NetworkMode.TOR_REQUIRED, support = supportAddress(ActivationHostsTest.ONION_REFERENCE)))
     assertTrue(changed.supportAddressChanged)
+    assertEquals(SupportAddressChange.REPLACED, changed.supportAddressChange)
     assertTrue(changed.hasChanges)
     assertNotContains(changed.toString(), ActivationHostsTest.ONION_REFERENCE)
+    // section 13: an update without a support address removes the contact, one with it adds it
+    val removed = summariseUpdate(stored(), payload(NetworkMode.TOR_REQUIRED, noSupport = true))
+    assertEquals(SupportAddressChange.REMOVED, removed.supportAddressChange)
+    assertTrue(removed.supportAddressRemoved)
+    assertTrue(removed.hasChanges)
+    val none = AppliedConfiguration(NetworkMode.TOR_REQUIRED, stored().smpServers, stored().xftpServers, null)
+    assertEquals(SupportAddressChange.ADDED, summariseUpdate(none, payload(NetworkMode.TOR_REQUIRED)).supportAddressChange)
+    assertEquals(SupportAddressChange.UNCHANGED, summariseUpdate(none, payload(NetworkMode.TOR_REQUIRED, noSupport = true)).supportAddressChange)
+    assertContains(none.toString(), "support address none")
   }
 
   @Test

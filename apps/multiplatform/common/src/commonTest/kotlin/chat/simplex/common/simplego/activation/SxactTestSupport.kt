@@ -26,6 +26,8 @@ object SxactVectors {
     val lastSequence: Long,
     val updateKeyHex: String,
     val updateKeyIdHex: String,
+    val features: JsonObject?,
+    val featuresProfile: String?,
   )
 
   class Vector(
@@ -38,6 +40,9 @@ object SxactVectors {
     val expectedPayload: JsonObject?,
     val installation: Installation?,
     val trustedPublicKeyHex: String,
+    val expectedFeaturesProfile: String?,
+    val expectedFeaturesFixed: String?,
+    val expectedSupportContact: String?,
   ) {
     val bytes: ByteArray get() = resource(file)
     val trustedKeys: List<TrustedActivationKey> get() = listOf(TrustedActivationKey.fromHex(trustedPublicKeyHex, "test"))
@@ -65,9 +70,14 @@ object SxactVectors {
             lastSequence = it.getValue("last_sequence").jsonPrimitive.long,
             updateKeyHex = it.getValue("update_key_hex").jsonPrimitive.content,
             updateKeyIdHex = it.getValue("update_key_id_hex").jsonPrimitive.content,
+            features = it["features"] as? JsonObject,
+            featuresProfile = (it["features_profile"] as? JsonPrimitive)?.content,
           )
         },
         trustedPublicKeyHex = str("trusted_public_key_hex")!!,
+        expectedFeaturesProfile = str("expected_features_profile"),
+        expectedFeaturesFixed = str("expected_features_fixed"),
+        expectedSupportContact = str("expected_support_contact"),
       )
     }
   }
