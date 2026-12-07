@@ -38,6 +38,7 @@ internal object DesktopSecurity {
   private var modeApplied by mutableStateOf<Boolean?>(null)
   private var supportRequestedAt by mutableStateOf<String?>(null)
   private var supportConnectionId by mutableStateOf<Long?>(null)
+  private var hasSupport by mutableStateOf(true)
   /** The addresses the last test checked, in the order of [ConnectionTestState.serverResults]. */
   var testedServers by mutableStateOf<List<String>>(emptyList())
     private set
@@ -74,7 +75,7 @@ internal object DesktopSecurity {
       m == NetworkMode.TOR_OPTIONAL && choice == TorOptionalChoice.TOR -> ModeTile.TOR_CHANGEABLE
       else -> ModeTile.DIRECT
     }
-    val support = if (m == null) null else SupportState.of(supportRequestedAt, supportConnectionId) { id ->
+    val support = if (m == null) null else SupportState.of(hasSupport, supportRequestedAt, supportConnectionId) { id ->
       chatModel.chatsContext.chats.value.mapNotNull { (it.chatInfo as? ChatInfo.Direct)?.contact }.firstOrNull { it.activeConn?.connId == id }?.ready
     }
     return SecurityTiles(tor, server, reachable, total, modeTile, support)
@@ -120,6 +121,7 @@ internal object DesktopSecurity {
       viaTor = ConnectionPageModel.viaTor(r.networkMode, r.torOptionalChoice)
       supportRequestedAt = r.supportRequestedAt
       supportConnectionId = r.supportConnectionId
+      hasSupport = r.configuration.supportAddress != null
       return Snapshot(r.networkMode, r.torOptionalChoice, r.configuration.smpServers + r.configuration.xftpServers)
     } finally {
       r.wipe()

@@ -125,12 +125,15 @@ class ConnectionPageTest {
 
   @Test
   fun theSupportState() {
-    assertEquals(SupportState.NOT_SENT, SupportState.of(null, null) { null })
-    assertEquals(SupportState.NOT_SENT, SupportState.of(null, 5L) { true })
-    assertEquals(SupportState.PENDING, SupportState.of("2026-11-21T12:00:00Z", null) { true }, "the connection is not known yet")
-    assertEquals(SupportState.PENDING, SupportState.of("2026-11-21T12:00:00Z", 5L) { null }, "still a pending request")
-    assertEquals(SupportState.PENDING, SupportState.of("2026-11-21T12:00:00Z", 5L) { false }, "a contact that is not connected yet")
-    assertEquals(SupportState.CONNECTED, SupportState.of("2026-11-21T12:00:00Z", 5L) { if (it == 5L) true else null })
+    assertEquals(SupportState.NOT_SENT, SupportState.of(true, null, null) { null })
+    assertEquals(SupportState.NOT_SENT, SupportState.of(true, null, 5L) { true })
+    assertEquals(SupportState.PENDING, SupportState.of(true, "2026-11-21T12:00:00Z", null) { true }, "the connection is not known yet")
+    assertEquals(SupportState.PENDING, SupportState.of(true, "2026-11-21T12:00:00Z", 5L) { null }, "still a pending request")
+    assertEquals(SupportState.PENDING, SupportState.of(true, "2026-11-21T12:00:00Z", 5L) { false }, "a contact that is not connected yet")
+    assertEquals(SupportState.CONNECTED, SupportState.of(true, "2026-11-21T12:00:00Z", 5L) { if (it == 5L) true else null })
+    // format section 13: a file without a support address, no support contact
+    assertEquals(SupportState.NONE, SupportState.of(false, null, null) { true })
+    assertEquals(SupportState.NONE, SupportState.of(false, "2026-11-21T12:00:00Z", 5L) { true })
   }
 
   @Test

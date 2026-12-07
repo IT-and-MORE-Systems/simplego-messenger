@@ -100,7 +100,7 @@ object DesktopFirstStart {
       val prefs = ChatController.appPrefs
       if (prefs.onboardingStage.get() != OnboardingStage.OnboardingComplete) prefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
       conditionsNoticeShown()
-      if (record.supportRequestedAt == null) {
+      if (record.supportRequestedAt == null && record.configuration.supportAddress != null) {
         scope.launch(Dispatchers.Default) {
           SupportRequest(store, CoreSupportContact(userId), { Clock.System.now().toString() }, { Log.i(TAG, it) }).ensureRequested()
         }
@@ -229,10 +229,19 @@ object DesktopFirstStart {
 
     override fun protectionOn(): Boolean = DesktopDisguise.hasCode()
 
+    override fun hasSupport(): Boolean {
+      val r = readRecord() ?: return false
+      return try {
+        r.configuration.supportAddress != null
+      } finally {
+        r.wipe()
+      }
+    }
+
     override fun supportConnected(): Boolean {
       val r = readRecord() ?: return false
       return try {
-        SupportState.of(r.supportRequestedAt, r.supportConnectionId, ::supportContactReady) == SupportState.CONNECTED
+        SupportState.of(r.configuration.supportAddress != null, r.supportRequestedAt, r.supportConnectionId, ::supportContactReady) == SupportState.CONNECTED
       } finally {
         r.wipe()
       }

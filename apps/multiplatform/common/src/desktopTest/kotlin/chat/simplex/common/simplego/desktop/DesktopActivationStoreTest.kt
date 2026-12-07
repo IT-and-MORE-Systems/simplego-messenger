@@ -211,7 +211,7 @@ class DesktopActivationStoreTest {
     val payload = desktopActivation()
     val record = ActivationRecord.fromActivation(payload)
     val text = record.toString() + record.configuration.toString() + record.installation().toString()
-    for (secret in listOf(payload.updateKey()!!.toHex(), "TEST-ONLY-PASSWORD", payload.smpServers.single(), payload.supportAddress)) {
+    for (secret in listOf(payload.updateKey()!!.toHex(), "TEST-ONLY-PASSWORD", payload.smpServers.single(), payload.supportAddress!!)) {
       assertNotContains(text, secret)
     }
   }

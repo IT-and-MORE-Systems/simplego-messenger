@@ -71,8 +71,10 @@ class SupportRequest(
           }
           return null
         }
+        // A file without a support address: no support contact, nothing to send (format section 13).
+        val address = record.configuration.supportAddress ?: return null
         val attempt = try {
-          core.requestContact(record.configuration.supportAddress)
+          core.requestContact(address)
         } catch (e: Exception) {
           SupportAttempt(SupportOutcome.FAILED)
         }

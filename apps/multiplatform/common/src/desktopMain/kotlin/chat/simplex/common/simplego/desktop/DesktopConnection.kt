@@ -16,6 +16,7 @@ private class PageRecord(
   val activatedAt: Long?,
   val supportRequestedAt: String?,
   val supportConnectionId: Long?,
+  val hasSupport: Boolean,
 )
 
 /**
@@ -50,7 +51,7 @@ internal class DesktopConnection(
     }
     try {
       val c = r.configuration
-      record = PageRecord(r.networkMode, r.torOptionalChoice, c.smpServers, c.xftpServers, r.customerRef, r.activationDate(), r.supportRequestedAt, r.supportConnectionId)
+      record = PageRecord(r.networkMode, r.torOptionalChoice, c.smpServers, c.xftpServers, r.customerRef, r.activationDate(), r.supportRequestedAt, r.supportConnectionId, c.supportAddress != null)
     } finally {
       r.wipe()
     }
@@ -59,7 +60,7 @@ internal class DesktopConnection(
   @Composable
   fun Page(language: String, reducedMotion: Boolean) {
     val r = record ?: return
-    val support = SupportState.of(r.supportRequestedAt, r.supportConnectionId) { id -> contactReady(id) }
+    val support = SupportState.of(r.hasSupport, r.supportRequestedAt, r.supportConnectionId) { id -> contactReady(id) }
     val page = ConnectionPageModel.page(
       ConnectionPageInput(r.mode, r.choice, r.smp, r.xftp, r.customerRef, r.activatedAt, support, test, dialog)
     )

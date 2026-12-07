@@ -192,13 +192,14 @@ internal class DoneRow(val icon: SgIcon, val title: StringResource, val sub: Str
 
 /**
  * The rows of `setup-done-desktop.dc.html`: own servers, Tor (in `direct` the direct connections),
- * the support contact ("Pending" until the support confirmed it), and "Protection mode on" only when
+ * the support contact ("Pending" until the support confirmed it; no row without a support address,
+ * format section 13), and "Protection mode on" only when
  * it was turned on.
  */
-internal fun doneRows(viaTor: Boolean, supportConnected: Boolean, protectionOn: Boolean): List<DoneRow> = listOfNotNull(
+internal fun doneRows(viaTor: Boolean, hasSupport: Boolean, supportConnected: Boolean, protectionOn: Boolean): List<DoneRow> = listOfNotNull(
   DoneRow(PageIcons.servers, S.sg_act_g1, S.sg_done_srv_sub),
   if (viaTor) DoneRow(PageIcons.shield, S.sg_act_gTor, S.sg_done_tor_sub) else DoneRow(PageIcons.shield, S.sg_act_gDir, S.sg_done_dir_sub),
-  DoneRow(PageIcons.person, S.sg_done_support, if (supportConnected) S.sg_conn_support_connected else S.sg_done_support_sub, pending = !supportConnected),
+  if (hasSupport) DoneRow(PageIcons.person, S.sg_done_support, if (supportConnected) S.sg_conn_support_connected else S.sg_done_support_sub, pending = !supportConnected) else null,
   if (protectionOn) DoneRow(PageIcons.calculator, S.sg_done_pm, S.sg_done_pm_sub) else null,
 )
 
@@ -217,7 +218,7 @@ internal fun ColumnScope.SetupDoneScene(flow: ActivationFlow, text: @Composable 
   )
   BalancedText(text(S.sg_done_sub), SgType.inter(15, 22, color = C.textSecondary, align = TextAlign.Start), Modifier.padding(top = 8.dp).fillMaxWidth().sgItem(2))
   Column(Modifier.padding(top = 18.dp).fillMaxWidth().sgItem(3).clip(RoundedCornerShape(20.dp)).background(PageColors.OptionOff).padding(horizontal = 18.dp, vertical = 4.dp)) {
-    doneRows(flow.readyViaTor(), flow.supportConnected, flow.codeSet).forEachIndexed { i, row ->
+    doneRows(flow.readyViaTor(), flow.hasSupport, flow.supportConnected, flow.codeSet).forEachIndexed { i, row ->
       if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.rowDivider))
       Row(Modifier.fillMaxWidth().sgRow(i).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         PageRing(row.icon, 40.dp, 20.dp)

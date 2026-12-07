@@ -80,13 +80,14 @@ fun ConnectionPageView(page: ConnectionPage, language: String, reducedMotion: Bo
               RouteCard(page, reducedMotion)
               NetSection(page, actions)
               ServerSection(page, reducedMotion)
-              Section(t(S.sg_conn_section_support)) {
+              // Without a support address there is no support contact and no SUPPORT section.
+              if (page.support != SupportState.NONE) Section(t(S.sg_conn_section_support)) {
                 ValueRow(t(S.sg_conn_support_name)) {
                   Text(
                     t(
                       when (page.support) {
                         SupportState.CONNECTED -> S.sg_conn_support_connected
-                        SupportState.NOT_SENT -> S.sg_conn_support_not_sent
+                        SupportState.NOT_SENT, SupportState.NONE -> S.sg_conn_support_not_sent
                         SupportState.PENDING -> S.sg_conn_support_pending
                       }
                     ),

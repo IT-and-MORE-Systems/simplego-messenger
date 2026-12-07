@@ -55,7 +55,7 @@ class SupportRequestTest {
     assertNull(request(core).ensureRequested(), "at the next start nothing is sent")
     assertEquals(1, core.addresses.size)
     assertEquals(listOf("SupportRequest: sent"), logs)
-    logs.forEach { assertFalse(it.contains(payload.supportAddress)) }
+    logs.forEach { assertFalse(it.contains(payload.supportAddress!!)) }
   }
 
   @Test
@@ -88,6 +88,19 @@ class SupportRequestTest {
     assertEquals(SupportOutcome.DONE, request(core).ensureRequested())
     assertNotNull(store.read()!!.supportRequestedAt)
     assertNull(request(core).ensureRequested())
+  }
+
+  /** Format section 13: a file without a support address has no support contact; nothing is ever sent. */
+  @Test
+  fun withoutASupportAddressNothingIsSent() = runBlocking {
+    val v = SxactVectors.all.single { it.name == "activation-desktop-no-support" }
+    val noSupport = assertSuccess(ActivationImport.importActivation(v.bytes, v.trustedKeys, v.code!!, DeviceClass.DESKTOP))
+    store.write(ActivationRecord.fromActivation(noSupport))
+    assertNull(store.read()!!.configuration.supportAddress, "the record keeps that there is no support address")
+    val core = FakeCore(mutableListOf(SupportOutcome.SENT))
+    assertNull(request(core).ensureRequested())
+    assertTrue(core.addresses.isEmpty())
+    assertNull(store.read()!!.supportRequestedAt)
   }
 
   @Test

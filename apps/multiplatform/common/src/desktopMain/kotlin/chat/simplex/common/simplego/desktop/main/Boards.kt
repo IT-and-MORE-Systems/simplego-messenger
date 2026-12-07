@@ -99,7 +99,10 @@ private fun SecurityBoard(shown: Boolean) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           StatusTile(Modifier.weight(1f), stringResource(MRdesktopMain.strings.sg_conn_net_mode), modeText(tiles.mode), if (tiles.mode == ModeTile.NOT_AS_INTENDED) SimpleGo.Warning else SimpleGo.Text)
-          StatusTile(Modifier.weight(1f), stringResource(MRdesktopMain.strings.sg_main_sec_support), supportText(tiles.support), SimpleGo.Text)
+          // Without a support address there is no support contact and no support tile.
+          if (tiles.support != SupportState.NONE) {
+            StatusTile(Modifier.weight(1f), stringResource(MRdesktopMain.strings.sg_main_sec_support), supportText(tiles.support), SimpleGo.Text)
+          }
         }
       }
       Box(
@@ -157,7 +160,7 @@ private fun modeText(m: ModeTile): String = when (m) {
 private fun supportText(s: SupportState?): String = when (s) {
   SupportState.CONNECTED -> stringResource(MRdesktopMain.strings.sg_conn_support_connected)
   SupportState.PENDING -> stringResource(MRdesktopMain.strings.sg_conn_support_pending)
-  SupportState.NOT_SENT -> stringResource(MRdesktopMain.strings.sg_conn_support_not_sent)
+  SupportState.NOT_SENT, SupportState.NONE -> stringResource(MRdesktopMain.strings.sg_conn_support_not_sent)
   null -> stringResource(MRdesktopMain.strings.sg_conn_not_checked)
 }
 

@@ -286,7 +286,8 @@ private class StoredUpdateKey(val id: String, val key: String)
 private class StoredConfiguration(
   val smp: List<String>,
   val xftp: List<String>,
-  @SerialName("support_address") val supportAddress: String,
+  /** Null: the activation file carried no support address, so there is no support contact (format section 13). */
+  @SerialName("support_address") val supportAddress: String? = null,
 )
 
 @Serializable

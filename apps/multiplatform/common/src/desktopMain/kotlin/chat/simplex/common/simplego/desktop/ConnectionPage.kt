@@ -153,11 +153,16 @@ class ConnectionTest(private val env: ConnectionTestEnv, private val update: (Co
   }
 }
 
-/** The support contact: no request yet, waiting for the support's confirmation, or connected. */
-enum class SupportState { NOT_SENT, PENDING, CONNECTED;
+/**
+ * The support contact: no request yet, waiting for the support's confirmation, or connected; [NONE]
+ * when the activation file carried no support address (format section 13), and then no support
+ * entry is shown.
+ */
+enum class SupportState { NOT_SENT, PENDING, CONNECTED, NONE;
   companion object {
     /** From the record and the chat model: [contactReady] says whether the contact of a connection is connected (null: not a contact). */
-    fun of(requestedAt: String?, connectionId: Long?, contactReady: (Long) -> Boolean?): SupportState = when {
+    fun of(hasSupport: Boolean, requestedAt: String?, connectionId: Long?, contactReady: (Long) -> Boolean?): SupportState = when {
+      !hasSupport -> NONE
       requestedAt == null -> NOT_SENT
       connectionId != null && contactReady(connectionId) == true -> CONNECTED
       else -> PENDING

@@ -68,6 +68,8 @@ interface ActivationFlowEnv {
   suspend fun setCode(code: String): Boolean = false
   /** Whether the support has confirmed the contact (the last page says "Pending" until then). */
   fun supportConnected(): Boolean = false
+  /** Whether the activation brought a support address; without one the last page has no support row (format section 13). */
+  fun hasSupport(): Boolean = true
 }
 
 /**
@@ -130,6 +132,9 @@ class ActivationFlow(
     private set
   /** The last page's support row: confirmed, or "Pending". */
   var supportConnected by mutableStateOf(false)
+    private set
+  /** The last page's support row is shown only with a support address. */
+  var hasSupport by mutableStateOf(true)
     private set
   var applyFailed by mutableStateOf(false)
     private set
@@ -409,6 +414,7 @@ class ActivationFlow(
   private fun showReady(profileName: String) {
     readyName = profileName
     supportConnected = env.supportConnected()
+    hasSupport = env.hasSupport()
     step = ActivationStep.READY
   }
 

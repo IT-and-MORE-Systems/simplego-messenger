@@ -494,13 +494,18 @@ class ActivationFlowTest {
     assertEquals(ActivationStep.READY, off.step)
     assertFalse(off.plateShown(), "Open SimpleGo is in the page")
     assertEquals(ActivationPlate(PlateLabel.OPEN_SIMPLEGO, true, true), off.plate())
-    val rows = doneRows(off.readyViaTor(), off.supportConnected, off.codeSet)
+    val rows = doneRows(off.readyViaTor(), off.hasSupport, off.supportConnected, off.codeSet)
     assertEquals(listOf(MRdesktopMain.strings.sg_act_g1, MRdesktopMain.strings.sg_act_gTor, MRdesktopMain.strings.sg_done_support), rows.map { it.title })
     assertTrue(rows[2].pending, "the support contact is pending until it is confirmed")
     // protection mode on, direct connections, the support confirmed
-    val on = doneRows(viaTor = false, supportConnected = true, protectionOn = true)
+    val on = doneRows(viaTor = false, hasSupport = true, supportConnected = true, protectionOn = true)
     assertEquals(listOf(MRdesktopMain.strings.sg_act_g1, MRdesktopMain.strings.sg_act_gDir, MRdesktopMain.strings.sg_done_support, MRdesktopMain.strings.sg_done_pm), on.map { it.title })
     assertFalse(on[2].pending)
+    // format section 13: without a support address no support row
+    assertEquals(
+      listOf(MRdesktopMain.strings.sg_act_g1, MRdesktopMain.strings.sg_act_gTor),
+      doneRows(viaTor = true, hasSupport = false, supportConnected = false, protectionOn = false).map { it.title }
+    )
     // Open SimpleGo: the chats
     off.pressPlate {}
     assertFalse(off.isShown(hasProfile = true))
