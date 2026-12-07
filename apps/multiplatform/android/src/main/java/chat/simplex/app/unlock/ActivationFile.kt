@@ -20,14 +20,19 @@ import java.nio.file.StandardCopyOption
 
 /**
  * The activation keys this build trusts, from BuildConfig.SIMPLEGO_ACTIVATION_KEYS
- * (simplego.build.ActivationKeys): the TEST ONLY key in debug and staging, none in a release
- * until the real key exists. A release build fails if the test key is in its list.
+ * (simplego.build.ActivationKeys, "name=hex" entries joined by ","): a release trusts the real
+ * activation key simplego-activation-signing-1, debug and staging trust it and the TEST ONLY key.
+ * A release build fails if its list is empty or holds the test key.
  */
 object PhoneActivationKeys {
   fun trusted(): List<TrustedActivationKey> = parse(BuildConfig.SIMPLEGO_ACTIVATION_KEYS)
 
   internal fun parse(field: String): List<TrustedActivationKey> =
-    field.split(',').map { it.trim() }.filter { it.isNotEmpty() }.mapIndexed { i, hex -> TrustedActivationKey.fromHex(hex, "activation key ${i + 1}") }
+    field.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
+      val name = entry.substringBefore('=', "")
+      require(name.isNotEmpty()) { "an activation key entry is name=hex" }
+      TrustedActivationKey.fromHex(entry.substringAfter('='), name)
+    }
 }
 
 /** Argon2id of the activation file through the app's native implementation ([NativeArgon2id]). */

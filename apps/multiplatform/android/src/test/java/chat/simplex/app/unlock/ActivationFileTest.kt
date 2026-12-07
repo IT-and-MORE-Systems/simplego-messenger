@@ -207,12 +207,28 @@ class ActivationFileTest {
   }
 
   @Test
-  fun theDebugBuildTrustsTheTestKeyOnly() {
+  fun theDebugBuildTrustsTheRealKeyAndTheTestKey() {
     val keys = PhoneActivationKeys.trusted()
-    assertEquals(listOf(testKey), keys)
+    assertEquals(listOf(realKey, testKey), keys)
+    assertEquals(listOf("simplego-activation-signing-1", "TEST ONLY"), keys.map { it.name })
     assertTrue(BuildConfig.SIMPLEGO_ACTIVATION_KEYS.contains(testKey.publicKeyHex))
     assertEquals(emptyList<TrustedActivationKey>(), PhoneActivationKeys.parse(""))
   }
+
+  @Test
+  fun theRealKeyHasItsKeyId() {
+    // The key_id of the real activation key, computed from its public key (format section 4)
+    assertEquals("ec1e0a1b8f140a7191ffe7b6a6f71afe", realKey.keyIdHex)
+    val fromBuild = PhoneActivationKeys.trusted().single { it.name == "simplego-activation-signing-1" }
+    assertEquals("ec1e0a1b8f140a7191ffe7b6a6f71afe", fromBuild.keyIdHex)
+  }
+
+  @Test
+  fun anEntryWithoutANameIsRefused() {
+    assertThrows(IllegalArgumentException::class.java) { PhoneActivationKeys.parse(realKey.publicKeyHex) }
+  }
+
+  private val realKey = TrustedActivationKey.fromHex("1b7435ca513f0ac6776cc023c60fc48ab93044e1f53059f24321547d1672fa3d", "simplego-activation-signing-1")
 
   // The pending file of `content write`
 
