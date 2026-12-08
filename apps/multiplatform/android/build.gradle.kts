@@ -127,6 +127,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Native libraries compressed in the apk and extracted at install (release only, see
+            // androidComponents below); debug and staging keep them uncompressed for fast builds
+            manifestPlaceholders["extract_native_libs"] = true
         }
         // For device tests that behave like the release: same application id and signature as
         // debug (the local debug key), but not debuggable. No release signing key here.
@@ -236,6 +239,11 @@ androidComponents {
             secretsDir.set(simplegoLocalProperties.getProperty(simplego.build.GenerateBuiltInSecrets.KEY) ?: "")
         }
         variant.sources.java?.addGeneratedSourceDirectory(generate) { it.outputDir }
+        // Release: Gradle compresses the native libraries itself and the signingConfig signs the
+        // result (the upstream compress-and-sign-apk.sh stays unused). Matches extract_native_libs.
+        if (variant.buildType == "release") {
+            variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        }
     }
 }
 
