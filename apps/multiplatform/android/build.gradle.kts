@@ -344,9 +344,12 @@ tasks {
                 val outputDir = packageTask.outputs.files.files.last()
                 exec {
                     workingDir("../../scripts/android")
+                    // The passwords go through the environment, not the command line
                     environment = mapOf(
                       "JAVA_HOME" to "$javaHome",
-                      "PATH" to "${System.getenv("PATH")}:$javaHome/bin"
+                      "PATH" to "${System.getenv("PATH")}:$javaHome/bin",
+                      "APK_STORE_PASSWORD" to storePassword,
+                      "APK_KEY_PASSWORD" to keyPassword
                     )
                     commandLine = listOf(
                         "./compress-and-sign-apk.sh",
@@ -354,9 +357,7 @@ tasks {
                         "$outputDir",
                         sdkDir,
                         storeFile,
-                        storePassword,
-                        keyAlias,
-                        keyPassword
+                        keyAlias
                     )
                 }
 

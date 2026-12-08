@@ -8,12 +8,12 @@ apk_parent_dir=$2
 sdk_dir=$3
 
 store_file=$4
-store_password=$5
-key_alias=$6
-key_password=$7
+key_alias=$5
 
-if [ -z "${7}" ]; then echo "You didn't enter all required params:
-compress-and-sign-apk.sh level apk_parent_dir sdk_dir store_file store_password key_alias key_password"
+# The passwords come from the environment, never from the command line, so that they do not
+# show in the process list: APK_STORE_PASSWORD and APK_KEY_PASSWORD
+if [ -z "${5}" ] || [ -z "${APK_STORE_PASSWORD}" ] || [ -z "${APK_KEY_PASSWORD}" ]; then echo "You didn't enter all required params:
+APK_STORE_PASSWORD=... APK_KEY_PASSWORD=... compress-and-sign-apk.sh level apk_parent_dir sdk_dir store_file key_alias"
 fi
 
 cd "$apk_parent_dir"
@@ -77,8 +77,8 @@ for ORIG_NAME in "${ORIG_NAMES[@]}"; do
     mv "$ORIG_NAME"{-2,}
 
     "$BIN_DIR"/apksigner sign \
-      --ks "$store_file" --ks-key-alias "$key_alias" --ks-pass "pass:$store_password" \
-      --key-pass "pass:$key_password" "$ORIG_NAME"
+      --ks "$store_file" --ks-key-alias "$key_alias" --ks-pass env:APK_STORE_PASSWORD \
+      --key-pass env:APK_KEY_PASSWORD "$ORIG_NAME"
 
     # cleanup
     rm "$ORIG_NAME_COPY" 2> /dev/null || true
