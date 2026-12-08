@@ -123,7 +123,9 @@ android {
             buildConfigField("String", "SIMPLEGO_FAIL_SERVER_CHECK", "\"off\"")
             buildConfigField("String", "SIMPLEGO_ACTIVATION_KEYS", "\"${simplego.build.ActivationKeys.field(simplego.build.ActivationKeys.RELEASE)}\"")
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            isMinifyEnabled = false
+            // R8 and resource shrinking; keep rules with their reasons in proguard-rules.pro
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // For device tests that behave like the release: same application id and signature as
@@ -155,7 +157,7 @@ android {
     }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
         }
     }
     buildFeatures {
