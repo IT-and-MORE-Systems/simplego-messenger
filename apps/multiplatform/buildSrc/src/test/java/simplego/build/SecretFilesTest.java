@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.Arrays;
-import java.util.List;
 import org.junit.Test;
 
 /** Only made-up addresses: none of them is a real server or contact address. */
@@ -76,40 +75,19 @@ public class SecretFilesTest {
     }
 
     @Test
-    public void parsesTheSupportAddress() {
-        String longLink = "simplex:/contact#/?v=2-7&smp=smp%3A%2F%2Fexample";
-        String shortLink = "https://" + HOST_A + "/a#exampleLinkKey";
-        assertEquals(longLink, SecretFiles.parseSupportAddress(Arrays.asList("# support", "", " " + longLink + " ")));
-        assertEquals(shortLink, SecretFiles.parseSupportAddress(List.of(shortLink)));
-    }
-
-    @Test
-    public void refusesSupportFilesWithoutExactlyOneAddress() {
-        String[][] cases = {
-            {"", "# nothing"},
-            {"simplex:/contact#/?v=2-7&smp=a", "simplex:/contact#/?v=2-7&smp=b"},
-            {"http://example.com/a#key"},
-            {"simplex:/contact"},
-            {"simplex:/contact#/?v=2 7"},
-        };
-        String[] expected = {"no address", "more than one address", "not a SimpleX contact address",
-            "not a SimpleX contact address", "not a SimpleX contact address"};
-        for (int i = 0; i < cases.length; i++) {
-            try {
-                SecretFiles.parseSupportAddress(Arrays.asList(cases[i]));
-                fail("no error for case " + i);
-            } catch (IllegalArgumentException e) {
-                assertEquals("support-address.txt: " + expected[i], e.getMessage());
-            }
-        }
-    }
-
-    @Test
     public void escapesTheGeneratedJavaStrings() {
         String odd = "smp://" + FP + ":pa\"ss\\word@" + HOST_A;
-        String source = SecretFiles.javaSource(servers(odd, XFTP_A), "simplex:/contact#/?x=\"y\"");
+        String source = SecretFiles.javaSource(servers(odd, XFTP_A));
         assertTrue(source.contains("\"smp://" + FP + ":pa\\\"ss\\\\word@" + HOST_A + "\""));
-        assertTrue(source.contains("SUPPORT_ADDRESS = \"simplex:/contact#/?x=\\\"y\\\"\";"));
         assertTrue(source.startsWith("package chat.simplex.app.servers;"));
+    }
+
+    @Test
+    public void theGeneratedSourceHasNoSupportAddress() {
+        // Support is chosen per customer (activation file); the APK has no built-in support address
+        String source = SecretFiles.javaSource(servers(SMP_A, XFTP_A));
+        assertFalse(source.contains("SUPPORT"));
+        assertFalse(source.contains("simplex:/") || source.contains("https://"));
+        assertTrue(source.contains("String[] SMP") && source.contains("String[] XFTP"));
     }
 }
