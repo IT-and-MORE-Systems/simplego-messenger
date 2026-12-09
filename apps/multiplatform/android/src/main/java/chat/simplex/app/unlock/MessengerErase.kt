@@ -11,8 +11,11 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.WorkManager
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.platform.chatModel
+import chat.simplex.common.simplego.SimpleGoCoreEvents
 import com.android.calculator2.Evaluator
 import com.android.calculator2.ExpressionDB
+import com.jakewharton.processphoenix.ProcessPhoenix
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -33,7 +36,10 @@ interface MessengerEraseEnv {
   fun coreRunning(): Boolean
   fun connected(): Boolean
 
-  /** Step 2: the core deletes the users of the open root with their queues on the servers, within [limitMs]. */
+  /**
+   * Step 2: the core deletes the users of the open root with their queues on the servers; waits until the
+   * agent has confirmed each deletion, within [limitMs] in total.
+   */
   fun deleteServerQueues(limitMs: Long): MessengerErase.QueueResult
 
   /** Before step 3: the core stops and closes its store. */
@@ -57,51 +63,121 @@ interface MessengerEraseEnv {
  * both roots unreadable; an erase interrupted after it is completed at the next start ([resume]), which
  * repeats step 1 and runs steps 3 and 4 (step 2 needs the core, which no longer has a key then).
  */
-class MessengerEraseMachine(private val env: MessengerEraseEnv, private val queueLimitMs: Long = MessengerErase.QUEUE_LIMIT_MS) {
+class MessengerEraseMachine(
+  private val env: MessengerEraseEnv,
+  private val queueLimitMs: Long = MessengerErase.QUEUE_LIMIT_MS,
+  private val clock: () -> Long = System::currentTimeMillis,
+) {
   fun run(): MessengerErase.Results {
     env.writeMarker()
     val step1 = if (env.destroyKeys()) MessengerErase.KEYS_DESTROYED else MessengerErase.KEYS_LEFT
+    // Step 3 follows in every case: after the confirmation, after the limit or at once without a connection
+    val step2Start = clock()
     val step2 = when {
       !env.coreRunning() -> MessengerErase.QUEUES_NO_CORE
       !env.connected() -> MessengerErase.QUEUES_NO_CONNECTION
       else -> env.deleteServerQueues(queueLimitMs).text
     }
-    return finish(step1, step2)
+    return finish(step1, step2, clock() - step2Start)
   }
 
   /** Completes an interrupted erase; null if none was in progress. */
   fun resume(): MessengerErase.Results? {
     if (!env.markerExists()) return null
     val step1 = if (env.destroyKeys()) MessengerErase.KEYS_DESTROYED else MessengerErase.KEYS_LEFT
-    return finish(step1, MessengerErase.QUEUES_INTERRUPTED)
+    return finish(step1, MessengerErase.QUEUES_INTERRUPTED, 0)
   }
 
-  private fun finish(step1: String, step2: String): MessengerErase.Results {
+  private fun finish(step1: String, step2: String, step2Ms: Long): MessengerErase.Results {
     env.stopCore()
     val historyErased = env.eraseCalculatorHistory()
     val step3 = if (env.deleteData() && historyErased) MessengerErase.DATA_REMOVED else MessengerErase.DATA_LEFT
     val left = env.remaining()
     val step4 = if (left.isEmpty()) MessengerErase.VERIFIED else "${MessengerErase.VERIFY_FAILED} (${left.size} left)"
     env.deleteMarker()
-    return MessengerErase.Results(step1, step2, step3, step4, left)
+    return MessengerErase.Results(step1, step2, step3, step4, left, step2Ms)
+  }
+}
+
+/**
+ * Step 2 of the erase on the phone: asks the core to delete every user of the open root with its queues
+ * on the servers ([requestDeletion] answers how many), then waits for the agent's confirmation of each
+ * one, all within [limitMs]. [listen] installs the listener for the core's "agent user deleted" event
+ * (before the request, so that a fast confirmation is not missed) and removes it with null.
+ *
+ * The agent sends that event only once every connection of the user is gone: each queue deleted on its
+ * server, or given up after a permanent error or after too many temporary ones. A queue whose deletion
+ * failed for a temporary reason (no answer from a server) keeps the connection, and the event does not
+ * come: then the deletion is requested but not confirmed.
+ */
+class QueueDeletion(
+  private val listen: (((Long) -> Unit)?) -> Unit,
+  private val requestDeletion: suspend () -> Int,
+  private val log: (String) -> Unit = {},
+) {
+  fun run(limitMs: Long): MessengerErase.QueueResult {
+    val confirmations = Channel<Long>(Channel.UNLIMITED)
+    listen { confirmations.trySend(it) }
+    return try {
+      runBlocking {
+        withTimeoutOrNull(limitMs) {
+          val users = requestDeletion()
+          repeat(users) { confirmations.receive() }
+          MessengerErase.QueueResult.CONFIRMED
+        } ?: MessengerErase.QueueResult.NOT_CONFIRMED
+      }
+    } catch (e: Exception) {
+      log("erase: deleting the queues failed: ${e.javaClass.simpleName}")
+      MessengerErase.QueueResult.FAILED
+    } finally {
+      listen(null)
+    }
+  }
+}
+
+/**
+ * How the process ends after an erase of the messenger, so that nothing of the erased messenger stays in
+ * memory and the next start is a fresh app. After [delayMs] (the caller of the erase still gets its
+ * answer): with the app in front the process restarts, and the calculator, the launcher activity, is in
+ * front again, as after a hard lock from the foreground; otherwise the process ends.
+ */
+class EraseProcessEnd(
+  private val inFront: () -> Boolean,
+  private val restart: () -> Unit,
+  private val kill: () -> Unit,
+  private val delayMs: Long = MessengerErase.PROCESS_END_DELAY_MS,
+  private val sleep: (Long) -> Unit = Thread::sleep,
+) {
+  /** Blocks for [delayMs]; the phone calls it on a thread of its own. */
+  fun end() {
+    sleep(delayMs)
+    if (inFront()) restart() else kill()
   }
 }
 
 /**
  * The erase of the messenger on the phone. From the locked state it is silent: the calculator stays in
- * front and calculates; the process ends when the app next leaves the foreground (at once if it is not
- * in front), so that the next start is an app that was never set up.
+ * front and calculates, also while step 2 waits for the servers. After step 4 the process ends in every
+ * case ([EraseProcessEnd]): with the app in front it restarts into the calculator, so that the next
+ * start is an app that was never set up.
  */
 object MessengerErase {
-  /** The limit for the deletion of the queues on the servers (step 2). */
-  const val QUEUE_LIMIT_MS = 10_000L
+  /**
+   * The limit for step 2, the request and the confirmation of the queue deletion on the servers, in
+   * total. The core gives no shorter basis: over Tor its own background timeouts are 60 s to connect and
+   * 40 s for an answer, per server.
+   */
+  const val QUEUE_LIMIT_MS = 15_000L
+
+  /** The time after the erase before the process ends, so that the caller still gets the results. */
+  const val PROCESS_END_DELAY_MS = 1_500L
 
   const val MARKER = "erase.pending"
 
   const val KEYS_DESTROYED = "keys destroyed"
   const val KEYS_LEFT = "keys not all destroyed"
-  const val QUEUES_REQUESTED = "server queues: deletion requested"
-  const val QUEUES_TIMEOUT = "server queues: no answer within the limit"
+  const val QUEUES_CONFIRMED = "server queues: deleted, confirmed"
+  const val QUEUES_NOT_CONFIRMED = "server queues: deletion requested, not confirmed within the limit"
   const val QUEUES_FAILED = "server queues: deletion failed"
   const val QUEUES_NO_CORE = "server queues: skipped, the core was not running"
   const val QUEUES_NO_CONNECTION = "server queues: skipped, no connection"
@@ -111,16 +187,24 @@ object MessengerErase {
   const val VERIFIED = "verified"
   const val VERIFY_FAILED = "verification failed"
 
-  enum class QueueResult(val text: String) { REQUESTED(QUEUES_REQUESTED), TIMEOUT(QUEUES_TIMEOUT), FAILED(QUEUES_FAILED) }
+  enum class QueueResult(val text: String) { CONFIRMED(QUEUES_CONFIRMED), NOT_CONFIRMED(QUEUES_NOT_CONFIRMED), FAILED(QUEUES_FAILED) }
 
-  data class Results(val step1: String, val step2: String, val step3: String, val step4: String, val left: List<String> = emptyList())
+  /** [step2Ms]: how long step 2 took (0 for an erase completed at a new start). */
+  data class Results(
+    val step1: String,
+    val step2: String,
+    val step3: String,
+    val step4: String,
+    val left: List<String> = emptyList(),
+    val step2Ms: Long = 0,
+  )
 
   /** The results of the last erase in this process, for the test entry and the later screen. */
   @Volatile
   var last: Results? = null
     private set
 
-  /** The process ends at the next background transition. */
+  /** An erase ran in this process: it ends, at the latest at the next background transition. */
   @Volatile
   var restartPending = false
     private set
@@ -141,8 +225,8 @@ object MessengerErase {
     locked.await(5, java.util.concurrent.TimeUnit.SECONDS)
     val results = MessengerEraseMachine(AndroidEraseEnv(app)).run()
     last = results
-    LockLog.i("erase: ${results.step1}; ${results.step2}; ${results.step3}; ${results.step4}")
-    endProcessWhenAway()
+    LockLog.i("erase: ${results.step1}; ${results.step2}; ${results.step3}; ${results.step4}; step 2 took ${results.step2Ms} ms")
+    endProcess(app)
     return results
   }
 
@@ -160,14 +244,20 @@ object MessengerErase {
     if (restartPending) Process.killProcess(Process.myPid())
   }
 
-  private fun endProcessWhenAway() {
-    val inFront = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+  private fun endProcess(app: Context) {
     restartPending = true
-    // Not in front: the process ends after a moment, so that the caller still gets the results
-    if (!inFront) Thread({
-      Thread.sleep(1500)
-      Process.killProcess(Process.myPid())
-    }, "erase-end").start()
+    val end = EraseProcessEnd(
+      inFront = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+      restart = {
+        LockLog.i("erase: process ends, foreground=true")
+        ProcessPhoenix.triggerRebirth(app)
+      },
+      kill = {
+        LockLog.i("erase: process ends, foreground=false")
+        Process.killProcess(Process.myPid())
+      },
+    )
+    Thread({ end.end() }, "erase-end").start()
   }
 
   private class AndroidEraseEnv(private val context: Context, private val coreStarted: Boolean = true) : MessengerEraseEnv {
@@ -216,19 +306,16 @@ object MessengerErase {
       return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
-    override fun deleteServerQueues(limitMs: Long): QueueResult = try {
-      runBlocking {
-        withTimeoutOrNull(limitMs) {
-          val users = ChatController.listUsers(null)
-          // The active user last: the core refuses it while another visible user exists
-          users.sortedBy { it.user.activeUser }.forEach { ChatController.apiDeleteUser(it.user, delSMPQueues = true, viewPwd = null) }
-          QueueResult.REQUESTED
-        } ?: QueueResult.TIMEOUT
-      }
-    } catch (e: Throwable) {
-      LockLog.i("erase: deleting the queues failed: ${e.javaClass.simpleName}")
-      QueueResult.FAILED
-    }
+    override fun deleteServerQueues(limitMs: Long): QueueResult = QueueDeletion(
+      listen = { SimpleGoCoreEvents.onAgentUserDeleted = it },
+      requestDeletion = {
+        val users = ChatController.listUsers(null)
+        // The active user last: the core refuses it while another visible user exists
+        users.sortedBy { it.user.activeUser }.forEach { ChatController.apiDeleteUser(it.user, delSMPQueues = true, viewPwd = null) }
+        users.size
+      },
+      log = { LockLog.i(it) },
+    ).run(limitMs)
 
     override fun stopCore() {
       if (!coreStarted) return
