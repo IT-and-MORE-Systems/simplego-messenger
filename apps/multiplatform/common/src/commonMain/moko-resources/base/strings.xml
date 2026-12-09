@@ -3159,4 +3159,7 @@
   <string name="sx_act_download">Download</string>
   <string name="sx_act_stop">Stop</string>
   <string name="sx_act_hide">Hide</string>
+  <string name="sx_info_e2e_encryption">E2E encryption</string>
+  <string name="sx_info_quantum_resistant">Quantum resistant</string>
+  <string name="sx_info_encryption_standard">Standard</string>
 </resources>
