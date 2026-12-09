@@ -3,16 +3,22 @@ package chat.simplex.app.unlock
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.WorkManager
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.platform.chatModel
+import com.android.calculator2.Evaluator
+import com.android.calculator2.ExpressionDB
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.KeyStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** What the erase of the messenger does to the phone, step by step; a fake in the tests. */
 interface MessengerEraseEnv {
@@ -32,6 +38,12 @@ interface MessengerEraseEnv {
 
   /** Before step 3: the core stops and closes its store. */
   fun stopCore()
+
+  /**
+   * Step 3, first: the calculator's history (the wrong calculations) is erased in this process, in
+   * memory and in its open database, as its own "clear history" does. True if done or nothing was open.
+   */
+  fun eraseCalculatorHistory(): Boolean
 
   /** Step 3: both roots, the preferences, the activation data and every other file of the app (not the marker). */
   fun deleteData(): Boolean
@@ -66,7 +78,8 @@ class MessengerEraseMachine(private val env: MessengerEraseEnv, private val queu
 
   private fun finish(step1: String, step2: String): MessengerErase.Results {
     env.stopCore()
-    val step3 = if (env.deleteData()) MessengerErase.DATA_REMOVED else MessengerErase.DATA_LEFT
+    val historyErased = env.eraseCalculatorHistory()
+    val step3 = if (env.deleteData() && historyErased) MessengerErase.DATA_REMOVED else MessengerErase.DATA_LEFT
     val left = env.remaining()
     val step4 = if (left.isEmpty()) MessengerErase.VERIFIED else "${MessengerErase.VERIFY_FAILED} (${left.size} left)"
     env.deleteMarker()
@@ -225,6 +238,32 @@ object MessengerErase {
         HardLock.cancelRestarts(context)
       } catch (e: Throwable) {
         LockLog.i("erase: stopping the work failed: ${e.javaClass.simpleName}")
+      }
+    }
+
+    override fun eraseCalculatorHistory(): Boolean {
+      // Without an evaluator in this process nothing of the history is open: step 3 deletes its file
+      val evaluator = Evaluator.existingInstance() ?: return true
+      // The history's eraser finishes on the main thread, so this step cannot wait for it there
+      if (Looper.myLooper() == Looper.getMainLooper()) return false
+      val cleared = CountDownLatch(1)
+      Handler(Looper.getMainLooper()).post {
+        try {
+          evaluator.clearEverything()
+        } finally {
+          cleared.countDown()
+        }
+      }
+      if (!cleared.await(5, TimeUnit.SECONDS)) return false
+      // The history's indexes are stored with apply(): a commit after it waits for that write, so that
+      // the file exists when step 3 clears the preferences and nothing is written after it
+      context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE).edit().commit()
+      // Waits until the database is empty again (the history's eraser runs in the background)
+      return try {
+        evaluator.minIndex == ExpressionDB.MAXIMUM_MIN_INDEX && evaluator.maxIndex == 0L
+      } catch (e: Throwable) {
+        LockLog.i("erase: the calculator history was not erased: ${e.javaClass.simpleName}")
+        false
       }
     }
 
