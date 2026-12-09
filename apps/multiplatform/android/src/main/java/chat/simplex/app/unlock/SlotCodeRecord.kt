@@ -30,7 +30,8 @@ interface CodeRecord {
  *
  * Secrets stay in memory only: [verify] keeps what a correct calculation opened until the unlock
  * is completed ([completeUnlock]) or dropped ([discard]); the session key is kept while the
- * messenger is unlocked, so that a change of the database key or of the calculation can reseal slot A.
+ * messenger is unlocked, so that a change of the database key or of the calculation can reseal the
+ * slot that was opened (slot X opens storage root X, see [ProfileRoots]).
  * [log] gets short texts without any value.
  */
 class SlotCodeRecord(
@@ -48,7 +49,7 @@ class SlotCodeRecord(
   @Synchronized
   override fun hasCode(): Boolean = slots.isWellFormed() || legacy.hasCode()
 
-  /** This unlock's key is the one in use ([inUse], null if there is no Keystore copy) and slot A holds it. */
+  /** This unlock's key is the one in use ([inUse], null if there is no Keystore copy) and its slot holds it. */
   @Synchronized
   fun sessionHoldsKey(inUse: String?): Boolean {
     val s = session ?: return false
@@ -57,6 +58,45 @@ class SlotCodeRecord(
 
   /** The slots exist and are well formed. */
   fun slotsOk(): Boolean = slots.isWellFormed()
+
+  /** The slot (root) that the last correct calculation opened, before the unlock completed it. */
+  @Synchronized
+  fun candidateRoot(): Int? = candidate?.index
+
+  /** The slot (root) of this unlock's session, null while locked. */
+  @Synchronized
+  fun sessionRoot(): Int? = session?.index
+
+  /** The database key of this unlock's session, null while locked. */
+  @Synchronized
+  fun sessionKey(): String? = session?.databaseKey
+
+  /**
+   * The current calculation of the open root, for the code change: true only if [normalized] opens
+   * the slot of this session (a calculation that opens the other slot is not the current one here).
+   */
+  @Synchronized
+  fun verifyCurrent(normalized: String): Boolean {
+    val root = session?.index ?: return verify(normalized)
+    if (!verify(normalized)) return false
+    if (candidate?.index == root) return true
+    discard()
+    return false
+  }
+
+  /** The flag of the session's slot is set to [flag] (resealed under the session key); false without a session. */
+  @Synchronized
+  fun resealSessionFlag(flag: Int): Boolean {
+    val s = session ?: return false
+    return try {
+      slots.resealSlot(s.index, s.kek, s.databaseKey, flag)
+      s.flag = flag
+      true
+    } catch (e: Exception) {
+      log("key slots: the flag could not be resealed")
+      false
+    }
+  }
 
   @Synchronized
   override fun verify(normalized: String): Boolean {
@@ -115,20 +155,29 @@ class SlotCodeRecord(
 
   /**
    * The unlock after a correct [verify]: returns what it opened, with the database key in use
-   * ([inUse], null if there is none to compare) checked against it; if they differ, slot A is
+   * ([inUse], null if there is none to compare) checked against it; if they differ, the open slot is
    * resealed to the one in use and the log says so. The result is kept as the session key.
    */
   @Synchronized
   fun completeUnlock(inUse: String?): OpenedSlot? {
     val opened = candidate ?: return null
     candidate = null
+    // A slot file of the first version is written in the new format at its first unlock
+    if (opened.oldFormat) {
+      try {
+        slots.migrate(opened)
+        log("key slots: migrated to the format with the flag byte")
+      } catch (e: Exception) {
+        log("key slots: migration to the format with the flag byte failed, it repeats at the next unlock")
+      }
+    }
     if (!inUse.isNullOrEmpty() && inUse != opened.databaseKey) {
       try {
-        slots.resealA(opened.kek, inUse)
+        slots.resealSlot(opened.index, opened.kek, inUse, opened.flag)
         opened.databaseKey = inUse
-        log("key slots: slot A resealed, the database key in use differed")
+        log("key slots: the open slot was resealed, the database key in use differed")
       } catch (e: Exception) {
-        log("key slots: slot A could not be resealed")
+        log("key slots: the open slot could not be resealed")
       }
     }
     session?.wipe()
@@ -152,7 +201,7 @@ class SlotCodeRecord(
   }
 
   /**
-   * A database key of the running messenger changed (passphrase change, new database): slot A is
+   * A database key of the running messenger changed (passphrase change, new database): the open slot is
    * resealed under the session key in the same step. True if the slots hold the new key afterwards.
    */
   @Synchronized
@@ -163,26 +212,32 @@ class SlotCodeRecord(
       return false
     }
     return try {
-      slots.resealA(s.kek, newKey)
+      slots.resealSlot(s.index, s.kek, newKey, s.flag)
       s.databaseKey = newKey
-      log("key slots: slot A resealed, the database key changed")
+      log("key slots: the open slot was resealed, the database key changed")
       true
     } catch (e: Exception) {
-      log("key slots: slot A could not be resealed after a database key change")
+      log("key slots: the open slot could not be resealed after a database key change")
       false
     }
   }
 
-  /** Setup (first calculation) and change of the calculation. */
+  /**
+   * Setup (first calculation) and change of the calculation of the open root: only the session's
+   * slot is resealed, with its flag; the other slot stays byte-identical. A calculation that opens
+   * the other slot is refused.
+   */
   @Synchronized
   override fun setCode(normalized: String) {
     require(CalculatorCode.isValid(normalized)) { "invalid code" }
     val key = session?.databaseKey ?: databaseKey()
     if (key.isNullOrEmpty()) throw IOException("no database key to keep")
     if (slots.isWellFormed()) {
-      val kek = slots.changeCode(normalized, key)
+      val index = session?.index ?: 0
+      val flag = session?.flag ?: KeySlots.FLAG_KEEP
+      val kek = slots.changeCode(index, normalized, key, flag)
       session?.wipe()
-      session = OpenedSlot(key, kek)
+      session = OpenedSlot(key, kek, index, flag)
     } else {
       slots.create(normalized, key)
       val check = slots.open(normalized)

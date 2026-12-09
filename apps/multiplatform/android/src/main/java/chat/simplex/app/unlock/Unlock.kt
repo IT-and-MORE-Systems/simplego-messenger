@@ -26,11 +26,9 @@ import chat.simplex.common.model.ChatModel
 import chat.simplex.app.TAG
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.chatModel
-import chat.simplex.common.platform.initChatController
 import chat.simplex.common.simplego.SimpleGoDatabaseKey
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.DatabaseUtils
-import chat.simplex.common.views.helpers.withLongRunningApi
 import chat.simplex.common.model.SimpleGoServerCheck
 import chat.simplex.common.model.SimpleGoCodeChange
 import chat.simplex.common.model.SimpleGoSecurityCentre
@@ -103,6 +101,7 @@ object Unlock {
 
   fun install(app: Application) {
     appContext = app.applicationContext
+    Roots.install(app)
     chip = KeystoreChip(app)
     slots = KeySlots(File(app.noBackupFilesDir, KeySlots.FILE_NAME), chip, timing = LockLog.timing)
     val legacyCipher = KeystoreRecordCipher(app)
@@ -165,7 +164,7 @@ object Unlock {
    * Locks and finishes every messenger activity at once, so that the calculator, the task root,
    * is the next view. Nothing is started from the background.
    */
-  fun lock() {
+  fun lock(hardIfHardMode: Boolean = true) {
     main.removeCallbacks(exemptionEnded)
     ForResultLaunch.finished()
     if (::hook.isInitialized) hook.clear()
@@ -182,9 +181,11 @@ object Unlock {
     if (wasUnlocked) clearMessengerUi()
     if (::store.isInitialized) {
       // In hard mode every lock is a hard lock; it checks the session key, so that goes after it
-      HardLock.requestIfHardMode(appContext)
+      if (hardIfHardMode) HardLock.requestIfHardMode(appContext)
       store.endSession()
     }
+    // After an erase of the messenger the process ends as soon as the app is no longer in front
+    MessengerErase.onBackground()
   }
 
   // In-memory UI state that would otherwise be shown again after the next unlock.
@@ -204,6 +205,7 @@ object Unlock {
 
   /** The activation code and "=" were typed in the calculator: the setup assistant starts. */
   private fun startSetup(activity: Activity) {
+    if (restartAfterErase(activity)) return
     SetupSession.start()
     activity.startActivity(Intent(activity, SetupActivity::class.java))
   }
@@ -213,8 +215,19 @@ object Unlock {
    * in file mode and keeps [code] in memory only (self-installation).
    */
   private fun startFileSetup(activity: Activity, code: String) {
+    if (restartAfterErase(activity)) return
     SetupSession.startFile(code)
     activity.startActivity(Intent(activity, SetupActivity::class.java))
+  }
+
+  /**
+   * After an erase of the messenger in this process nothing of the old core is left to set up with: a
+   * new setup starts in a new process (the calculator comes back; the activation code is typed again).
+   */
+  private fun restartAfterErase(activity: Activity): Boolean {
+    if (!MessengerErase.restartPending) return false
+    com.jakewharton.processphoenix.ProcessPhoenix.triggerRebirth(activity.applicationContext)
+    return true
   }
 
   /**
@@ -274,35 +287,64 @@ object Unlock {
   }
 
   /**
-   * The key side of an unlock. With the Keystore copy of the database key gone (hard locked) the
-   * calculation gives the key back from slot A and the core starts with it; in soft mode the
-   * Keystore copy is written again, in hard mode it is not. Otherwise the key in use is compared
-   * with the one in the slot. False if the core needs the key and there is none.
+   * The key side of an unlock. The slot that opened decides the root (slot X opens root X).
+   *
+   * - The core runs on that root and the Keystore copy is there: the key in use is compared with the
+   *   one in the slot (as before).
+   * - Hard locked, or the core runs on the other root: [Roots.open] removes the Keystore copy of the
+   *   other key, and the core stops and starts on the slot's root with the slot's key; in soft mode the
+   *   Keystore copy is then that key, in hard mode there is none.
+   * - The slot's flag is `erase`: before anything else the other slot gets random bytes and the
+   *   Keystore copy goes ([Roots.eraseOtherFirst]); the other root is erased in the background.
+   *
+   * False if the core needs the key and there is none.
    */
   private fun completeKeys(context: Context): Boolean {
     val flags = HardLock.flags(context)
     val needsKey = HardLock.locked(context)
     val running = chatModel.chatDbStatus.value == DBMigrationResult.OK
-    val inUse = if (!needsKey && running) DatabaseUtils.ksDatabasePassword.get() else null
+    val target = store.candidateRoot()
+    val sameRoot = target == null || target == Roots.current
+    val inUse = if (!needsKey && running && sameRoot) DatabaseUtils.ksDatabasePassword.get() else null
     val opened = store.completeUnlock(inUse)
-    LockLog.i("unlock: mode=${flags.mode.value} needsKey=$needsKey coreRunning=$running keyOpened=${opened != null} gone=${flags.keystoreCopyGone}")
-    if (!needsKey) return !(opened == null && !running && flags.keystoreCopyGone)
-    return KeyReturn(flags, object : KeyReturnEnv {
-      override fun writeKeystoreCopy(key: String) = DatabaseUtils.ksDatabasePassword.set(key)
-      override fun keyInProcess() = HardLock.keyReturned()
-      override fun startCore(key: String) {
-        withLongRunningApi { initChatController(useKey = key) }
+    LockLog.i("unlock: mode=${flags.mode.value} needsKey=$needsKey coreRunning=$running keyOpened=${opened != null} sameRoot=$sameRoot gone=${flags.keystoreCopyGone}")
+    if (opened == null) return !needsKey && !(!running && flags.keystoreCopyGone)
+    for (step in UnlockPlan.steps(opened.index, opened.flag, Roots.current, needsKey)) {
+      when (step) {
+        UnlockPlan.Step.ERASE_OTHER_FIRST -> try {
+          Roots.eraseOtherFirst(opened, flags)
+        } catch (e: Exception) {
+          LockLog.i("unlock: the first erase step failed: ${e.javaClass.simpleName}")
+        }
+        UnlockPlan.Step.KEEP_RUNNING -> return !(!running && flags.keystoreCopyGone)
+        UnlockPlan.Step.OPEN_ROOT -> Roots.open(opened.index, opened.databaseKey, flags)
       }
-    }).run(opened)
+    }
+    return true
   }
 
-  /** A database key of the running messenger changed: slot A follows, and in hard mode no Keystore copy stays. */
+  /**
+   * A database key of the running messenger changed: the open slot follows, the open root's record is
+   * sealed with the new key, and in hard mode no Keystore copy stays (in soft mode it gets its tag).
+   */
   private fun databaseKeyChanged(newKey: String) {
+    val oldKey = store.sessionKey()
+    val root = Roots.current
+    val state = oldKey?.let { Roots.layout.readState(root, it) }
     store.databaseKeyChanged(newKey)
+    if (state != null) {
+      try {
+        Roots.layout.writeState(root, newKey, state)
+      } catch (e: Exception) {
+        LockLog.i("roots: the record could not follow the new key: ${e.javaClass.simpleName}")
+      }
+    }
     val flags = HardLock.flags(appContext)
     if (flags.mode == LockMode.HARD) {
       flags.keystoreCopyGone = true
-      DatabaseUtils.ksDatabasePassword.remove()
+      Roots.removeKeystoreCopy()
+    } else {
+      CopyTag.write(appContext, root)
     }
   }
 

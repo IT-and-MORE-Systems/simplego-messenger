@@ -1,0 +1,283 @@
+package chat.simplex.app.unlock
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.SecureRandom
+
+/** What the core does for a root: open a new database set at a prefix with a key, and close it again. */
+interface RootDatabases {
+  /**
+   * Creates and initialises the encrypted database set at [prefix] with [key] and closes it again.
+   * With [profileName] a user with that name is created in it. True if that worked.
+   */
+  fun create(prefix: String, key: String, profileName: String?): Boolean
+
+  /** A new random database key. */
+  fun randomKey(): String
+}
+
+/**
+ * The state a root keeps for itself, sealed with a key derived from that root's database key, so it is
+ * known only to whoever has that root open. An unused root holds random bytes of the same size instead.
+ *
+ * - [emergencySet]: an emergency calculation is set for this root, with [effect] (a slot flag).
+ * - [eraseOther]: the other root is to be erased (set before the erase starts, cleared when it is done).
+ */
+data class RootState(val emergencySet: Boolean = false, val effect: Int = KeySlots.FLAG_KEEP, val eraseOther: Boolean = false)
+
+/**
+ * The two storage roots of the messenger in the app's data directory. Root X is what slot X opens.
+ * Each root has the same set of names, built from its name N:
+ *
+ * - `N_chat.db`, `N_agent.db`: the core's encrypted database set (with `-wal`, `-shm`, `-journal` while open),
+ * - `N_settings.bin`: the sealed [RootState],
+ * - `N/app_files`, `N/temp_files`: the core's files directories.
+ *
+ * Root 0 is upstream's layout (`files`), so an existing profile stays where it is. Nothing here names
+ * which root is in use or which was opened last. The caller never touches a root the core has open.
+ */
+class ProfileRoots(
+  private val dataDir: File,
+  private val databases: RootDatabases,
+  private val random: SecureRandom = SecureRandom(),
+) {
+  fun name(index: Int): String = NAMES[index]
+
+  fun prefix(index: Int): String = File(dataDir, NAMES[index]).absolutePath
+
+  fun databaseFiles(index: Int): List<File> = DB_SUFFIXES.map { File(dataDir, NAMES[index] + it) }
+
+  fun recordFile(index: Int): File = File(dataDir, NAMES[index] + RECORD_SUFFIX)
+
+  fun directories(index: Int): List<File> = DIRS.map { File(File(dataDir, NAMES[index]), it) }
+
+  /** Every file of the root that can exist: the databases with their journals and backups, the record. */
+  fun allFiles(index: Int): List<File> =
+    databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } } + recordFile(index) +
+      File(recordFile(index).path + ".tmp")
+
+  /** The database set, the record and the directories exist. */
+  fun isComplete(index: Int): Boolean =
+    databaseFiles(index).all { it.isFile } && recordFile(index).isFile && recordFile(index).length() == RECORD_BYTES.toLong() &&
+      directories(index).all { it.isDirectory }
+
+  fun bothComplete(): Boolean = isComplete(0) && isComplete(1)
+
+  /** Root [index] holds a database (used or unused). */
+  fun hasDatabase(index: Int): Boolean = databaseFiles(index).all { it.isFile }
+
+  /**
+   * Makes sure the root has all its names. A root without any database file becomes an unused root. A
+   * root with a database is never deleted here: only a missing record (random bytes until the root is
+   * opened, see [stateOrDefault]) and missing directories are added. Never call it for a root the core
+   * is creating.
+   */
+  fun ensurePresent(index: Int): Boolean {
+    if (databaseFiles(index).none { it.exists() }) return createUnused(index)
+    val f = recordFile(index)
+    if (!f.isFile || f.length() != RECORD_BYTES.toLong()) writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
+    directories(index).forEach { it.mkdirs() }
+    return isComplete(index)
+  }
+
+  /**
+   * The state of the open root [index]. A record that its key does not open (a root from before the
+   * records, or a damaged record) is replaced by the default state, so the root has a record of its own.
+   */
+  fun stateOrDefault(index: Int, key: String): RootState =
+    readState(index, key) ?: RootState().also { writeState(index, key, it) }
+
+  /**
+   * A real, initialised, encrypted database set whose key is thrown away, a record of random bytes and
+   * empty directories, in place of whatever the root held.
+   */
+  fun createUnused(index: Int): Boolean {
+    delete(index)
+    val ok = databases.create(prefix(index), databases.randomKey(), null)
+    writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
+    directories(index).forEach { it.mkdirs() }
+    return ok && isComplete(index)
+  }
+
+  /** A new database set with [key] and a user named [profileName], a record with the default state. */
+  fun createUsed(index: Int, key: String, profileName: String): Boolean {
+    delete(index)
+    if (!databases.create(prefix(index), key, profileName)) {
+      createUnused(index)
+      return false
+    }
+    writeState(index, key, RootState())
+    directories(index).forEach { it.mkdirs() }
+    return isComplete(index)
+  }
+
+  /** Deletes the database files, the record and the directories of the root (with their content). */
+  fun delete(index: Int) {
+    allFiles(index).forEach { it.delete() }
+    directories(index).forEach { it.deleteRecursively() }
+    // The root's own directory goes when it is empty (root 0 shares it with upstream's other files)
+    File(dataDir, NAMES[index]).let { if (it.isDirectory && it.list()?.isEmpty() == true) it.delete() }
+  }
+
+  /** The state of the root, or null if [key] does not open its record. */
+  fun readState(index: Int, key: String): RootState? {
+    val f = recordFile(index)
+    if (!f.isFile || f.length() != RECORD_BYTES.toLong()) return null
+    val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
+    try {
+      if (plain[0] != RECORD_VERSION) return null
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1)
+    } finally {
+      plain.fill(0)
+    }
+  }
+
+  fun writeState(index: Int, key: String, state: RootState) {
+    val plain = ByteArray(RECORD_PLAIN_BYTES)
+    plain[0] = RECORD_VERSION
+    plain[1] = if (state.emergencySet) 1 else 0
+    plain[2] = state.effect.toByte()
+    plain[3] = if (state.eraseOther) 1 else 0
+    val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
+    writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
+  }
+
+  private fun writeRaw(index: Int, bytes: ByteArray) {
+    require(bytes.size == RECORD_BYTES)
+    val f = recordFile(index)
+    val tmp = File(f.path + ".tmp")
+    FileOutputStream(tmp).use { out ->
+      out.write(bytes)
+      out.fd.sync()
+    }
+    try {
+      Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } catch (e: Exception) {
+      tmp.delete()
+      throw IOException("cannot store the root record")
+    }
+  }
+
+  companion object {
+    /** Root 0 keeps upstream's names; root 1 has the same shape. */
+    val NAMES = listOf("files", "store")
+    val DB_SUFFIXES = listOf("_chat.db", "_agent.db")
+    val SIDE_SUFFIXES = listOf("-wal", "-shm", "-journal", ".bak", ".exported")
+    const val RECORD_SUFFIX = "_settings.bin"
+    val DIRS = listOf("app_files", "temp_files")
+    const val ROOTS = 2
+
+    private const val RECORD_VERSION: Byte = 1
+    const val RECORD_PLAIN_BYTES = 32
+    const val RECORD_BYTES = RootRecordCipher.NONCE_BYTES + RECORD_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
+  }
+}
+
+/** AES-256-GCM of a root's record under HKDF-SHA256(database key, info "simplego-root-record-v1"). */
+object RootRecordCipher {
+  const val NONCE_BYTES = 12
+  const val TAG_BYTES = 16
+  private val INFO = "simplego-root-record-v1".toByteArray(Charsets.US_ASCII)
+
+  private fun key(databaseKey: String): ByteArray {
+    val ikm = databaseKey.toByteArray(Charsets.UTF_8)
+    return Hkdf.sha256(ikm, ByteArray(0), INFO).also { ikm.fill(0) }
+  }
+
+  fun seal(databaseKey: String, nonce: ByteArray, plain: ByteArray): ByteArray {
+    val k = key(databaseKey)
+    try {
+      val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce))
+      cipher.updateAAD(INFO)
+      return nonce + cipher.doFinal(plain)
+    } finally {
+      k.fill(0)
+    }
+  }
+
+  fun open(databaseKey: String, sealed: ByteArray): ByteArray? {
+    val k = key(databaseKey)
+    return try {
+      val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, sealed.copyOfRange(0, NONCE_BYTES)))
+      cipher.updateAAD(INFO)
+      cipher.doFinal(sealed.copyOfRange(NONCE_BYTES, sealed.size))
+    } catch (e: Exception) {
+      null
+    } finally {
+      k.fill(0)
+    }
+  }
+}
+
+/**
+ * Effect `erase` and the upkeep after a root opened, apart from Android so that the order can be tested.
+ */
+class RootMaintenance(private val layout: ProfileRoots, private val slots: KeySlots) {
+  interface FirstStepEnv {
+    /** Nothing may start the core from the Keystore copy any more (committed). */
+    fun setCopyGoneFlag()
+
+    /** The Keystore copy and its stored ciphertext go (committed). */
+    fun removeKeystoreCopy()
+  }
+
+  enum class Outcome { OTHER_PRESENT, OTHER_ERASED }
+
+  /**
+   * Effect `erase`, step 1, before root [opened] opens: the other slot gets random bytes (written and
+   * synced) and the Keystore copy goes; from here the other root is unreadable. Then the opened root
+   * records that the other root is to be erased, so that an interruption is finished later.
+   */
+  fun eraseOtherFirst(opened: OpenedSlot, env: FirstStepEnv) {
+    slots.randomize(1 - opened.index)
+    env.setCopyGoneFlag()
+    env.removeKeystoreCopy()
+    val state = layout.readState(opened.index, opened.databaseKey) ?: RootState()
+    layout.writeState(opened.index, opened.databaseKey, state.copy(eraseOther = true))
+  }
+
+  /**
+   * After root [root] opened with [key] (the core does not use the other root): the root gets its
+   * record if it has none; a pending erase of the other root is finished (its slot random again, its
+   * files replaced by an unused root, the record cleared, then [resetFlag]); otherwise the other root
+   * is made present.
+   */
+  fun afterOpen(root: Int, key: String, resetFlag: () -> Unit = {}): Outcome {
+    val other = 1 - root
+    val state = layout.stateOrDefault(root, key)
+    if (!state.eraseOther) {
+      layout.ensurePresent(other)
+      return Outcome.OTHER_PRESENT
+    }
+    if (slots.isWellFormed()) slots.randomize(other)
+    layout.createUnused(other)
+    layout.writeState(root, key, state.copy(eraseOther = false))
+    resetFlag()
+    return Outcome.OTHER_ERASED
+  }
+}
+
+/** What the unlock does with the slot that opened, in order; decided apart from Android so that it can be tested. */
+object UnlockPlan {
+  enum class Step {
+    /** Effect `erase`, step 1 ([RootMaintenance.eraseOtherFirst]). */
+    ERASE_OTHER_FIRST,
+    /** The Keystore copy of the other key goes, the core stops and starts on the slot's root ([Roots.open]). */
+    OPEN_ROOT,
+    /** The core runs on the slot's root already: the key in use was compared with the slot's. */
+    KEEP_RUNNING,
+  }
+
+  fun steps(openedRoot: Int, flag: Int, currentRoot: Int, needsKey: Boolean): List<Step> {
+    val erase = flag == KeySlots.FLAG_ERASE
+    val steps = mutableListOf<Step>()
+    if (erase) steps += Step.ERASE_OTHER_FIRST
+    steps += if (!needsKey && !erase && openedRoot == currentRoot) Step.KEEP_RUNNING else Step.OPEN_ROOT
+    return steps
+  }
+}

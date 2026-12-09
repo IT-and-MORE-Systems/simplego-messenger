@@ -78,6 +78,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       }
     }
     context = this
+    // An erase of the messenger interrupted after its first step is completed before anything reads the data
+    chat.simplex.app.unlock.MessengerErase.resumeIfPending(this)
     Unlock.install(this)
     initHaskell(packageName)
     initMultiplatform()
@@ -97,7 +99,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       // Hard locked: the core starts only when the calculation gives the database key back
       LockLog.i("locked start, the core stays closed")
     } else if (DatabaseUtils.ksAppPassword.get() == null || DatabaseUtils.ksSelfDestructPassword.get() == null) {
-      initChatControllerOnStart()
+      // The root that the Keystore copy opens (root 0 in a new installation)
+      chat.simplex.app.unlock.Roots.startOnLaunch()
     }
     ProcessLifecycleOwner.get().lifecycle.addObserver(this@SimplexApp)
   }

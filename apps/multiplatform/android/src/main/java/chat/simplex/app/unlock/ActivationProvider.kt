@@ -45,10 +45,49 @@ class ActivationProvider : ContentProvider() {
       ActivationCommands.METHOD_STATUS -> {
         commands.status().forEach { (k, v) -> result.putString(k, v) }
         testEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
+        profileEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
       }
-      else -> result.putString(ActivationCommands.RESULT, testEntry(context).handle(method, arg) ?: ActivationCommands.ERROR_METHOD)
+      else -> {
+        val strings = extras?.keySet()?.associateWith { extras.get(it)?.toString() ?: "" } ?: emptyMap()
+        val answer = testEntry(context).handle(method, arg) ?: profileEntry(context).handle(method, strings)
+        result.putString(ActivationCommands.RESULT, answer ?: ActivationCommands.ERROR_METHOD)
+      }
     }
     return result
+  }
+
+  // Debug and staging builds only, as the lock's test entry; the methods that change something wait until the app is ready
+  private fun profileEntry(context: android.content.Context): ProfileTestEntry {
+    val emergency = {
+      Unlock.awaitReady()
+      EmergencyCalculation(Unlock.slots, Roots.layout, session = {
+        val root = Unlock.store.sessionRoot()
+        val key = Unlock.store.sessionKey()
+        if (UnlockState.isUnlocked && root != null && key != null) OpenRoot(root, key) else null
+      }, log = { LockLog.i(it) })
+    }
+    return ProfileTestEntry(
+      enabled = LockTestEntry.enabled(chat.simplex.app.BuildConfig.BUILD_TYPE),
+      unlocked = { UnlockState.isUnlocked },
+      emergencySet = { code, name, effect -> emergency().set(code, name, effect) { CoreRootDatabases.randomKey() } },
+      emergencyEffect = { code, effect -> emergency().setEffect(code, effect) },
+      emergencyRemove = { emergency().remove() },
+      emergencyStatus = { emergency().status() },
+      eraseMessenger = {
+        Unlock.awaitReady()
+        // The erase ends the process right after it: the results stay for `status` in a file of this test entry
+        MessengerErase.run(context).also {
+          try {
+            EraseTestResults.write(context.noBackupFilesDir, it)
+          } catch (e: Exception) {}
+        }
+      },
+      // The provider can be called while the application is still starting: only files and memory here
+      openRoot = { if (HardLock.locked(context)) null else Roots.current },
+      rootsOk = { ProfileRoots(context.dataDir, CoreRootDatabases).bothComplete() },
+      lastErase = { MessengerErase.last ?: EraseTestResults.read(context.noBackupFilesDir) },
+      listing = { Roots.listing(context.dataDir) },
+    )
   }
 
   // Debug and staging builds only; a release build answers none of these methods and reports none of these keys

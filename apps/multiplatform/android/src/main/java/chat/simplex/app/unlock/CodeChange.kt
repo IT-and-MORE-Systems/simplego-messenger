@@ -158,7 +158,8 @@ object CodeChange {
     reset()
     generation++
     flow = CodeChangeFlow(
-      verifyCurrent = { store.verify(it) },
+      // The current calculation of the open root only (slot X opens root X)
+      verifyCurrent = { if (store is SlotCodeRecord) store.verifyCurrent(it) else store.verify(it) },
       isActivationCode = { CalculatorCode.isActivationCode(it) && activation.hasCode() && activation.verify(it) },
       setCode = { store.setCode(it) }
     )

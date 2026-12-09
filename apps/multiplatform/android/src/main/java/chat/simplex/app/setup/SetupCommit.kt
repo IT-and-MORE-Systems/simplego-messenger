@@ -4,6 +4,7 @@ import android.content.Context
 import chat.simplex.app.TAG
 import chat.simplex.app.servers.BuiltInServers
 import chat.simplex.app.unlock.Activation
+import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.model.Profile
@@ -44,6 +45,8 @@ object SetupCommit {
       }
     }
     if (!stored) return false
+    // From the setup on both storage roots exist: the open root gets its record, the other an unused database set
+    Unlock.store.sessionKey()?.let { Roots.afterOpen(Roots.current, it) }
     if (!deleteActivation(context)) return false
     SetupLanguage.storeDefault()
     completeOnboarding()

@@ -111,6 +111,7 @@ class UnlockHook(
       return FormulaHook.CONSUMED
     }
     val target = target(code) ?: return FormulaHook.EVALUATE
+    if (target === store) Roots.equalsAt = android.os.SystemClock.elapsedRealtime()
     if (code != candidate || target !== candidateStore) check(code, target)
     return when (result) {
       true -> {

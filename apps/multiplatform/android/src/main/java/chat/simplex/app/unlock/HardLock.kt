@@ -233,6 +233,8 @@ object HardLock {
       // the removal is committed here, so that no stale ciphertext of the copy stays on the disk
       context.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).edit()
         .remove(PREF_DB_PASSPHRASE).remove(PREF_DB_PASSPHRASE_IV).commit()
+      // The tag of the copy's root goes with it
+      CopyTag.clear(context)
     }
 
     override fun stopServiceAndWork() {
