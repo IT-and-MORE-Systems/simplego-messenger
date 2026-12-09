@@ -320,6 +320,49 @@ class ActivationFileTest {
     assertEquals(ActivationCommands.ERROR_FORMAT, commands.activate("4829+3051"))
   }
 
+  @Test
+  fun aFileRefusedInStepsOneToThreeIsDeletedAndTheCodeAloneWorksAfterIt() {
+    val store = activationStore()
+    val p = pending()
+    var cleared = 0
+    // A release build trusts only the real key: the test vector has an unknown key there
+    val releaseImporter = { ActivationFileImport(emptyList(), Recorder(), BouncyCastleArgon2idKdf) { delays++ } }
+    val v = vector("activation-phone")
+    assertTrue(p.write(ByteArrayInputStream(bytes(v))))
+    val commands = ActivationCommands(store, p, releaseImporter, { cleared++ }) { false }
+    assertTrue(commands.activate(v.code).startsWith("${ActivationCommands.ERROR_NOT_ISSUED} (unknown_key:"))
+    assertTrue("the refused file is deleted", p.state() is PendingActivationFile.State.None)
+    assertFalse(File(tmp.root, "pending.bin").exists())
+    assertFalse(store.hasCode())
+
+    // Right after it, without clearing anything: the code-only activation
+    assertEquals(ActivationCommands.OK, commands.activate("123456+654321"))
+    assertTrue(store.hasCode())
+    assertEquals(1, cleared)
+
+    // A broken signature and a broken form are deleted the same way
+    for (name in listOf("refused-altered-signature")) {
+      val r = vector(name)
+      assertTrue(p.write(ByteArrayInputStream(bytes(r))))
+      assertTrue(name, ActivationCommands(activationStore(), p, { importer(Recorder()) }) { false }.activate(r.code).startsWith(ActivationCommands.ERROR_NOT_ISSUED))
+      assertTrue(name, p.state() is PendingActivationFile.State.None)
+    }
+    assertTrue(p.write(ByteArrayInputStream("not an activation file".toByteArray())))
+    assertTrue(ActivationCommands(activationStore(), p, { importer(Recorder()) }) { false }.activate("123456+654321").startsWith(ActivationCommands.ERROR_NOT_ISSUED))
+    assertTrue(p.state() is PendingActivationFile.State.None)
+  }
+
+  @Test
+  fun aFileWithAValidSignatureStaysPendingAfterItsRefusal() {
+    val p = pending()
+    for (name in listOf("activation-desktop", "activation-phone-features", "refused-phone-support-null")) {
+      val v = vector(name)
+      assertTrue(p.write(ByteArrayInputStream(bytes(v))))
+      ActivationCommands(activationStore(), p, { importer(Recorder()) }) { false }.activate(v.code)
+      assertTrue(name, p.state() is PendingActivationFile.State.Pending)
+    }
+  }
+
   // The encrypted configuration
 
   @Test

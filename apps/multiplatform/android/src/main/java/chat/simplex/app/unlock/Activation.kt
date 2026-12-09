@@ -30,7 +30,9 @@ object Activation {
  *
  * With a file written over adb before ([pending], `content write`), `activate` imports that file
  * with the code ([importer]) and stores the code record only after a successful import; a wrong
- * code is answered after about 2 seconds and the file stays for the next attempt. Without a file,
+ * code is answered after about 2 seconds and the file stays for the next attempt. A file refused
+ * in steps 1 to 3 (its form, its key or its signature) is deleted at once: it can never be
+ * accepted, and the next `activate` without a new file is the code-only activation. Without a file,
  * `activate` is the code-only activation as before, and an earlier import is dropped
  * ([clearImport]): only a code-only activation uses the built-in servers and support contact.
  */
@@ -77,6 +79,8 @@ class ActivationCommands(
       pending?.clear()
       return OK
     }
+    // Only a file with a valid signature stays pending for another code
+    if (refusal.problem == ImportProblem.NOT_ISSUED) pending?.clear()
     return when (refusal.problem) {
       ImportProblem.WRONG_CODE -> ERROR_WRONG_CODE
       ImportProblem.NOT_ISSUED -> "$ERROR_NOT_ISSUED (${refusal.reason}: ${refusal.detail})"
