@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for SimpleGo: existingInstance() added for the erase of the messenger.
  */
 
 package com.android.calculator2;
@@ -100,6 +102,14 @@ public class Evaluator implements CalculatorExpr.ExprResolver {
     private static Evaluator evaluator;
 
     public static String TIMEOUT_DIALOG_TAG = "timeout";
+
+    /**
+     * Added for SimpleGo: the evaluator of this process, or null if none was created yet (then
+     * nothing of the history is open in this process). The erase of the messenger uses it.
+     */
+    public static Evaluator existingInstance() {
+        return evaluator;
+    }
 
     @NonNull
     public static Evaluator getInstance(Context context) {
