@@ -22,6 +22,13 @@ class SimpleGoLinkPreviewPhoneTest : PlatformTest() {
           while (true) {
             server.accept().use { s ->
               accepted.incrementAndGet()
+              // Read the whole request first: closing a socket with unread request data resets the
+              // connection, and the HTTP client then retries once, which counted a second connection
+              val reader = s.getInputStream().bufferedReader()
+              while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+              }
               s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             }
           }
