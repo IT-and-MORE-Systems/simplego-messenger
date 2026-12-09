@@ -9,6 +9,10 @@ import org.junit.Test
 class MessengerEraseTest {
   /** A phone in memory: keys, files, a marker, the core and the connection. */
   private class FakeEnv(var core: Boolean = true, var online: Boolean = true) : MessengerEraseEnv {
+    /** The phone's clock; step 2 moves it by [queueWaitMs], as the wait for the servers would. */
+    var now = 1_000L
+    var queueWaitMs = 0L
+    var queueLimitMs: Long? = null
     val steps = mutableListOf<String>()
     var marker = false
     var keys = 3
@@ -16,7 +20,7 @@ class MessengerEraseTest {
     /** Rows of the calculator's history open in this process (the wrong calculations). */
     var historyRows = 4
     var historyErasable = true
-    var queues = MessengerErase.QueueResult.REQUESTED
+    var queues = MessengerErase.QueueResult.CONFIRMED
     var stopAfter: String? = null
 
     private fun step(name: String) {
@@ -44,7 +48,9 @@ class MessengerEraseTest {
     override fun coreRunning() = core
     override fun connected() = online
     override fun deleteServerQueues(limitMs: Long): MessengerErase.QueueResult {
+      queueLimitMs = limitMs
       step("queues")
+      now += queueWaitMs
       return queues
     }
 
@@ -76,7 +82,7 @@ class MessengerEraseTest {
     val r = MessengerEraseMachine(env).run()
     assertEquals(listOf("marker", "keys", "queues", "stop", "history", "data", "unmark"), env.steps)
     assertEquals(MessengerErase.KEYS_DESTROYED, r.step1)
-    assertEquals(MessengerErase.QUEUES_REQUESTED, r.step2)
+    assertEquals(MessengerErase.QUEUES_CONFIRMED, r.step2)
     assertEquals(MessengerErase.DATA_REMOVED, r.step3)
     assertEquals(MessengerErase.VERIFIED, r.step4)
     assertFalse(env.marker)
@@ -89,9 +95,71 @@ class MessengerEraseTest {
     val r = MessengerEraseMachine(noCore).run()
     assertEquals(MessengerErase.QUEUES_NO_CORE, r.step2)
     assertFalse("queues" in noCore.steps)
-    val slow = FakeEnv().apply { queues = MessengerErase.QueueResult.TIMEOUT }
-    assertEquals(MessengerErase.QUEUES_TIMEOUT, MessengerEraseMachine(slow).run().step2)
+    val slow = FakeEnv().apply { queues = MessengerErase.QueueResult.NOT_CONFIRMED }
+    assertEquals(MessengerErase.QUEUES_NOT_CONFIRMED, MessengerEraseMachine(slow).run().step2)
     assertEquals(MessengerErase.VERIFIED, MessengerEraseMachine(slow).run().step4)
+  }
+
+  private fun machine(env: FakeEnv) = MessengerEraseMachine(env, clock = { env.now })
+
+  @Test
+  fun stepThreeWaitsUntilStepTwoHasEndedAndItsTimeIsKept() {
+    // Step 1 stays first and immediate; step 3 (the store closes) only after the wait of step 2
+    val env = FakeEnv().apply { queueWaitMs = 4_200 }
+    val r = machine(env).run()
+    assertEquals(listOf("marker", "keys", "queues", "stop", "history", "data", "unmark"), env.steps)
+    assertEquals(4_200L, r.step2Ms)
+  }
+
+  @Test
+  fun stepTwoHasThreeResultsAndStepsThreeAndFourFollowEachOfThem() {
+    val confirmed = FakeEnv().apply { queues = MessengerErase.QueueResult.CONFIRMED }
+    val notConfirmed = FakeEnv().apply { queues = MessengerErase.QueueResult.NOT_CONFIRMED; queueWaitMs = MessengerErase.QUEUE_LIMIT_MS }
+    val offline = FakeEnv(online = false)
+    val expected = listOf(MessengerErase.QUEUES_CONFIRMED, MessengerErase.QUEUES_NOT_CONFIRMED, MessengerErase.QUEUES_NO_CONNECTION)
+    listOf(confirmed, notConfirmed, offline).zip(expected).forEach { (env, step2) ->
+      val r = machine(env).run()
+      assertEquals(step2, r.step2)
+      assertEquals(MessengerErase.DATA_REMOVED, r.step3)
+      assertEquals(MessengerErase.VERIFIED, r.step4)
+      assertTrue("stop" in env.steps && "data" in env.steps)
+      assertFalse(env.marker)
+    }
+  }
+
+  @Test
+  fun theLimitIsFifteenSecondsInTotalAndReachesStepTwo() {
+    assertEquals(15_000L, MessengerErase.QUEUE_LIMIT_MS)
+    val env = FakeEnv()
+    machine(env).run()
+    assertEquals(MessengerErase.QUEUE_LIMIT_MS, env.queueLimitMs)
+  }
+
+  @Test
+  fun withoutAConnectionStepTwoDoesNotWait() {
+    val env = FakeEnv(online = false).apply { queueWaitMs = MessengerErase.QUEUE_LIMIT_MS }
+    val r = machine(env).run()
+    assertFalse("queues" in env.steps)
+    assertEquals(0L, r.step2Ms)
+    assertEquals(MessengerErase.QUEUES_NO_CONNECTION, r.step2)
+  }
+
+  @Test
+  fun interruptedDuringTheWaitOfStepTwoTheNextStartCompletesStepsThreeAndFour() {
+    val env = FakeEnv().apply { stopAfter = "queues" }
+    try {
+      machine(env).run()
+      throw AssertionError("expected the interruption")
+    } catch (e: Killed) {}
+    assertTrue(env.marker)
+    assertEquals(0, env.keys)
+    assertEquals(10, env.files)
+    val next = FakeEnv(core = false).apply { marker = true; keys = env.keys; files = env.files }
+    val r = machine(next).resume()!!
+    assertEquals(MessengerErase.QUEUES_INTERRUPTED, r.step2)
+    assertEquals(MessengerErase.DATA_REMOVED, r.step3)
+    assertEquals(MessengerErase.VERIFIED, r.step4)
+    assertFalse(next.marker)
   }
 
   @Test
@@ -165,6 +233,93 @@ class MessengerEraseTest {
   }
 }
 
+class QueueDeletionTest {
+  /** The core's event source: one listener at a time, as SimpleGoCoreEvents. */
+  private class Events {
+    @Volatile var listener: ((Long) -> Unit)? = null
+    var installs = 0
+    fun listen(l: ((Long) -> Unit)?) {
+      if (l != null) installs++
+      listener = l
+    }
+    fun send(agentUserId: Long) = listener?.invoke(agentUserId)
+  }
+
+  @Test
+  fun confirmedWhenTheAgentHasConfirmedEveryUser() {
+    val events = Events()
+    val r = QueueDeletion(events::listen, requestDeletion = {
+      // One confirmation comes before the request has even answered, one afterwards
+      events.send(1)
+      Thread { Thread.sleep(50); events.send(2) }.start()
+      2
+    }).run(5_000)
+    assertEquals(MessengerErase.QueueResult.CONFIRMED, r)
+    assertNull("the listener is removed again", events.listener)
+  }
+
+  @Test
+  fun notConfirmedWhenAConfirmationIsMissingAtTheLimitAndNoLongerThanThat() {
+    val events = Events()
+    val start = System.nanoTime()
+    val r = QueueDeletion(events::listen, requestDeletion = { events.send(1); 2 }).run(300)
+    val ms = (System.nanoTime() - start) / 1_000_000
+    assertEquals(MessengerErase.QueueResult.NOT_CONFIRMED, r)
+    assertTrue("waited $ms ms", ms in 300..2_000)
+    assertNull(events.listener)
+  }
+
+  @Test
+  fun aRequestThatDoesNotAnswerWithinTheLimitIsNotConfirmed() {
+    val events = Events()
+    val r = QueueDeletion(events::listen, requestDeletion = { kotlinx.coroutines.delay(10_000); 1 }).run(200)
+    assertEquals(MessengerErase.QueueResult.NOT_CONFIRMED, r)
+  }
+
+  @Test
+  fun aRefusedRequestFailsAtOnce() {
+    val events = Events()
+    val start = System.nanoTime()
+    val r = QueueDeletion(events::listen, requestDeletion = { throw Exception("refused") }).run(5_000)
+    assertEquals(MessengerErase.QueueResult.FAILED, r)
+    assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
+    assertNull(events.listener)
+  }
+
+  @Test
+  fun theListenerIsInPlaceBeforeTheRequest() {
+    val events = Events()
+    QueueDeletion(events::listen, requestDeletion = {
+      assertEquals(1, events.installs)
+      assertTrue(events.listener != null)
+      0
+    }).run(1_000)
+  }
+}
+
+class EraseProcessEndTest {
+  private val calls = mutableListOf<String>()
+
+  private fun end(inFront: Boolean) = EraseProcessEnd(
+    inFront = { calls += "front?"; inFront },
+    restart = { calls += "restart" },
+    kill = { calls += "kill" },
+    sleep = { calls += "sleep $it" },
+  )
+
+  @Test
+  fun fromTheForegroundTheProcessRestartsIntoTheCalculator() {
+    end(true).end()
+    assertEquals(listOf("sleep ${MessengerErase.PROCESS_END_DELAY_MS}", "front?", "restart"), calls)
+  }
+
+  @Test
+  fun fromTheBackgroundTheProcessEnds() {
+    end(false).end()
+    assertEquals(listOf("sleep ${MessengerErase.PROCESS_END_DELAY_MS}", "front?", "kill"), calls)
+  }
+}
+
 class ProfileTestEntryTest {
   private var unlocked = true
   private var erased = 0
@@ -219,10 +374,10 @@ class ProfileTestEntryTest {
     val dir = java.nio.file.Files.createTempDirectory("erase").toFile()
     try {
       assertNull(EraseTestResults.read(dir))
-      EraseTestResults.write(dir, MessengerErase.Results(MessengerErase.KEYS_DESTROYED, MessengerErase.QUEUES_REQUESTED, MessengerErase.DATA_REMOVED, MessengerErase.VERIFIED))
+      EraseTestResults.write(dir, MessengerErase.Results(MessengerErase.KEYS_DESTROYED, MessengerErase.QUEUES_CONFIRMED, MessengerErase.DATA_REMOVED, MessengerErase.VERIFIED))
       val read = EraseTestResults.read(dir)!!
       assertEquals(MessengerErase.KEYS_DESTROYED, read.step1)
-      assertEquals(MessengerErase.QUEUES_REQUESTED, read.step2)
+      assertEquals(MessengerErase.QUEUES_CONFIRMED, read.step2)
       assertEquals(MessengerErase.DATA_REMOVED, read.step3)
       assertEquals(MessengerErase.VERIFIED, read.step4)
       // A damaged file gives no results instead of wrong ones
