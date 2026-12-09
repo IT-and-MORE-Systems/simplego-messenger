@@ -14,9 +14,9 @@ import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.TaskAction;
 
 /**
- * Reads the secret files of simplego.secretsDir (git-ignored local.properties) and writes the
+ * Reads the secret file of simplego.secretsDir (git-ignored local.properties) and writes the
  * Java source chat.simplex.app.servers.BuiltInSecrets into the build directory. Fails with a
- * message without content if the key, the folder, a file or a valid line is missing. Runs on
+ * message without content if the key, the folder, the file or a valid line is missing. Runs on
  * every build, because the files are outside the project; the source is rewritten only when
  * it changed.
  */
@@ -43,22 +43,20 @@ public abstract class GenerateBuiltInSecrets extends DefaultTask {
         File dir = new File(dirName);
         if (!dir.isDirectory()) throw new GradleException("the folder of " + KEY + " does not exist");
         SecretFiles.Servers servers;
-        String support;
         try {
             servers = SecretFiles.parseServers(read(dir, SecretFiles.SERVERS_FILE));
-            support = SecretFiles.parseSupportAddress(read(dir, SecretFiles.SUPPORT_FILE));
         } catch (IllegalArgumentException e) {
             throw new GradleException(KEY + ": " + e.getMessage());
         }
         File out = new File(getOutputDir().get().getAsFile(), "chat/simplex/app/servers/BuiltInSecrets.java");
-        String source = SecretFiles.javaSource(servers, support);
+        String source = SecretFiles.javaSource(servers);
         byte[] bytes = source.getBytes(StandardCharsets.UTF_8);
         if (!out.isFile() || !java.util.Arrays.equals(Files.readAllBytes(out.toPath()), bytes)) {
             Files.createDirectories(out.getParentFile().toPath());
             Files.write(out.toPath(), bytes);
         }
         getLogger().lifecycle("SimpleGo secrets: " + servers.smp.size() + " SMP, " + servers.xftp.size()
-                + " XFTP, support address present");
+                + " XFTP, no support address");
     }
 
     private static List<String> read(File dir, String name) throws IOException {

@@ -9,14 +9,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The secret files of simplego.secretsDir: servers.txt (one smp:// or xftp:// address with its
- * password per line) and support-address.txt (one SimpleX contact address). Empty lines and
- * lines starting with "#" are ignored. Every error names the file, the line number and the
- * reason, never the content of a line.
+ * The secret file of simplego.secretsDir: servers.txt (one smp:// or xftp:// address with its
+ * password per line). Empty lines and lines starting with "#" are ignored. Every error names the
+ * file, the line number and the reason, never the content of a line. There is no built-in support
+ * address: support is chosen per customer and comes only with an activation file (decided
+ * 2026-12-01); a support-address.txt in the folder is not read.
  */
 public final class SecretFiles {
     public static final String SERVERS_FILE = "servers.txt";
-    public static final String SUPPORT_FILE = "support-address.txt";
 
     public enum Protocol { SMP, XFTP }
 
@@ -111,23 +111,6 @@ public final class SecretFiles {
         return new Server(m.group(1).equals("smp") ? Protocol.SMP : Protocol.XFTP, line);
     }
 
-    /** The one contact address of support-address.txt. */
-    public static String parseSupportAddress(List<String> lines) {
-        String address = null;
-        for (String raw : lines) {
-            String line = raw.trim();
-            if (ignored(line)) continue;
-            if (address != null) throw new IllegalArgumentException(SUPPORT_FILE + ": more than one address");
-            address = line;
-        }
-        if (address == null) throw new IllegalArgumentException(SUPPORT_FILE + ": no address");
-        boolean scheme = address.startsWith("simplex:/") || address.startsWith("https://");
-        if (!scheme || !address.contains("#") || !printableAscii(address)) {
-            throw new IllegalArgumentException(SUPPORT_FILE + ": not a SimpleX contact address");
-        }
-        return address;
-    }
-
     private static String javaString(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
@@ -141,15 +124,14 @@ public final class SecretFiles {
     }
 
     /** The generated Java source of chat.simplex.app.servers.BuiltInSecrets. */
-    public static String javaSource(Servers servers, String supportAddress) {
+    public static String javaSource(Servers servers) {
         return "package chat.simplex.app.servers;\n\n"
                 + "// Generated at build time from simplego.secretsDir (buildSrc GenerateBuiltInSecrets).\n"
                 + "// Never in the source tree.\n"
                 + "public final class BuiltInSecrets {\n"
                 + "    private BuiltInSecrets() {\n    }\n\n"
                 + "    public static final String[] SMP = " + javaArray(servers.smp) + ";\n\n"
-                + "    public static final String[] XFTP = " + javaArray(servers.xftp) + ";\n\n"
-                + "    public static final String SUPPORT_ADDRESS = " + javaString(supportAddress) + ";\n"
+                + "    public static final String[] XFTP = " + javaArray(servers.xftp) + ";\n"
                 + "}\n";
     }
 }
