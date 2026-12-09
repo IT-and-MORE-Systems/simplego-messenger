@@ -2,6 +2,7 @@ package chat.simplex.common.views.helpers
 
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoDatabaseKey
 import chat.simplex.res.*
 import kotlinx.serialization.*
 import java.io.File
@@ -57,6 +58,8 @@ object DatabaseUtils {
         dbKey = randomDatabasePassword()
         ksDatabasePassword.set(dbKey)
         appPreferences.initialRandomDBPassphrase.set(true)
+        // SimpleGo: a new database has a new key; the key slots of the lock follow
+        SimpleGoDatabaseKey.changed(dbKey)
       } else {
         dbKey = ksDatabasePassword.get() ?: ""
       }
@@ -66,6 +69,7 @@ object DatabaseUtils {
       ksDatabasePassword.set(dbKey)
       appPreferences.initialRandomDBPassphrase.set(true)
       appPreferences.storeDBPassphrase.set(true)
+      SimpleGoDatabaseKey.changed(dbKey)
     }
     return dbKey
   }

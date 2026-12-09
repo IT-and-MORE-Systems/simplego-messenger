@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoDatabaseKey
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.SettingsActionItem
@@ -479,6 +480,8 @@ suspend fun encryptDatabase(
         } else {
           removePassphraseFromKeyChain(useKeychain, storedKey, migration)
         }
+        // SimpleGo: the key slots of the lock follow the new passphrase in the same step
+        SimpleGoDatabaseKey.changed(new)
         // DatabaseEncryptionView reads key storage when storedKey changes, so storedKey is updated after the key is saved
         resetFormAfterEncryption(m, initialRandomDBPassphrase, currentKey, newKey, confirmNewKey, storedKey, useKeychain.value)
         operationEnded(m, progressIndicator) {

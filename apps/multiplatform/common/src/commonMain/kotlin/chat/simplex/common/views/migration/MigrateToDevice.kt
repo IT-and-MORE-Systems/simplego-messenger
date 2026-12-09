@@ -25,6 +25,7 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.database.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.helpers.DatabaseUtils.ksDatabasePassword
+import chat.simplex.common.simplego.SimpleGoDatabaseKey
 import chat.simplex.common.views.newchat.QRCodeScanner
 import chat.simplex.common.views.onboarding.OnboardingStage
 import chat.simplex.common.views.usersettings.*
@@ -675,6 +676,8 @@ private fun startChat(passphrase: String, confirmation: MigrationConfirmation, u
   }
   appPreferences.storeDBPassphrase.set(useKeychain)
   appPreferences.initialRandomDBPassphrase.set(false)
+  // SimpleGo: the key slots of the lock follow the key of the migrated database
+  SimpleGoDatabaseKey.changed(passphrase)
   withBGApi {
     try {
       initChatController(useKey = passphrase, confirmMigrations = confirmation) { CompletableDeferred(false) }
