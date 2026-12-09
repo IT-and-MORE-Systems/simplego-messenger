@@ -334,7 +334,7 @@ object ActivationFiles {
 /**
  * The imported configuration as the running app reads it, read once and kept in memory.
  * [Source.BuiltIn]: no file was imported (a code-only activation or an install from before the
- * file import), the built-in servers and support contact apply. [Source.Unreadable]: a stored
+ * file import), the built-in servers apply and there is no support contact. [Source.Unreadable]: a stored
  * import cannot be read; nothing falls back to the built-in values then.
  */
 object ImportedActivation {

@@ -2,7 +2,6 @@ package chat.simplex.app.support
 
 import android.content.Context
 import chat.simplex.app.TAG
-import chat.simplex.app.servers.BuiltInSecrets
 import chat.simplex.app.servers.BuiltInServers
 import chat.simplex.app.unlock.ImportedActivation
 import chat.simplex.common.model.*
@@ -17,8 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * After the setup, a contact request to the support address of the activation (the support's
  * own desktop profile, which accepts every phone by hand), with the local name "SimpleGo
  * Support" for the pending connection. The address is the imported activation file's; a file
- * without one means no support contact: no request and no support entry anywhere. Only after a
- * code-only activation the built-in address applies ([supportAddress]). In the background only: the setup never waits for it
+ * without one means no support contact: no request and no support entry anywhere. There is no
+ * built-in support address (support is chosen per customer, decided 2026-12-01): after a
+ * code-only activation there is no support contact either ([supportAddressOf]). In the
+ * background only: the setup never waits for it
  * and nothing is shown if it fails. Until the request was sent once it is retried quietly
  * with a back-off, and again at every start of the chat (for example while Tor is not ready).
  * The address is never shown, shared or logged; the core commands go without the chat
@@ -37,14 +38,17 @@ object SupportContact {
 
   private fun prefs() = androidAppContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+  /** The support address of the activation, null if there is none ([supportAddressOf]). */
+  fun supportAddress(): String? = supportAddressOf(ImportedActivation.source(androidAppContext))
+
   /**
-   * The support address of the activation, null if there is none: the imported file has none,
-   * or a stored import cannot be read (never the built-in address then).
+   * Only an imported activation file can bring a support address. A code-only activation
+   * ([ImportedActivation.Source.BuiltIn]) has none, nor has a stored import that cannot be read.
    */
-  fun supportAddress(): String? = when (val s = ImportedActivation.source(androidAppContext)) {
-    is ImportedActivation.Source.BuiltIn -> BuiltInSecrets.SUPPORT_ADDRESS
+  internal fun supportAddressOf(source: ImportedActivation.Source): String? = when (source) {
+    is ImportedActivation.Source.BuiltIn -> null
     is ImportedActivation.Source.Unreadable -> null
-    is ImportedActivation.Source.Imported -> s.config.supportAddress
+    is ImportedActivation.Source.Imported -> source.config.supportAddress
   }
 
   fun ensureRequested() {
