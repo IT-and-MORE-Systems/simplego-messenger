@@ -26,6 +26,7 @@ import chat.simplex.common.model.SMPProxyFallback.AllowProtected
 import chat.simplex.common.model.SMPProxyMode.Always
 import dev.icerock.moko.resources.compose.painterResource
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoCoreEvents
 import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.call.*
@@ -3382,6 +3383,9 @@ object ChatController {
             chatModel.updateUser(r.user.updateRemoteHostId(rhId))
           }
         }
+      // SimpleGo: the erase of the messenger waits for this event of the agent
+      is CR.AgentUserDeleted ->
+        SimpleGoCoreEvents.agentUserDeleted(r.agentUserId)
       else ->
         Log.d(TAG , "unsupported event: ${msg.responseType}")
     }
@@ -6687,6 +6691,8 @@ sealed class CR {
   @Serializable @SerialName("appSettings") class AppSettingsR(val appSettings: AppSettings): CR()
   @Serializable @SerialName("agentSubsTotal") class AgentSubsTotal(val user: UserRef, val subsTotal: SMPServerSubs, val hasSession: Boolean): CR()
   @Serializable @SerialName("agentServersSummary") class AgentServersSummary(val user: UserRef, val serversSummary: PresentedServersSummary): CR()
+  // SimpleGo: the agent finished deleting a user with its queues on the servers (core event CEvtAgentUserDeleted)
+  @Serializable @SerialName("agentUserDeleted") class AgentUserDeleted(val agentUserId: Long): CR()
   // badges
   // the full user, not UserRef: its profile carries the badge that setUserBadge just stored
   @Serializable @SerialName("badgeRedeemed") class BadgeRedeemed(val user: User, val redeemedBadge: LocalBadge, val newBadge: Boolean, val badgeState: BadgeState?): CR()
@@ -6881,6 +6887,7 @@ sealed class CR {
     is VersionInfo -> "versionInfo"
     is AgentSubsTotal -> "agentSubsTotal"
     is AgentServersSummary -> "agentServersSummary"
+    is AgentUserDeleted -> "agentUserDeleted"
     is CmdOk -> "cmdOk"
     is ArchiveExported -> "archiveExported"
     is ArchiveImported -> "archiveImported"
@@ -7091,6 +7098,7 @@ sealed class CR {
     is ContactPQEnabled -> withUser(user, "contact: ${contact.id}\npqEnabled: $pqEnabled")
     is AgentSubsTotal -> withUser(user, "subsTotal: ${subsTotal}\nhasSession: $hasSession")
     is AgentServersSummary -> withUser(user, json.encodeToString(serversSummary))
+    is AgentUserDeleted -> "agentUserId: $agentUserId"
     is VersionInfo -> "version ${json.encodeToString(versionInfo)}\n\n" +
         "chat migrations: ${json.encodeToString(chatMigrations.map { it.upName })}\n\n" +
         "agent migrations: ${json.encodeToString(agentMigrations.map { it.upName })}"
