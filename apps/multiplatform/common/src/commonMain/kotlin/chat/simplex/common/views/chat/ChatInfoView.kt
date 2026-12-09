@@ -630,7 +630,11 @@ fun ChatInfoLayout(
     val conn = contact.activeConn
     if (conn != null) {
       SectionView {
-        InfoRow("E2E encryption", if (conn.connPQEnabled) "Quantum resistant" else "Standard")
+        // SimpleGo: translated (the English text stays as upstream's)
+        InfoRow(
+          stringResource(MR.strings.sx_info_e2e_encryption),
+          stringResource(if (conn.connPQEnabled) MR.strings.sx_info_quantum_resistant else MR.strings.sx_info_encryption_standard)
+        )
       }
       SectionDividerSpaced()
     }
