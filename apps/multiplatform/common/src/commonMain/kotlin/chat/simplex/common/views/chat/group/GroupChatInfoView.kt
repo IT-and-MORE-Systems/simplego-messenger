@@ -723,7 +723,8 @@ fun ModalData.GroupChatInfoLayout(
 
       if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
         SectionView(title = String.format(generalGetString(MR.strings.group_info_section_title_num_members), activeSortedMembers.count() + 1), cardShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
-          if (groupInfo.canAddMembers) {
+          // SimpleGo: without SimpleX's services (the phone) a business chat gets no team members or friends added
+          if (groupInfo.canAddMembers && (groupInfo.businessChat == null || SimpleGoFeatures.simplexServices)) {
             val onAddMembersClick = if (chat.chatInfo.incognito) ::cantInviteIncognitoAlert else addMembers
             val tint = if (chat.chatInfo.incognito) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
             val addMembersTitleId = when (groupInfo.businessChat?.chatType) {

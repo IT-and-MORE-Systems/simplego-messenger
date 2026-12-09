@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.ThemeModeOverrides
 import chat.simplex.common.ui.theme.ThemeOverrides
 import chat.simplex.common.views.chatlist.connectIfOpenedViaUri
@@ -566,6 +567,11 @@ fun UriHandler.openVerifiedSimplexUri(uri: String) {
 fun uriCreateOrNull(uri: String) = try { URI.create(uri) } catch (e: Exception) { null }
 
 fun UriHandler.openUriCatching(uri: String) {
+  // SimpleGo: without SimpleX's services (the phone) the app opens no site of SimpleX Chat or Flux
+  if (!SimpleGoFeatures.simplexServices && SimpleGoFeatures.isSimplexServiceHost(uri)) {
+    Log.w(TAG, "SimpleGoFeatures: SimpleX services off, link to a SimpleX or Flux site not opened")
+    return
+  }
   try {
     openUri(uri)
   } catch (e: Exception/*ActivityNotFoundException*/) {

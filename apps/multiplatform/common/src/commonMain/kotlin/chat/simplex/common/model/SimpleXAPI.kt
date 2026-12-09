@@ -26,6 +26,7 @@ import chat.simplex.common.model.SMPProxyFallback.AllowProtected
 import chat.simplex.common.model.SMPProxyMode.Always
 import dev.icerock.moko.resources.compose.painterResource
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.item.showQuotedItemDoesNotExistAlert
@@ -1293,6 +1294,11 @@ object ChatController {
   }
 
   suspend fun setServerOperators(rh: Long?, operators: List<ServerOperator>): ServerOperatorConditionsDetail? {
+    // SimpleGo: without SimpleX's services (the phone) no operator is ever enabled; the built-in servers are the only source
+    if (!SimpleGoFeatures.simplexServices) {
+      Log.w(TAG, "SimpleGoFeatures: server operators off, setServerOperators refused")
+      return null
+    }
     val r = sendCmd(rh, CC.ApiSetServerOperators(operators))
     if (r is API.Result && r.res is CR.ServerOperatorConditions) return r.res.conditions
     Log.e(TAG, "setServerOperators bad response: ${r.responseType} ${r.details}")
@@ -1342,6 +1348,11 @@ object ChatController {
   }
 
   suspend fun acceptConditions(rh: Long?, conditionsId: Long, operatorIds: List<Long>): ServerOperatorConditionsDetail? {
+    // SimpleGo: without SimpleX's services (the phone) no operator conditions are accepted
+    if (!SimpleGoFeatures.simplexServices) {
+      Log.w(TAG, "SimpleGoFeatures: server operators off, acceptConditions refused")
+      return null
+    }
     val r = sendCmd(rh, CC.ApiAcceptConditions(conditionsId, operatorIds))
     if (r is API.Result && r.res is CR.ServerOperatorConditions) return r.res.conditions
     AlertManager.shared.showAlertMsg(
@@ -2468,6 +2479,11 @@ object ChatController {
   suspend fun getRemoteFile(rhId: Long, file: RemoteFile): Boolean = sendCmd(null, CC.GetRemoteFile(rhId, file)).result is CR.CmdOk
 
   suspend fun connectRemoteCtrl(desktopAddress: String): Pair<SomeRemoteCtrl?, ChatError?> {
+    // SimpleGo: without "use from desktop" (the phone) this device is never linked to a desktop
+    if (!SimpleGoFeatures.useFromDesktop) {
+      Log.w(TAG, "SimpleGoFeatures: use from desktop off, connectRemoteCtrl refused")
+      return null to null
+    }
     val r = sendCmd(null, CC.ConnectRemoteCtrl(desktopAddress))
     return when {
       r is API.Result && r.res is CR.RemoteCtrlConnecting -> SomeRemoteCtrl(r.res.remoteCtrl_, r.res.ctrlAppInfo, r.res.appVersion) to null
@@ -2479,9 +2495,20 @@ object ChatController {
     }
   }
 
-  suspend fun findKnownRemoteCtrl(): Boolean = sendCommandOkResp(null, CC.FindKnownRemoteCtrl())
+  suspend fun findKnownRemoteCtrl(): Boolean {
+    // SimpleGo: without "use from desktop" (the phone) no known desktop is searched for
+    if (!SimpleGoFeatures.useFromDesktop) {
+      Log.w(TAG, "SimpleGoFeatures: use from desktop off, findKnownRemoteCtrl refused")
+      return false
+    }
+    return sendCommandOkResp(null, CC.FindKnownRemoteCtrl())
+  }
 
   suspend fun confirmRemoteCtrl(rcId: Long): Pair<SomeRemoteCtrl?, ChatError?> {
+    if (!SimpleGoFeatures.useFromDesktop) {
+      Log.w(TAG, "SimpleGoFeatures: use from desktop off, confirmRemoteCtrl refused")
+      return null to null
+    }
     val r = sendCmd(null, CC.ConfirmRemoteCtrl(remoteCtrlId = rcId))
     return when {
       r is API.Result && r.res is CR.RemoteCtrlConnecting -> SomeRemoteCtrl(r.res.remoteCtrl_, r.res.ctrlAppInfo, r.res.appVersion) to null
@@ -2494,6 +2521,10 @@ object ChatController {
   }
 
   suspend fun verifyRemoteCtrlSession(sessionCode: String): RemoteCtrlInfo? {
+    if (!SimpleGoFeatures.useFromDesktop) {
+      Log.w(TAG, "SimpleGoFeatures: use from desktop off, verifyRemoteCtrlSession refused")
+      return null
+    }
     val r = sendCmd(null, CC.VerifyRemoteCtrlSession(sessionCode))
     if (r is API.Result && r.res is CR.RemoteCtrlConnected) return r.res.remoteCtrl
     apiErrorAlert("verifyRemoteCtrlSession", generalGetString(MR.strings.error_alert_title), r)
@@ -8741,7 +8772,8 @@ fun showClientNoticeAlert(server: String, preset: Boolean, expiresAt: Instant?) 
       SectionItemView({ AlertManager.shared.hideAlert() }) {
         Text(generalGetString(MR.strings.ok), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
       }
-      if (preset) {
+      // SimpleGo: without SimpleX's services (the phone) no link to the operators' conditions
+      if (preset && SimpleGoFeatures.simplexServices) {
         SectionItemView({
           AlertManager.shared.hideAlert()
           uriHandler.openUriCatching(defaultConditionsLink)
