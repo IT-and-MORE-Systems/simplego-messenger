@@ -7,22 +7,24 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import chat.simplex.common.helpers.toURI
 import chat.simplex.common.helpers.toUri
+import chat.simplex.common.simplego.SimpleGoProfileRoot
 import java.io.*
 import java.net.URI
 
 actual val dataDir: File = androidAppContext.dataDir
 actual val tmpDir: File = androidAppContext.getDir("temp", Application.MODE_PRIVATE)
 actual val filesDir: File = File(dataDir.absolutePath + File.separator + "files")
-actual val appFilesDir: File = File(filesDir.absolutePath + File.separator + "app_files")
+// SimpleGo: the database set and the files directories of the storage root in use (upstream's "files" by default)
+actual val appFilesDir: File get() = File(dataDir.absolutePath + File.separator + SimpleGoProfileRoot.name + File.separator + "app_files")
 actual val wallpapersDir: File = File(filesDir.absolutePath + File.separator + "assets" + File.separator + "wallpapers").also { it.mkdirs() }
-actual val coreTmpDir: File = File(filesDir.absolutePath + File.separator + "temp_files")
-actual val dbAbsolutePrefixPath: String = dataDir.absolutePath + File.separator + "files"
+actual val coreTmpDir: File get() = File(dataDir.absolutePath + File.separator + SimpleGoProfileRoot.name + File.separator + "temp_files")
+actual val dbAbsolutePrefixPath: String get() = dataDir.absolutePath + File.separator + SimpleGoProfileRoot.name
 actual val preferencesDir = File(dataDir.absolutePath + File.separator + "shared_prefs")
 actual val preferencesTmpDir = File(tmpDir, "prefs_tmp")
   .also { it.deleteRecursively() }
 
-actual val chatDatabaseFileName: String = "files_chat.db"
-actual val agentDatabaseFileName: String = "files_agent.db"
+actual val chatDatabaseFileName: String get() = SimpleGoProfileRoot.name + "_chat.db"
+actual val agentDatabaseFileName: String get() = SimpleGoProfileRoot.name + "_agent.db"
 
 actual val databaseExportDir: File = androidAppContext.cacheDir
 
