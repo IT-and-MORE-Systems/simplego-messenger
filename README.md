@@ -123,7 +123,7 @@ SimpleGo Messenger is in alpha. Phones are prepared and delivered by IT & MORE S
 Requirements: JDK 17, the Android SDK, and the submodules of this repository (`git submodule update --init`).
 
 1. **Native libraries.** The core is a native library that is not in the repository. Put `libsimplex.so` and `libsupport.so` for arm64-v8a into `apps/multiplatform/common/src/commonMain/cpp/android/libs/arm64-v8a/`. They are built from the core of this repository with nix, as `scripts/android/build-android.sh` does (the flake outputs `aarch64-android:lib:simplex-chat` and `aarch64-android:lib:support`).
-2. **Servers.** The relays of the app are built in from two files in a folder outside the repository; without them the build stops. Use your own SMP and XFTP servers, reachable as v3 `.onion` addresses. The values below are fake and only show the format:
+2. **Servers.** The relays of the app are built in from a file in a folder outside the repository; without it the build stops. Use your own SMP and XFTP servers, reachable as v3 `.onion` addresses. The values below are fake and only show the format:
 
    `servers.txt`, at least one `smp://` and one `xftp://` line:
 
@@ -133,11 +133,7 @@ Requirements: JDK 17, the Android SDK, and the submodules of this repository (`g
    xftp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexampleexampleexampleexampleexampleexampleexample.onion:443
    ```
 
-   `support-address.txt`, exactly one SimpleX contact address (`simplex:/` or `https://`, with the part after `#`), for example the address of your support profile:
-
-   ```text
-   simplex:/contact#/?v=2-7&smp=EXAMPLE-ONLY
-   ```
+   There is no built-in support address: a support contact comes only with an activation file of the customer.
 
    Empty lines and lines starting with `#` are ignored. Details are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#the-servers-folder).
 3. **`apps/multiplatform/local.properties`** (git-ignored, never committed):
@@ -145,7 +141,7 @@ Requirements: JDK 17, the Android SDK, and the submodules of this repository (`g
    | Key | Value |
    |:----|:------|
    | `sdk.dir` | path of the Android SDK |
-   | `simplego.secretsDir` | path of the folder with `servers.txt` and `support-address.txt` |
+   | `simplego.secretsDir` | path of the folder with `servers.txt` |
    | `simplego.applicationId` | optional; the application id of the app, default `dev.simplego.messenger` |
 
 4. **Build** a test APK (`staging`: not debuggable, signed with the local debug key):

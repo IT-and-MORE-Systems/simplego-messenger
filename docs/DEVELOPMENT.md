@@ -37,7 +37,7 @@ How to build and test SimpleGo Messenger.
 | Key | Required | Value |
 |:----|:---------|:------|
 | `sdk.dir` | yes | path of the Android SDK |
-| `simplego.secretsDir` | yes | folder outside the repository with `servers.txt` and `support-address.txt`, see below |
+| `simplego.secretsDir` | yes | folder outside the repository with `servers.txt`, see below |
 | `simplego.applicationId` | no | application id, default `dev.simplego.messenger`; the provider authorities follow it |
 | `simplego.allowScreenCapture` | no | `true` lets the calculator and the setup be captured, for test recordings; debug and staging builds only |
 | `simplego.failServerCheck` | no | `true` fails every server check after a chat start, `once` only the first one in a new app process; debug and staging builds only |
@@ -63,13 +63,9 @@ xftp://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:example-password@exampleexamp
 | host | a v3 `.onion` address (56 characters before `.onion`); one or two hosts separated by `,` |
 | port | optional, 1 to 65535 |
 
-**`support-address.txt`**: exactly one SimpleX contact address, starting with `simplex:/` or `https://` and containing `#`; after the setup the app sends a contact request to it. For example:
+There is no built-in support address: support is chosen per customer, and a support contact comes only with the customer's activation file (its `support_address`). A `support-address.txt` in the folder is not read.
 
-```text
-simplex:/contact#/?v=2-7&smp=EXAMPLE-ONLY
-```
-
-In both files empty lines and lines starting with `#` are ignored, and only printable ASCII characters are allowed. The fake values above pass the checks of the build; an app built with them cannot connect.
+Empty lines and lines starting with `#` are ignored, and only printable ASCII characters are allowed. The fake values above pass the checks of the build; an app built with them cannot connect.
 
 ### Build
 
