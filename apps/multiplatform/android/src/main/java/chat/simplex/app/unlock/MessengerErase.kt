@@ -190,6 +190,20 @@ object MessengerErase {
   enum class QueueResult(val text: String) { CONFIRMED(QUEUES_CONFIRMED), NOT_CONFIRMED(QUEUES_NOT_CONFIRMED), FAILED(QUEUES_FAILED) }
 
   /** [step2Ms]: how long step 2 took (0 for an erase completed at a new start). */
+  /** A network of the phone as step 2 sees it. */
+  data class NetworkState(val vpn: Boolean, val internet: Boolean, val validated: Boolean)
+
+  /**
+   * Whether step 2 can reach the servers. Behind a VPN (Orbot) the VPN stays the active network, with
+   * internet and validated, also when no network is left under it (airplane mode): then a network that
+   * is not a VPN must exist as well, or step 2 is skipped at once instead of waiting for the limit. The
+   * core cannot tell this sooner: over Tor its own timeouts are longer than the limit.
+   */
+  fun online(active: NetworkState?, all: List<NetworkState>): Boolean {
+    if (active == null || !active.internet || !active.validated) return false
+    return !active.vpn || all.any { !it.vpn && it.internet && it.validated }
+  }
+
   data class Results(
     val step1: String,
     val step2: String,
@@ -302,8 +316,16 @@ object MessengerErase {
 
     override fun connected(): Boolean {
       val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-      val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-      return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+      fun state(n: android.net.Network) = cm.getNetworkCapabilities(n)?.let {
+        NetworkState(
+          vpn = it.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+          internet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+          validated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        )
+      }
+      @Suppress("DEPRECATION")
+      val all = cm.allNetworks.mapNotNull { state(it) }
+      return online(cm.activeNetwork?.let { state(it) }, all)
     }
 
     override fun deleteServerQueues(limitMs: Long): QueueResult = QueueDeletion(
