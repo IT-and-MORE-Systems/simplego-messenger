@@ -8,7 +8,7 @@ import kotlinx.datetime.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class ChatItemsMergerTest {
+class ChatItemsMergerTest : PlatformTest() {
 
   @Test
   fun testRecalculateSplitPositions() {

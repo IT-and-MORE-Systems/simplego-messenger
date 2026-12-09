@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class TerminalItemViewTest {
+class TerminalItemViewTest : PlatformTest() {
   private val noon = Instant.parse("2026-10-12T12:00:00Z")
   private val alice = GroupMember.sampleData.copy(groupMemberId = 1, memberId = "alice")
   private val bob = GroupMember.sampleData.copy(groupMemberId = 2, memberId = "bob")

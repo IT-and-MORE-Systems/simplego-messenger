@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 
 // use this command for testing:
 // ./gradlew desktopTest
-class ThemesTest {
+class ThemesTest : PlatformTest() {
   @Test
   fun testSkipDuplicates() {
     val r = ArrayList<ThemeOverrides>()

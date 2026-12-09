@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 // Regression for PR #6869: scrollToStart() must not rewrite initialChatId.
-class ProviderForGalleryTest {
+class ProviderForGalleryTest : PlatformTest() {
 
   // Synthetic items pass canShowMedia only when chatModel.connectedToRemote() is true.
   @BeforeTest

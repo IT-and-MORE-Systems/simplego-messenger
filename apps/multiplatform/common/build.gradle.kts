@@ -146,6 +146,13 @@ kotlin {
         implementation(project(":external:nanohttpd"))
       }
     }
+    // The Android unit tests of the shared code run with a test context (PlatformTest), as the android module's
+    val androidUnitTest by getting {
+      dependencies {
+        implementation("org.robolectric:robolectric:4.14.1")
+        implementation("androidx.test:core:1.6.1")
+      }
+    }
     val desktopTest by getting {
       dependencies {
         implementation(compose.desktop.currentOs)
@@ -162,6 +169,8 @@ android {
     minSdk = 26
   }
   testOptions.targetSdk = 36
+  // The test context (Robolectric) reads the merged resources, the strings of the shared code among them
+  testOptions.unitTests.isIncludeAndroidResources = true
   lint.targetSdk = 36
 }
 
