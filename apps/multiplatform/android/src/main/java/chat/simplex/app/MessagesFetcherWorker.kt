@@ -3,6 +3,7 @@ package chat.simplex.app
 import android.content.Context
 import android.util.Log
 import androidx.work.*
+import chat.simplex.app.unlock.HardLock
 import chat.simplex.app.SimplexService.Companion.showPassphraseNotification
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.platform.*
@@ -51,6 +52,8 @@ class MessagesFetcherWork(
   }
 
   override suspend fun doWork(): Result {
+    // Hard locked: nothing starts the core, nothing is shown
+    if (HardLock.locked(SimplexApp.context)) return Result.success()
     // Skip when Simplex service is currently working
     if (SimplexService.getServiceState(SimplexApp.context) == SimplexService.ServiceState.STARTED) {
       reschedule()

@@ -23,6 +23,14 @@ import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.setup.SetupSession
 import chat.simplex.app.setup.SetupSession.CalculatorStep
 import chat.simplex.common.model.ChatModel
+import chat.simplex.app.TAG
+import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.chatModel
+import chat.simplex.common.platform.initChatController
+import chat.simplex.common.simplego.SimpleGoDatabaseKey
+import chat.simplex.common.views.helpers.DBMigrationResult
+import chat.simplex.common.views.helpers.DatabaseUtils
+import chat.simplex.common.views.helpers.withLongRunningApi
 import chat.simplex.common.model.SimpleGoServerCheck
 import chat.simplex.common.model.SimpleGoCodeChange
 import chat.simplex.common.model.SimpleGoSecurityCentre
@@ -48,8 +56,23 @@ object Unlock {
 
   const val UNLOCK_CODE_FILE = "unlock_code.bin"
 
-  lateinit var store: UnlockCodeStore
+  lateinit var store: SlotCodeRecord
     private set
+
+  lateinit var slots: KeySlots
+    private set
+
+  lateinit var chip: KeystoreChip
+    private set
+
+  private lateinit var appContext: Context
+
+  private val ready = java.util.concurrent.CountDownLatch(1)
+
+  /** Waits (at most 10 s) until [install] is done, for callers on a binder thread of a process that has just started. */
+  fun awaitReady() {
+    ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+  }
 
   private lateinit var hook: UnlockHook
 
@@ -79,7 +102,19 @@ object Unlock {
   val installed: Boolean get() = onLeaveInstalled && onScreenOffInstalled
 
   fun install(app: Application) {
-    store = UnlockCodeStore(File(app.noBackupFilesDir, UNLOCK_CODE_FILE), KeystoreRecordCipher(app))
+    appContext = app.applicationContext
+    chip = KeystoreChip(app)
+    slots = KeySlots(File(app.noBackupFilesDir, KeySlots.FILE_NAME), chip, timing = LockLog.timing)
+    val legacyCipher = KeystoreRecordCipher(app)
+    store = SlotCodeRecord(
+      slots,
+      UnlockCodeStore(File(app.noBackupFilesDir, UNLOCK_CODE_FILE), legacyCipher),
+      legacyCleanup = { legacyCipher.deleteKey() },
+      databaseKey = { DatabaseUtils.ksDatabasePassword.get() },
+      log = { LockLog.i(it) },
+      timing = LockLog.timing
+    )
+    SimpleGoDatabaseKey.changed = ::databaseKeyChanged
     hook = UnlockHook(app, store, Activation.store(app), ::openMessenger, ::startSetup, ::setupCodeEntered, ::returnToSetup, ::startFileSetup)
     FormulaHook.Registry.set(hook)
     app.registerActivityLifecycleCallbacks(object : ActivityCallbacks() {
@@ -123,6 +158,7 @@ object Unlock {
       }
     }, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
     onScreenOffInstalled = true
+    ready.countDown()
   }
 
   /**
@@ -133,6 +169,7 @@ object Unlock {
     main.removeCallbacks(exemptionEnded)
     ForResultLaunch.finished()
     if (::hook.isInitialized) hook.clear()
+    if (::store.isInitialized) store.discard()
     // A setup in progress is dropped; it starts again from the activation code
     SetupSession.clear()
     // The results of the security centre are for this unlock only
@@ -143,6 +180,11 @@ object Unlock {
     UnlockState.lock()
     messengerActivities.toList().forEach { if (!it.isFinishing) it.finish() }
     if (wasUnlocked) clearMessengerUi()
+    if (::store.isInitialized) {
+      // In hard mode every lock is a hard lock; it checks the session key, so that goes after it
+      HardLock.requestIfHardMode(appContext)
+      store.endSession()
+    }
   }
 
   // In-memory UI state that would otherwise be shown again after the next unlock.
@@ -220,6 +262,7 @@ object Unlock {
   fun openMessenger(activity: Activity) {
     // The upstream onboarding never shows once the setup is done
     SetupCommit.completeIfCommitted(activity.applicationContext)
+    if (!completeKeys(activity.applicationContext)) return
     UnlockState.unlock()
     val pending = UnlockState.takeIntent()
     val intent = if (pending != null) {
@@ -228,6 +271,39 @@ object Unlock {
       Intent(activity, MainActivity::class.java)
     }
     activity.startActivity(intent)
+  }
+
+  /**
+   * The key side of an unlock. With the Keystore copy of the database key gone (hard locked) the
+   * calculation gives the key back from slot A and the core starts with it; in soft mode the
+   * Keystore copy is written again, in hard mode it is not. Otherwise the key in use is compared
+   * with the one in the slot. False if the core needs the key and there is none.
+   */
+  private fun completeKeys(context: Context): Boolean {
+    val flags = HardLock.flags(context)
+    val needsKey = HardLock.locked(context)
+    val running = chatModel.chatDbStatus.value == DBMigrationResult.OK
+    val inUse = if (!needsKey && running) DatabaseUtils.ksDatabasePassword.get() else null
+    val opened = store.completeUnlock(inUse)
+    LockLog.i("unlock: mode=${flags.mode.value} needsKey=$needsKey coreRunning=$running keyOpened=${opened != null} gone=${flags.keystoreCopyGone}")
+    if (!needsKey) return !(opened == null && !running && flags.keystoreCopyGone)
+    return KeyReturn(flags, object : KeyReturnEnv {
+      override fun writeKeystoreCopy(key: String) = DatabaseUtils.ksDatabasePassword.set(key)
+      override fun keyInProcess() = HardLock.keyReturned()
+      override fun startCore(key: String) {
+        withLongRunningApi { initChatController(useKey = key) }
+      }
+    }).run(opened)
+  }
+
+  /** A database key of the running messenger changed: slot A follows, and in hard mode no Keystore copy stays. */
+  private fun databaseKeyChanged(newKey: String) {
+    store.databaseKeyChanged(newKey)
+    val flags = HardLock.flags(appContext)
+    if (flags.mode == LockMode.HARD) {
+      flags.keystoreCopyGone = true
+      DatabaseUtils.ksDatabasePassword.remove()
+    }
   }
 
   /**

@@ -22,11 +22,11 @@ class UnlockCodeStore(
   private val cipher: RecordCipher,
   private val hasher: UnlockCodeHasher = UnlockCodeHasher(),
   private val isValid: (String) -> Boolean = CalculatorCode::isValid
-) {
-  fun hasCode(): Boolean = file.isFile
+) : CodeRecord {
+  override fun hasCode(): Boolean = file.isFile
 
   /** Stores the record for [normalized], which must pass [isValid]. */
-  fun setCode(normalized: String) {
+  override fun setCode(normalized: String) {
     require(isValid(normalized)) { "invalid code" }
     val record = hasher.hash(normalized).toByteArray(Charsets.US_ASCII)
     val blob = cipher.encrypt(record)
@@ -42,7 +42,7 @@ class UnlockCodeStore(
   }
 
   /** True only if a record exists and [normalized] is the code it was made from. */
-  fun verify(normalized: String): Boolean {
+  override fun verify(normalized: String): Boolean {
     if (!isValid(normalized) || !file.isFile) return false
     val record = try {
       String(cipher.decrypt(file.readBytes()), Charsets.US_ASCII)
@@ -53,7 +53,7 @@ class UnlockCodeStore(
   }
 
   /** Deletes the record. True if no record is left. */
-  fun clear(): Boolean {
+  override fun clear(): Boolean {
     File(file.parentFile, file.name + ".tmp").delete()
     return !file.exists() || file.delete()
   }

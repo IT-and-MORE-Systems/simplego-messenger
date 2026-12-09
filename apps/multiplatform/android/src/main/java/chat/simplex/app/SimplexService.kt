@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.*
 import chat.simplex.app.model.NtfManager
 import chat.simplex.app.notifications.CalculatorNotification
+import chat.simplex.app.unlock.HardLock
 import chat.simplex.common.AppLock
 import chat.simplex.common.helpers.requiresIgnoringBattery
 import chat.simplex.common.model.ChatController
@@ -247,6 +248,7 @@ class SimplexService: Service() {
   class ServiceStartWorker(private val context: Context, params: WorkerParameters): CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
       val id = this.id
+      if (HardLock.locked(context)) return Result.success()
       if (context.applicationContext !is Application) {
         Log.d(TAG, "ServiceStartWorker: Failed, no application found (work ID: $id)")
         return Result.failure()
@@ -282,13 +284,15 @@ class SimplexService: Service() {
     private const val WAKE_LOCK_TAG = "SimplexService::lock"
     private const val SHARED_PREFS_ID = "chat.simplex.app.SIMPLEX_SERVICE_PREFS"
     private const val SHARED_PREFS_SERVICE_STATE = "SIMPLEX_SERVICE_STATE"
-    private const val WORK_NAME_ONCE = "ServiceStartWorkerOnce"
+    const val WORK_NAME_ONCE = "ServiceStartWorkerOnce"
 
     var isServiceStarting = false
     var isServiceStarted = false
     private var stopAfterStart = false
 
     fun scheduleStart(context: Context) {
+      // Hard locked: nothing restarts the service, and nothing is shown
+      if (HardLock.locked(context)) return
       Log.d(TAG, "Enqueuing work to start subscriber service")
       val workManager = context.getWorkManagerInstance()
       val startServiceRequest = OneTimeWorkRequest.Builder(ServiceStartWorker::class.java).build()
@@ -310,6 +314,7 @@ class SimplexService: Service() {
     }
 
     private suspend fun serviceAction(action: Action) {
+      if (HardLock.locked(androidAppContext)) return
       if (!NtfManager.areNotificationsEnabledInSystem()) {
         Log.d(TAG, "SimplexService serviceAction: ${action.name}. Notifications are not enabled in OS yet, not starting service")
         return

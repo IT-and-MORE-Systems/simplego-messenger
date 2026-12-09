@@ -21,7 +21,8 @@ object Activation {
     UnlockCodeStore(File(context.noBackupFilesDir, FILE), cipher(context), isValid = CalculatorCode::isActivationCode)
 
   /** The setup is done once an unlock code is stored; installs that already have one count as done. */
-  fun setupDone(context: Context): Boolean = File(context.noBackupFilesDir, Unlock.UNLOCK_CODE_FILE).isFile
+  fun setupDone(context: Context): Boolean =
+    File(context.noBackupFilesDir, KeySlots.FILE_NAME).isFile || File(context.noBackupFilesDir, Unlock.UNLOCK_CODE_FILE).isFile
 }
 
 /**

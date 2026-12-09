@@ -43,8 +43,8 @@ import java.util.concurrent.Future
  */
 class UnlockHook(
   private val context: Context,
-  private val store: UnlockCodeStore,
-  private val activation: UnlockCodeStore,
+  private val store: CodeRecord,
+  private val activation: CodeRecord,
   private val onUnlocked: (Activity) -> Unit,
   private val onActivated: (Activity) -> Unit,
   private val onSetupCode: (Activity, String) -> Unit,
@@ -59,7 +59,7 @@ class UnlockHook(
   // Incremented for every new candidate, so that results of older candidates are ignored
   private var generation = 0
   private var candidate: String? = null
-  private var candidateStore: UnlockCodeStore? = null
+  private var candidateStore: CodeRecord? = null
   private var running: Future<*>? = null
   private var result: Boolean? = null
   private var pending: Pending? = null
@@ -69,7 +69,7 @@ class UnlockHook(
   private val setupMode: Boolean get() = SetupSession.calculatorStep != CalculatorStep.NONE || CodeChange.active
 
   /** The store [code] is checked against, or null if it is not checked at all. */
-  private fun target(code: String): UnlockCodeStore? = when {
+  private fun target(code: String): CodeRecord? = when {
     setupMode -> null
     store.hasCode() -> if (CalculatorCode.isValid(code)) store else null
     CalculatorCode.isActivationCode(code) && activation.hasCode() -> activation
@@ -160,11 +160,11 @@ class UnlockHook(
     pending = null
   }
 
-  private fun onMatch(activity: Activity, target: UnlockCodeStore) {
+  private fun onMatch(activity: Activity, target: CodeRecord) {
     if (target === store) onUnlocked(activity) else onActivated(activity)
   }
 
-  private fun check(code: String, target: UnlockCodeStore) {
+  private fun check(code: String, target: CodeRecord) {
     clear()
     val gen = generation
     candidate = code
@@ -179,7 +179,7 @@ class UnlockHook(
     }
   }
 
-  private fun onResult(gen: Int, target: UnlockCodeStore, ok: Boolean) {
+  private fun onResult(gen: Int, target: CodeRecord, ok: Boolean) {
     if (gen != generation) return
     running = null
     result = ok

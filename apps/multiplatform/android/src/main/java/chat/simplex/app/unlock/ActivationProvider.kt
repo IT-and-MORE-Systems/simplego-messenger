@@ -42,11 +42,26 @@ class ActivationProvider : ContentProvider() {
     val result = Bundle()
     when (method) {
       ActivationCommands.METHOD_ACTIVATE -> result.putString(ActivationCommands.RESULT, commands.activate(arg))
-      ActivationCommands.METHOD_STATUS -> commands.status().forEach { (k, v) -> result.putString(k, v) }
-      else -> result.putString(ActivationCommands.RESULT, ActivationCommands.ERROR_METHOD)
+      ActivationCommands.METHOD_STATUS -> {
+        commands.status().forEach { (k, v) -> result.putString(k, v) }
+        testEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
+      }
+      else -> result.putString(ActivationCommands.RESULT, testEntry(context).handle(method, arg) ?: ActivationCommands.ERROR_METHOD)
     }
     return result
   }
+
+  // Debug and staging builds only; a release build answers none of these methods and reports none of these keys
+  private fun testEntry(context: android.content.Context) = LockTestEntry(
+    enabled = LockTestEntry.enabled(chat.simplex.app.BuildConfig.BUILD_TYPE),
+    flags = HardLock.flags(context),
+    hardLock = { Unlock.awaitReady(); HardLock.request(context) },
+    hardLocked = { HardLock.locked(context) },
+    // The provider can be called while the application is still starting: nothing here uses what its onCreate sets up
+    chipKind = { KeystoreChip(context).kind },
+    slotsOk = { KeySlots(java.io.File(context.noBackupFilesDir, KeySlots.FILE_NAME), KeystoreChip(context)).isWellFormed() },
+    keystoreCopyPresent = { java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias("databasePassword") },
+  )
 
   /**
    * `content write` of [FILE_PATH] in mode `w` only. The shell writes into a pipe; a worker

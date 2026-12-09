@@ -154,7 +154,7 @@ object CodeChange {
   val busy = mutableStateOf(false)
 
   /** The calculator of the flow is about to be created on top of the messenger. */
-  fun begin(store: UnlockCodeStore, activation: UnlockCodeStore) {
+  fun begin(store: CodeRecord, activation: CodeRecord) {
     reset()
     generation++
     flow = CodeChangeFlow(

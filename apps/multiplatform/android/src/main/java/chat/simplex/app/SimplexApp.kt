@@ -39,6 +39,8 @@ import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.onboarding.OnboardingStage
 import chat.simplex.common.views.usersettings.SimpleGoNotificationsSetting
 import com.jakewharton.processphoenix.ProcessPhoenix
+import chat.simplex.app.unlock.HardLock
+import chat.simplex.app.unlock.LockLog
 import kotlinx.coroutines.*
 import java.io.*
 import java.util.*
@@ -91,6 +93,9 @@ class SimplexApp: Application(), LifecycleEventObserver {
     if (chatModel.migrationState.value != null) {
       // It's important, otherwise, user may be locked in undefined state
       appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
+    } else if (HardLock.locked(this)) {
+      // Hard locked: the core starts only when the calculation gives the database key back
+      LockLog.i("locked start, the core stays closed")
     } else if (DatabaseUtils.ksAppPassword.get() == null || DatabaseUtils.ksSelfDestructPassword.get() == null) {
       initChatControllerOnStart()
     }
