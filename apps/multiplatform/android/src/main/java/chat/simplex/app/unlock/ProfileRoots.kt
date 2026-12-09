@@ -122,6 +122,20 @@ class ProfileRoots(
     File(dataDir, NAMES[index]).let { if (it.isDirectory && it.list()?.isEmpty() == true) it.delete() }
   }
 
+  /**
+   * Upstream's delete of the database, for root [index] (the root in use, its store closed): the
+   * database files with their journals and backups go and the root's directories are emptied. The
+   * root's record (the lock's state of the root, which follows the key of the next database) and every
+   * file of the other root and of upstream's shared directories stay.
+   */
+  fun deleteDatabase(index: Int) {
+    databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } }.forEach { it.delete() }
+    directories(index).forEach {
+      it.deleteRecursively()
+      it.mkdirs()
+    }
+  }
+
   /** The state of the root, or null if [key] does not open its record. */
   fun readState(index: Int, key: String): RootState? {
     val f = recordFile(index)

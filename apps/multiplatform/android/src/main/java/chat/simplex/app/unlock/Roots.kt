@@ -14,6 +14,7 @@ import chat.simplex.common.platform.chatModel
 import chat.simplex.common.platform.initChatController
 import chat.simplex.common.platform.showStartChatAfterRestartAlert
 import chat.simplex.common.simplego.SimpleGoProfileRoot
+import chat.simplex.common.simplego.SimpleGoRootStorage
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.DatabaseUtils
 import chat.simplex.common.views.helpers.MigrationConfirmation
@@ -133,6 +134,8 @@ object Roots {
   fun install(context: Context) {
     appContext = context.applicationContext
     layout = ProfileRoots(appContext.dataDir, CoreRootDatabases)
+    // Upstream's delete of the database (settings, self-destruct, import) removes only the root in use
+    SimpleGoRootStorage.deleteOpenRoot = { layout.deleteDatabase(current) }
   }
 
   fun isInstalled(): Boolean = ::layout.isInitialized
