@@ -140,6 +140,68 @@ class ProfileRootsTest {
     assertTrue(wallpaper.isFile)
   }
 
+  /** Every file below the data directory with its content and time, except those of [except]. */
+  private fun snapshot(except: (File) -> Boolean): Map<String, Pair<List<Byte>, Long>> =
+    tmp.root.walkTopDown().filter { it.isFile && !except(it) }.associate {
+      it.relativeTo(tmp.root).path.replace('\\', '/') to (it.readBytes().toList() to it.lastModified())
+    }
+
+  @Test
+  fun deletingTheDatabaseOfRootOneTouchesNothingOfRootZero() {
+    val r = roots()
+    r.createUsed(0, key0, "First")
+    r.createUsed(1, key1, "Second")
+    r.writeState(0, key0, RootState(emergencySet = true, effect = KeySlots.FLAG_ERASE))
+    r.writeState(1, key1, RootState(emergencySet = true))
+    // Root 0's files, journals and upstream's shared files in "files" (wallpapers, other app data)
+    File(r.directories(0)[0], "photo.jpg").writeBytes(byteArrayOf(1, 2))
+    File(r.directories(0)[1], "part.tmp").writeBytes(byteArrayOf(3))
+    File(tmp.root, "files_chat.db-wal").writeBytes(byteArrayOf(4))
+    File(tmp.root, "files/assets/wallpapers/w.jpg").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(5)) }
+    File(tmp.root, "files/datastore/other.bin").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(6)) }
+    // Root 1's files and journals
+    File(r.directories(1)[0], "received.bin").writeBytes(byteArrayOf(7))
+    File(r.directories(1)[1], "sending.tmp").writeBytes(byteArrayOf(8))
+    File(tmp.root, "store_chat.db-wal").writeBytes(byteArrayOf(9))
+    File(tmp.root, "store_agent.db.bak").writeBytes(byteArrayOf(10))
+    val rootOneDir = File(tmp.root, "store")
+    val ofRootOne = { f: File -> f.name.startsWith("store_") || f.startsWith(rootOneDir) }
+    val before = snapshot(ofRootOne)
+    val rootOneRecord = r.recordFile(1).readBytes()
+
+    r.deleteDatabase(1)
+
+    assertEquals(before, snapshot(ofRootOne))
+    assertEquals(RootState(emergencySet = true, effect = KeySlots.FLAG_ERASE), r.readState(0, key0))
+    assertTrue(r.isComplete(0))
+    // Root 1: the databases with their journals and backups and the files are gone; its record and empty directories stay
+    r.databaseFiles(1).forEach { db ->
+      assertFalse(db.exists())
+      ProfileRoots.SIDE_SUFFIXES.forEach { assertFalse(File(db.path + it).exists()) }
+    }
+    r.directories(1).forEach { assertTrue(it.isDirectory && it.list()!!.isEmpty()) }
+    assertArrayEquals(rootOneRecord, r.recordFile(1).readBytes())
+    assertEquals(RootState(emergencySet = true), r.readState(1, key1))
+  }
+
+  @Test
+  fun theCoreDeletesTheStorageOnlyWhereTheRootHookDecides() {
+    // The core's delete of the storage also removes the assets directory both roots share: every call goes through deleteChatStorage
+    val common = File("../common/src/commonMain/kotlin")
+    val calls = common.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+      f.readLines().mapIndexedNotNull { i, line -> if (line.contains("apiDeleteStorage()") && !line.contains("suspend fun apiDeleteStorage")) "${f.name}:${i + 1}" else null }
+    }.toList()
+    assertEquals(1, calls.size)
+    val view = File(common, "chat/simplex/common/views/database/DatabaseView.kt").readText()
+    val helper = view.substringAfter("suspend fun deleteChatStorage(").substringBefore("\nfun ")
+    assertTrue(helper.contains("apiDeleteStorage()"))
+    assertTrue(helper.contains("SimpleGoRootStorage.deleteOpenRoot"))
+    // Upstream's delete of the fixed files directory and of the wallpapers runs only without the root hook
+    val files = view.substringAfter("fun deleteChatDatabaseFilesAndState() {").substringBefore("DatabaseUtils.ksDatabasePassword.remove()")
+    assertTrue(files.indexOf("if (deleteOpenRoot != null)") in 0 until files.indexOf("filesDir.deleteRecursively()"))
+    assertTrue(files.indexOf("} else {") in 0 until files.indexOf("wallpapersDir.deleteRecursively()"))
+  }
+
   @Test
   fun theCopyTagOfEitherRootHasTheSameSizeAndNoRootInClear() {
     // The tag is the root index sealed with AES-GCM under the key of the Keystore copy (a software key here)

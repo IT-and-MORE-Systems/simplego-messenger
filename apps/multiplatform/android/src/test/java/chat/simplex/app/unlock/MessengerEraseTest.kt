@@ -13,6 +13,9 @@ class MessengerEraseTest {
     var marker = false
     var keys = 3
     var files = 10
+    /** Rows of the calculator's history open in this process (the wrong calculations). */
+    var historyRows = 4
+    var historyErasable = true
     var queues = MessengerErase.QueueResult.REQUESTED
     var stopAfter: String? = null
 
@@ -50,6 +53,12 @@ class MessengerEraseTest {
       step("stop")
     }
 
+    override fun eraseCalculatorHistory(): Boolean {
+      if (historyErasable) historyRows = 0
+      step("history")
+      return historyErasable
+    }
+
     override fun deleteData(): Boolean {
       files = 0
       step("data")
@@ -65,7 +74,7 @@ class MessengerEraseTest {
   fun theFourStepsRunInOrderWithAResultEach() {
     val env = FakeEnv()
     val r = MessengerEraseMachine(env).run()
-    assertEquals(listOf("marker", "keys", "queues", "stop", "data", "unmark"), env.steps)
+    assertEquals(listOf("marker", "keys", "queues", "stop", "history", "data", "unmark"), env.steps)
     assertEquals(MessengerErase.KEYS_DESTROYED, r.step1)
     assertEquals(MessengerErase.QUEUES_REQUESTED, r.step2)
     assertEquals(MessengerErase.DATA_REMOVED, r.step3)
@@ -112,6 +121,29 @@ class MessengerEraseTest {
     assertEquals(MessengerErase.VERIFIED, r.step4)
     assertFalse(next.marker)
     assertFalse("queues" in next.steps)
+  }
+
+  @Test
+  fun theCalculatorHistoryIsErasedInTheProcessBeforeItsFileGoes() {
+    // The wrong calculations: the open history of the running calculator first, then every file (Expressions.db with them)
+    val env = FakeEnv()
+    val r = MessengerEraseMachine(env).run()
+    assertEquals(0, env.historyRows)
+    assertTrue(env.steps.indexOf("stop") < env.steps.indexOf("history"))
+    assertTrue(env.steps.indexOf("history") < env.steps.indexOf("data"))
+    assertEquals(MessengerErase.DATA_REMOVED, r.step3)
+    // Also when an interrupted erase is completed at a new start
+    val next = FakeEnv(core = false).apply { marker = true }
+    MessengerEraseMachine(next).resume()
+    assertTrue(next.steps.indexOf("history") in 0 until next.steps.indexOf("data"))
+  }
+
+  @Test
+  fun aHistoryThatCouldNotBeErasedIsReported() {
+    val env = FakeEnv().apply { historyErasable = false }
+    val r = MessengerEraseMachine(env).run()
+    assertEquals(MessengerErase.DATA_LEFT, r.step3)
+    assertEquals(4, env.historyRows)
   }
 
   @Test
