@@ -19,6 +19,7 @@ import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.model.LinkPreview
 import chat.simplex.common.model.NetworkProxyAuth
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.chatViewScrollState
 import chat.simplex.common.views.chat.item.CHAT_IMAGE_LAYOUT_ID
@@ -48,6 +49,11 @@ private val IMAGE_SUFFIXES = listOf(".jpg", ".png", ".ico", ".webp", ".gif")
 private val previewMutex = Mutex()
 
 suspend fun getLinkPreview(url: String): LinkPreview? {
+  // SimpleGo: without link previews (the phone) no website is ever fetched for a preview
+  if (!SimpleGoFeatures.linkPreviews) {
+    Log.i(TAG, "SimpleGoFeatures: link preview off, nothing fetched")
+    return null
+  }
   return withContext(Dispatchers.IO) {
     previewMutex.withLock {
       try {

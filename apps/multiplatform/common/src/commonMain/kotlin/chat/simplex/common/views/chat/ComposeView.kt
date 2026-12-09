@@ -31,6 +31,7 @@ import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.model.ChatModel.filesToDelete
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.group.hostFromRelayLink
 import chat.simplex.common.views.chat.group.relayConnStatus
@@ -1062,7 +1063,8 @@ fun ComposeView(
       textStyle.value = if (s.text.codePoints().count() < 4) largeEmojiFont else mediumEmojiFont
     } else {
       textStyle.value = smallFont
-      if (composeState.value.linkPreviewAllowed && chatModel.controller.appPrefs.privacyLinkPreviews.get()) {
+      // SimpleGo: without link previews (the phone) the stored preference is not read and nothing is fetched
+      if (composeState.value.linkPreviewAllowed && SimpleGoFeatures.linkPreviews && chatModel.controller.appPrefs.privacyLinkPreviews.get()) {
         if (s.text.isNotEmpty()) {
           showLinkPreview(parsedMessage)
         } else {
