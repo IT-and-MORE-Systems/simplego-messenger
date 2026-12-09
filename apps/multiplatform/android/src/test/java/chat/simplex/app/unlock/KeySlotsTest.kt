@@ -124,8 +124,11 @@ class KeySlotsTest {
     val b = raw.copyOfRange(17 + KeySlots.SLOT_BYTES, raw.size)
     val swapped = raw.copyOfRange(0, 17) + b + a
     File(tmp.root, "keyslots.bin").writeBytes(swapped)
-    // Slot A is now random bytes: nothing opens in A, and the match sits in B (not used for the user's calculation)
-    assertNull(s.open(code))
+    // Slot A is now random bytes: nothing opens in A, and the match sits in B, which opens root 1 since B25
+    val fromB = s.open(code)
+    assertNotNull(fromB)
+    assertEquals(1, fromB!!.index)
+    assertEquals(dk, fromB.databaseKey)
     // The same bytes with the slot index not part of the data: the sealed slot opens under its key from any place
     val aead = JcaSlotAead
     val kekOpened = slots().also { File(tmp.root, "keyslots.bin").writeBytes(raw) }.open(code)!!
