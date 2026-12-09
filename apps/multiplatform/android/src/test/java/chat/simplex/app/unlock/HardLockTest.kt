@@ -121,7 +121,7 @@ class HardLockTest {
   private class MemFlags(override var mode: LockMode = LockMode.SOFT, override var keystoreCopyGone: Boolean = false) : LockFlags
 
   private fun entry(enabled: Boolean, flags: LockFlags = MemFlags(), onHardLock: () -> Unit = {}) =
-    LockTestEntry(enabled, flags, onHardLock, hardLocked = { false }, chipKind = { "tee" }, slotsOk = { true }, keystoreCopyPresent = { true })
+    LockTestEntry(enabled, flags, onHardLock, hardLocked = { false }, chipKind = { "tee" }, slotsOk = { true }, keystoreCopyPresent = { true }, oldRecordPresent = { false })
 
   @Test
   fun theTestEntryAnswersInDebugAndStagingBuilds() {
@@ -138,12 +138,13 @@ class HardLockTest {
     assertEquals(1, locked)
     assertTrue(e.handle("lockmode", "other")!!.startsWith("error"))
     val status = e.status()
-    assertEquals(listOf("lock_mode", "hard_locked", "chip", "slots", "keystore_copy"), status.keys.toList())
+    assertEquals(listOf("lock_mode", "hard_locked", "chip", "slots", "keystore_copy", "old_record"), status.keys.toList())
     assertEquals("soft", status["lock_mode"])
     assertEquals("no", status["hard_locked"])
     assertEquals("tee", status["chip"])
     assertEquals("ok", status["slots"])
     assertEquals("present", status["keystore_copy"])
+    assertEquals("gone", status["old_record"])
   }
 
   @Test
