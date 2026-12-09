@@ -317,7 +317,10 @@ fun SettingsActionItemWithContent(icon: Painter?, text: String? = null, click: (
       Icon(icon, text, Modifier, tint = if (disabled) MaterialTheme.colors.secondary else iconColor)
       TextIconSpaced(extraPadding)
     }
-    if (text != null) {
+    if (text != null && appPlatform.isAndroid) {
+      // SimpleGo: on the phone the title never breaks inside a word (B27b)
+      SimpleGoSettingTitleAndContent(text, if (disabled) MaterialTheme.colors.secondary else textColor, (windowWidth() - DEFAULT_PADDING * 2) / 2, content)
+    } else if (text != null) {
       val padding = with(LocalDensity.current) { 6.sp.toDp() }
       Text(text, Modifier.weight(1f).padding(vertical = padding), color = if (disabled) MaterialTheme.colors.secondary else textColor)
       Spacer(Modifier.width(DEFAULT_PADDING))
