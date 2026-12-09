@@ -686,6 +686,8 @@ fun openBrowserAlert(uri: String, uriHandler: UriHandler) {
 }
 
 fun safeOpenUri(uri: String, uriHandler: UriHandler) {
+  // SimpleGo: without SimpleX's services (the phone) a link to a SimpleX or Flux site is not opened; an alert says so
+  if (simpleGoRefuseLink(uri)) return
   try {
     uriHandler.openUri(uri)
   } catch (e: Exception) {

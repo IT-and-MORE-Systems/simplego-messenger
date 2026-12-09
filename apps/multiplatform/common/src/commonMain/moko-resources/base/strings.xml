@@ -3091,6 +3091,7 @@
   <string name="sx_settings_theme_dark">Dark</string>
   <string name="sx_settings_language">Language</string>
   <string name="sx_settings_language_system">Like the phone</string>
+  <string name="sx_link_cannot_open">This link cannot be opened in SimpleGo.</string>
   <string name="sx_settings_about">About SimpleGo</string>
   <string name="sx_settings_tor_status">Status</string>
   <string name="sx_settings_tor_service">Tor service</string>

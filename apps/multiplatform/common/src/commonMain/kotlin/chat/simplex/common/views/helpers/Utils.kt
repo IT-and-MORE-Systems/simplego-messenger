@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatureSet
 import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.ThemeModeOverrides
 import chat.simplex.common.ui.theme.ThemeOverrides
@@ -566,12 +567,30 @@ fun UriHandler.openVerifiedSimplexUri(uri: String) {
 
 fun uriCreateOrNull(uri: String) = try { URI.create(uri) } catch (e: Exception) { null }
 
+/**
+ * SimpleGo: true when [uri] goes to a site of SimpleX Chat or Flux and [features] has no SimpleX
+ * services (the phone): such a link is not opened.
+ */
+fun simpleGoRefusesLink(uri: String, features: SimpleGoFeatureSet = SimpleGoFeatures.current): Boolean =
+  !features.simplexServices && SimpleGoFeatures.isSimplexServiceHost(uri)
+
+/**
+ * SimpleGo: when [uri] is refused ([simpleGoRefusesLink]), logs it, says so in an alert and returns
+ * true; the caller then does not open it. The alert is posted to the main thread: an "Open" button
+ * of an alert calls this and then hides the last alert, which would otherwise be this one.
+ */
+fun simpleGoRefuseLink(uri: String): Boolean {
+  if (!simpleGoRefusesLink(uri)) return false
+  Log.w(TAG, "SimpleGoFeatures: SimpleX services off, link to a SimpleX or Flux site not opened")
+  CoroutineScope(Dispatchers.Main).launch {
+    AlertManager.shared.showAlertMsg(generalGetString(MR.strings.sx_link_cannot_open))
+  }
+  return true
+}
+
 fun UriHandler.openUriCatching(uri: String) {
   // SimpleGo: without SimpleX's services (the phone) the app opens no site of SimpleX Chat or Flux
-  if (!SimpleGoFeatures.simplexServices && SimpleGoFeatures.isSimplexServiceHost(uri)) {
-    Log.w(TAG, "SimpleGoFeatures: SimpleX services off, link to a SimpleX or Flux site not opened")
-    return
-  }
+  if (simpleGoRefuseLink(uri)) return
   try {
     openUri(uri)
   } catch (e: Exception/*ActivityNotFoundException*/) {
