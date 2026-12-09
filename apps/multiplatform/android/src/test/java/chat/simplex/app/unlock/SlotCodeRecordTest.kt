@@ -14,8 +14,8 @@ class SlotCodeRecordTest {
   @get:Rule
   val tmp = TemporaryFolder()
 
-  private val code = "7272+7272"
-  private val other = "7273+7273"
+  private val code = "3141+5926"
+  private val other = "2718+2818"
   private val dk = "dGVzdC1kYXRhYmFzZS1rZXktMzItYnl0ZXMtbG9uZw=="
 
   // Stands in for the Keystore cipher of the old record

@@ -58,7 +58,7 @@ class KeySlotsTest {
   @get:Rule
   val tmp = TemporaryFolder()
 
-  private val code = "7272+7272"
+  private val code = "3141+5926"
   private val dk = "dGVzdC1kYXRhYmFzZS1rZXktMzItYnl0ZXMtbG9uZw=="
 
   private fun slots(file: File = File(tmp.root, "keyslots.bin"), chip: Chip = FakeChip(), argon: Argon2idFunction = FastArgon(), aead: SlotAead = JcaSlotAead) =
@@ -91,7 +91,7 @@ class KeySlotsTest {
     val s = slots()
     s.create(code, dk)
     val before = s.rawFile()
-    assertNull(s.open("7273+7273"))
+    assertNull(s.open("2718+2818"))
     assertNull(s.open("123456+654321"))
     assertArrayEquals(before, s.rawFile())
   }
@@ -108,7 +108,7 @@ class KeySlotsTest {
     aead.opens = 0
     s.open(code)
     assertEquals("right: two attempts", 2, aead.opens)
-    s.open("7273+7273")
+    s.open("2718+2818")
     assertEquals("wrong: two more", 4, aead.opens)
     assertEquals("one Argon2id run per candidate", 2, argon.calls)
     assertEquals("one chip operation per candidate", 2, chip.calls)
@@ -145,7 +145,7 @@ class KeySlotsTest {
     val s = slots()
     s.create(code, dk)
     val before = s.rawFile()!!
-    val kek = s.changeCode("7273+7273", dk)
+    val kek = s.changeCode("2718+2818", dk)
     val after = s.rawFile()!!
     val a = 17
     val b = 17 + KeySlots.SLOT_BYTES
@@ -154,7 +154,7 @@ class KeySlotsTest {
     assertFalse("slot A has a new nonce and ciphertext", before.copyOfRange(a, b).contentEquals(after.copyOfRange(a, b)))
     assertEquals(32, kek.size)
     assertNull("the old calculation opens nothing", s.open(code))
-    assertEquals(dk, s.open("7273+7273")!!.databaseKey)
+    assertEquals(dk, s.open("2718+2818")!!.databaseKey)
   }
 
   @Test
