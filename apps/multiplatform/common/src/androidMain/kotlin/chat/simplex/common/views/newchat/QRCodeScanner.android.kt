@@ -2,16 +2,20 @@ package chat.simplex.common.views.newchat
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -24,7 +28,9 @@ import boofcv.alg.color.ColorFormat
 import boofcv.android.ConvertCameraImage
 import boofcv.factory.fiducial.FactoryFiducial
 import boofcv.struct.image.GrayU8
+import chat.simplex.common.platform.SimpleGoPreferences
 import chat.simplex.common.platform.TAG
+import chat.simplex.common.platform.rememberLauncherForResult
 import chat.simplex.common.ui.theme.DEFAULT_PADDING_HALF
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
@@ -134,16 +140,36 @@ actual fun QRCodeScanner(
         disabledBackgroundColor = MaterialTheme.colors.background.mixWith(MaterialTheme.colors.onBackground, 0.9f),
         disabledContentColor = MaterialTheme.colors.primary,
       )
-      var permissionRequested by rememberSaveable { mutableStateOf(false) }
+      // SimpleGo: Android's question comes by itself only the first time a scanner opens, not at
+      // every open; afterwards "Enable camera access" is the way to allow it (SimpleGoCameraPermission)
+      var permissionRequested by remember { mutableStateOf(cameraPermissionAsked(context)) }
+      val appSettings = rememberLauncherForResult(ActivityResultContracts.StartActivityForResult()) {}
+      val askForCamera = {
+        permissionRequested = true
+        setCameraPermissionAsked(context)
+        cameraPermissionState.launchPermissionRequest()
+      }
+      val allowCamera = {
+        val rationale = (cameraPermissionState.status as? PermissionStatus.Denied)?.shouldShowRationale == true
+        when (SimpleGoCameraPermission.allowAction(permissionRequested, rationale)) {
+          SimpleGoCameraPermission.Allow.ASK -> askForCamera()
+          // Android no longer shows its question: the app's page in the Android settings, launched
+          // for a result so that the messenger does not lock while the user is there
+          SimpleGoCameraPermission.Allow.SETTINGS -> try {
+            appSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+          } catch (e: Exception) {
+            Log.e(TAG, "QRCodeScanner: cannot open the app settings: ${e.javaClass.simpleName}")
+          }
+        }
+      }
       when {
-        cameraPermissionState.status is PermissionStatus.Denied && !permissionRequested && showScanner.value -> {
+        cameraPermissionState.status is PermissionStatus.Denied && SimpleGoCameraPermission.asksOnOpen(false, permissionRequested) && showScanner.value -> {
           LaunchedEffect(Unit) {
-            permissionRequested = true
-            cameraPermissionState.launchPermissionRequest()
+            askForCamera()
           }
         }
         cameraPermissionState.status is PermissionStatus.Denied -> {
-          Button({ cameraPermissionState.launchPermissionRequest() }, modifier = modifier, colors = buttonColors) {
+          Button({ allowCamera() }, modifier = modifier, colors = buttonColors) {
             Icon(painterResource(MR.images.ic_camera_enhance), null)
             Spacer(Modifier.width(DEFAULT_PADDING_HALF))
             Text(stringResource(MR.strings.enable_camera_access))
@@ -164,6 +190,16 @@ actual fun QRCodeScanner(
       }
     }
   }
+}
+
+// SimpleGo: whether a scanner has asked for the camera once (B27b)
+private const val PREF_CAMERA_ASKED = "cameraPermissionAsked"
+
+private fun cameraPermissionAsked(context: Context): Boolean =
+  context.getSharedPreferences(SimpleGoPreferences.FILE, Context.MODE_PRIVATE).getBoolean(PREF_CAMERA_ASKED, false)
+
+private fun setCameraPermissionAsked(context: Context) {
+  context.getSharedPreferences(SimpleGoPreferences.FILE, Context.MODE_PRIVATE).edit().putBoolean(PREF_CAMERA_ASKED, true).apply()
 }
 
 @SuppressLint("UnsafeOptInUsageError")
