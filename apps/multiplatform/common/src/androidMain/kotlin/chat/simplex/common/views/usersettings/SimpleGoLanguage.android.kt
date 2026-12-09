@@ -9,7 +9,7 @@ import chat.simplex.common.model.ChatController.appPrefs
 
 /** The same as the language selector of the appearance settings: stores appLanguage and recreates the activity. */
 @Composable
-actual fun rememberSimpleGoLanguageSetter(): (String) -> Unit {
+actual fun rememberSimpleGoLanguageSetter(): (String?) -> Unit {
   val context = LocalContext.current
   return remember(context) {
     { code -> (context as? Activity)?.saveAppLocale(appPrefs.appLanguage, code) }

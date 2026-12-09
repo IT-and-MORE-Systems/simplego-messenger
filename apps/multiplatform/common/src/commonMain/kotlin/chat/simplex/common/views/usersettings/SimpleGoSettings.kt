@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatModel
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -198,7 +199,7 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
     Section(stringResource(MR.strings.sx_settings_section_display)) {
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
       SettingsDivider()
-      SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(languageOf(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }
+      SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(SimpleGoFeatures.appLanguage(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }
     }
     Section(stringResource(MR.strings.sx_settings_section_about)) {
       SettingsRow(SimpleGoIcons.Info, stringResource(MR.strings.sx_settings_about), SIMPLEGO_VERSION, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.ABOUT) }
@@ -276,11 +277,16 @@ private fun themeLabel(mode: ThemeMode): String = stringResource(
   }
 )
 
-/** The two languages of SimpleGo; an app language of the phone counts as English unless it is German. */
-private fun languageOf(appLanguage: String?): String =
-  if ((appLanguage ?: java.util.Locale.getDefault().language).startsWith("de")) "de" else "en"
-
-private fun languageLabel(code: String): String = if (code == "de") "Deutsch" else "English"
+/**
+ * The choices of the language sheet: like the phone (no app language stored), English and German,
+ * the two languages of SimpleGo. A stored other language counts as English ([SimpleGoFeatures.appLanguage]).
+ */
+@Composable
+private fun languageLabel(code: String?): String = when (code) {
+  null -> stringResource(MR.strings.sx_settings_language_system)
+  "de" -> "Deutsch"
+  else -> "English"
+}
 
 // The Tor page
 
@@ -548,9 +554,11 @@ private fun SheetLayer(bottomInset: Dp) {
   ) { applyThemeMode(it) }
   ChoiceSheet(
     sheet == SimpleGoSettingsSheet.LANGUAGE, bottomInset, stringResource(MR.strings.sx_settings_language),
-    listOf("de" to languageLabel("de"), "en" to languageLabel("en")), languageOf(language)
-  ) { if (it != languageOf(language)) setLanguage(it) }
+    listOf<String?>(null, "en", "de").map { it to languageLabel(it) }, SimpleGoFeatures.appLanguage(language)
+  ) { if (it != SimpleGoFeatures.appLanguage(language)) setLanguage(it) }
 }
+
+private class Picked<T>(val value: T)
 
 /**
  * A sheet of the design: it slides up 40 dp and fades in with the stage spring just above the dock,
@@ -560,13 +568,14 @@ private fun SheetLayer(bottomInset: Dp) {
 private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
   val p by animateFloatAsState(if (open) 1f else 0f, spring(dampingRatio = 1f, stiffness = 260f), label = "sheet")
   if (p <= 0.001f && !open) return
-  var picked by remember(open) { mutableStateOf<T?>(null) }
+  // The choice in a box: an option may be null (the language of the phone)
+  var picked by remember(open) { mutableStateOf<Picked<T>?>(null) }
   LaunchedEffect(picked) {
-    val value = picked ?: return@LaunchedEffect
+    val choice = picked ?: return@LaunchedEffect
     delay(280)
     SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.NONE
     // After the sheet is closed: a new language recreates the activity, which would end this effect
-    onPick(value)
+    onPick(choice.value)
   }
   val density = LocalDensity.current
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -589,12 +598,12 @@ private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, optio
       Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SimpleGo.Surface)) {
         options.forEachIndexed { i, (value, label) ->
           if (i > 0) SettingsDivider(start = 16.dp)
-          val on = (picked ?: selected) == value
+          val on = picked.let { if (it != null) it.value else selected } == value
           Row(
             Modifier
               .fillMaxWidth()
               .heightIn(min = 54.dp)
-              .clickable(enabled = picked == null, role = Role.RadioButton) { picked = value }
+              .clickable(enabled = picked == null, role = Role.RadioButton) { picked = Picked(value) }
               .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

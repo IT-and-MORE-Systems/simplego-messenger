@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import chat.simplex.common.model.SharedPreference
 import chat.simplex.common.platform.androidAppContext
 import chat.simplex.common.platform.defaultLocale
+import chat.simplex.common.simplego.SimpleGoFeatures
 import java.util.*
 
 fun Activity.saveAppLocale(pref: SharedPreference<String?>, languageCode: String? = null) {
@@ -22,7 +23,11 @@ fun Activity.saveAppLocale(pref: SharedPreference<String?>, languageCode: String
 
 fun Activity.applyAppLocale(pref: SharedPreference<String?>) {
   //  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-  val lang = pref.get() ?: return
+  // SimpleGo: a stored language the app does not have (the phone: English and German only) falls back to English
+  val stored = pref.get()
+  val lang = SimpleGoFeatures.appLanguage(stored)
+  if (lang != stored) pref.set(lang)
+  if (lang == null) return
   applyLocale(Locale.forLanguageTag(lang))
   //  }
 }
