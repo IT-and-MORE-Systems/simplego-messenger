@@ -26,6 +26,7 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoRootStorage
 import chat.simplex.res.*
 import kotlinx.datetime.*
 import java.io.*
@@ -547,33 +548,57 @@ fun stopChatRunBlockStartChat(
 }
 
 suspend fun deleteChatAsync(m: ChatModel) {
-  m.controller.apiDeleteStorage()
+  deleteChatStorage(m)
   DatabaseUtils.ksDatabasePassword.remove()
   m.controller.appPrefs.storeDBPassphrase.set(true)
   deleteChatDatabaseFilesAndState()
 }
 
+/**
+ * Upstream's apiDeleteStorage. SimpleGo: on Android the core's delete would also remove the assets
+ * directory that both storage roots share, so the store is closed and only the root in use is deleted.
+ */
+suspend fun deleteChatStorage(m: ChatModel) {
+  val deleteOpenRoot = SimpleGoRootStorage.deleteOpenRoot
+  if (deleteOpenRoot == null) {
+    m.controller.apiDeleteStorage()
+    return
+  }
+  val ctrl = m.controller.getChatCtrl()
+  if (ctrl != null && ctrl != -1L) {
+    val error = chatCloseStore(ctrl)
+    if (error.isNotEmpty()) throw Exception("failed to delete storage: $error")
+  }
+  deleteOpenRoot()
+}
+
 fun deleteChatDatabaseFilesAndState() {
-  val chat = File(dataDir, chatDatabaseFileName)
-  val chatBak = File(dataDir, "$chatDatabaseFileName.bak")
-  val chatExported = File(dataDir, "$chatDatabaseFileName.exported")
-  val agent = File(dataDir, agentDatabaseFileName)
-  val agentBak = File(dataDir, "$agentDatabaseFileName.bak")
-  val agentExported = File(dataDir, "$agentDatabaseFileName.exported")
-  chat.delete()
-  chatBak.delete()
-  chatExported.delete()
-  agent.delete()
-  agentBak.delete()
-  agentExported.delete()
-  filesDir.deleteRecursively()
-  filesDir.mkdir()
-  remoteHostsDir.deleteRecursively()
-  tmpDir.deleteRecursively()
-  getMigrationTempFilesDirectory().deleteRecursively()
-  tmpDir.mkdir()
-  wallpapersDir.deleteRecursively()
-  wallpapersDir.mkdirs()
+  // SimpleGo: on Android only the root in use; upstream's files directory and the wallpapers belong to both roots
+  val deleteOpenRoot = SimpleGoRootStorage.deleteOpenRoot
+  if (deleteOpenRoot != null) {
+    deleteOpenRoot()
+  } else {
+    val chat = File(dataDir, chatDatabaseFileName)
+    val chatBak = File(dataDir, "$chatDatabaseFileName.bak")
+    val chatExported = File(dataDir, "$chatDatabaseFileName.exported")
+    val agent = File(dataDir, agentDatabaseFileName)
+    val agentBak = File(dataDir, "$agentDatabaseFileName.bak")
+    val agentExported = File(dataDir, "$agentDatabaseFileName.exported")
+    chat.delete()
+    chatBak.delete()
+    chatExported.delete()
+    agent.delete()
+    agentBak.delete()
+    agentExported.delete()
+    filesDir.deleteRecursively()
+    filesDir.mkdir()
+    remoteHostsDir.deleteRecursively()
+    tmpDir.deleteRecursively()
+    getMigrationTempFilesDirectory().deleteRecursively()
+    tmpDir.mkdir()
+    wallpapersDir.deleteRecursively()
+    wallpapersDir.mkdirs()
+  }
   DatabaseUtils.ksDatabasePassword.remove()
   appPrefs.newDatabaseInitialized.set(false)
   chatModel.desktopOnboardingRandomPassword.value = false
@@ -715,7 +740,7 @@ suspend fun importArchive(
   val archivePath = saveArchiveFromURI(importedArchiveURI)
   if (archivePath != null) {
     try {
-      m.controller.apiDeleteStorage()
+      deleteChatStorage(m)
       wallpapersDir.mkdirs()
       try {
         val config = ArchiveConfig(archivePath, parentTempDirectory = databaseExportDir.toString())

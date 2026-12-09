@@ -643,7 +643,7 @@ private fun MutableState<MigrationToState?>.importArchive(archivePath: String, n
       if (!ChatController.hasChatCtrl()) {
         chatInitControllerRemovingDatabases()
       }
-      controller.apiDeleteStorage()
+      deleteChatStorage(chatModel)
       wallpapersDir.mkdirs()
       try {
         val config = ArchiveConfig(archivePath, parentTempDirectory = databaseExportDir.toString())
