@@ -30,6 +30,13 @@ import dev.icerock.moko.resources.compose.stringResource
  */
 val LocalSimpleGoChatRows = staticCompositionLocalOf { false }
 
+/**
+ * A picture without a caption: its chat list preview in the design is "Photo" (B27b), where
+ * upstream shows the file name. A captioned picture shows its caption, a voice message
+ * "Voice message" with its length and a file its name, as upstream.
+ */
+fun simpleGoUncaptionedPhoto(mc: MsgContent?): Boolean = mc is MsgContent.MCImage && mc.text.isBlank()
+
 /** Padding of one row of the design: 72 dp high with the 48 dp disc; the separators span the whole list width. */
 val SimpleGoChatRowPadding = PaddingValues(vertical = 12.dp)
 

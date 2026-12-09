@@ -2933,4 +2933,5 @@
   <string name="sx_info_e2e_encryption">E2E-Verschlüsselung</string>
   <string name="sx_info_quantum_resistant">Quantum-resistent</string>
   <string name="sx_info_encryption_standard">Standard</string>
+  <string name="sx_preview_photo">Foto</string>
 </resources>

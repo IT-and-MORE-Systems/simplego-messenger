@@ -275,12 +275,15 @@ fun ChatPreviewView(
           val descr = chatLink.shortDescription?.let { "\n$it" } ?: ""
           (chatLink.displayName + descr) to null
         }
+        // SimpleGo: a picture without a caption is "Photo" in the chat list design, not its file name
+        simpleGoStyle != null && simpleGoUncaptionedPhoto(ci.content.msgContent) -> generalGetString(MR.strings.sx_preview_photo) to null
         else -> ci.text(chat.chatInfo.isChannel) to null
       }
       val formattedText: List<FormattedText>? = when {
         ci.meta.itemDeleted != null -> null
         isCallsFeature(ci) -> null
         ci.content.msgContent is MsgContent.MCChat -> null
+        simpleGoStyle != null && simpleGoUncaptionedPhoto(ci.content.msgContent) -> null
         else -> ci.formattedText
       }
       val prefix = when (ci.content.msgContent) {
