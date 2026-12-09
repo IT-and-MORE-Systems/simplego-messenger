@@ -182,34 +182,11 @@ android {
     android.sourceSets["main"].assets.setSrcDirs(listOf("../common/src/commonMain/resources/assets"))
     val isRelease = gradle.startParameter.taskNames.find { it.lowercase().contains("release") } != null
     val isBundle = gradle.startParameter.taskNames.find { it.lowercase().contains("bundle") } != null
-    // Comma separated list of languages that will be included in the apk
+    // SimpleGo: the phone has English and German only (SimpleGoFeatures.allLanguages is off on Android);
+    // the other languages of the shared resources are not packaged. The desktop keeps all of them.
     android.defaultConfig.resourceConfigurations += listOf(
         "en",
-        "ar",
-        "bg",
-        "ca",
-        "cs",
-        "de",
-        "es",
-        "fa",
-        "fi",
-        "fr",
-        "hu",
-        "in",
-        "it",
-        "iw",
-        "ja",
-        "lt",
-        "nl",
-        "pl",
-        "pt-rBR",
-        "ro",
-        "ru",
-        "th",
-        "tr",
-        "uk",
-        "vi",
-        "zh-rCN"
+        "de"
     )
     ndkVersion = "23.1.7779620"
     if (isBundle) {
