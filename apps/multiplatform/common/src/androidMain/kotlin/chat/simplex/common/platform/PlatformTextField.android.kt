@@ -112,6 +112,8 @@ actual fun PlatformTextField(
 
       override fun onCreateInputConnection(editorInfo: EditorInfo): InputConnection {
         val connection = super.onCreateInputConnection(editorInfo)
+        // SimpleGo: the incognito keyboard
+        SimpleGoKeyboard.apply(editorInfo)
         EditorInfoCompat.setContentMimeTypes(editorInfo, arrayOf("image/*"))
         val onCommit = InputConnectionCompat.OnCommitContentListener { inputContentInfo, _, _ ->
           try {

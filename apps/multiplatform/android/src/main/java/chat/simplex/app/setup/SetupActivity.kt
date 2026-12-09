@@ -43,6 +43,7 @@ import chat.simplex.app.unlock.ImportProblem
 import chat.simplex.app.unlock.ScreenCapture
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.common.platform.Log
+import chat.simplex.common.platform.SimpleGoIncognitoKeyboard
 import chat.simplex.common.platform.rememberLauncherForResult
 import chat.simplex.common.simplego.unlock.CalculatorCode
 import chat.simplex.common.ui.theme.SimpleGoWordmark
@@ -71,12 +72,15 @@ class SetupActivity : ComponentActivity() {
     setContent {
       MaterialTheme(colors = darkColors(primary = SetupColors.Gold, background = SetupColors.Background, surface = SetupColors.Card)) {
         SetupLocale {
-          SetupView(
-            openCalculator = ::openCalculator,
-            commit = { commitSetup(applicationContext) },
-            leave = ::leave,
-            start = ::start
-          )
+          // Every text field asks the keyboard not to learn while the incognito keyboard is on
+          SimpleGoIncognitoKeyboard {
+            SetupView(
+              openCalculator = ::openCalculator,
+              commit = { commitSetup(applicationContext) },
+              leave = ::leave,
+              start = ::start
+            )
+          }
         }
       }
     }

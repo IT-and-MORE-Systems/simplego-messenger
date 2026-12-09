@@ -75,7 +75,10 @@ class MainActivity: FragmentActivity() {
     setContent {
       // Nothing of the messenger is drawn once it is locked, until the activity is finished
       if (remember { UnlockState.unlocked }.value) {
-        AppScreen()
+        // Every text field asks the keyboard not to learn while the incognito keyboard is on
+        SimpleGoIncognitoKeyboard {
+          AppScreen()
+        }
       }
     }
     SimplexApp.context.schedulePeriodicServiceRestartWorker()
