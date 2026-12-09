@@ -46,6 +46,7 @@ import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import boofcv.alg.fiducial.qrcode.QrCode
@@ -452,15 +453,26 @@ private fun BoxScope.ScanLine(shown: Boolean) {
  * The one-time link (drag left, tile "Einmal-Link"): a new one-time link for exactly one contact,
  * shown as a QR code with the SimpleGo mark in its centre (22 % of the code width, on a round
  * clearing of 26 % in the code's background colour; error correction H), the link, the hint,
- * and "Kopieren" and "Teilen" of equal width. Copying shows "Link kopiert". When the board
- * closes and the link was neither copied nor shared, the upstream question whether to keep it.
+ * and "Kopieren" and "Teilen" of equal width. Copying shows "Link kopiert". When the contact
+ * connects over the link, upstream opens the new conversation and the board closes by itself
+ * ([close]). When the board closes and the link is still unused (neither copied, shared nor
+ * connected), the upstream question whether to keep it ([SimpleGoLinkBoardRules]).
  */
 @Composable
-fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState) {
+fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState, close: () -> Unit) {
   val clipboard = LocalClipboardManager.current
   val rhId = chatModel.remoteHostId()
   var created by remember { mutableStateOf<Pair<CreatedConnLink, PendingContactConnection>?>(null) }
   var used by remember { mutableStateOf(false) }
+  val isShown by rememberUpdatedState(shown)
+  // The contact connected over this link: upstream replaced the shown invitation with the new
+  // conversation (or the pending connection was deleted). The board closes, without a question.
+  LaunchedEffect(created) {
+    val connId = created?.second?.id ?: return@LaunchedEffect
+    snapshotFlow { chatModel.showingInvitation.value?.connId }
+      .first { SimpleGoLinkBoardRules.consumed(connId, it) }
+    if (isShown) close()
+  }
   val copiedText = stringResource(MR.strings.sx_link_copied)
   LaunchedEffect(Unit) {
     val (r, alert) = chatModel.controller.apiAddContact(rhId, incognito = chatModel.controller.appPrefs.incognito.get())
@@ -477,7 +489,10 @@ fun SimpleGoLinkBoard(shown: Boolean, bottomInset: Dp, toast: SimpleGoToastState
   LaunchedEffect(shown) {
     if (!shown) {
       val conn = created?.second
-      if (conn != null && !used && chatModel.showingInvitation.value?.connChatUsed != true) askKeepUnusedInvitation(rhId, conn)
+      val showing = chatModel.showingInvitation.value
+      if (conn != null && SimpleGoLinkBoardRules.asksToKeep(conn.id, used, showing?.connId, showing?.connChatUsed == true)) {
+        askKeepUnusedInvitation(rhId, conn)
+      }
       chatModel.showingInvitation.value = null
       created = null
     }

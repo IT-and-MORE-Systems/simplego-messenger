@@ -127,7 +127,7 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       SimpleGoScanBoard(shown = it, bottomInset = bottomInset, toast = toast, close = { board.value = GoBoard.NONE })
     }
     SimpleGoRevealBoard(board.value == GoBoard.LINK, GoReveal.LEFT, bottomInset) {
-      SimpleGoLinkBoard(shown = it, bottomInset = bottomInset, toast = toast)
+      SimpleGoLinkBoard(shown = it, bottomInset = bottomInset, toast = toast, close = { if (board.value == GoBoard.LINK) board.value = GoBoard.NONE })
     }
     SimpleGoToast(toast)
     // The solid dock with the GO button, always on top
