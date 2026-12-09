@@ -147,6 +147,10 @@ class KeyReturn(private val flags: LockFlags, private val env: KeyReturnEnv) {
 object HardLock {
   private val running = AtomicBoolean(false)
 
+  const val APP_PREFS = "chat.simplex.app.SIMPLEX_APP_PREFS"
+  const val PREF_DB_PASSPHRASE = "EncryptedDBPassphrase"
+  const val PREF_DB_PASSPHRASE_IV = "InitializationVectorDBPassphrase"
+
   // This process holds the database key again (an unlock with the calculation)
   @Volatile
   private var keyInProcess = false
@@ -225,6 +229,10 @@ object HardLock {
 
     override fun deleteKeystoreCopy() {
       DatabaseUtils.ksDatabasePassword.remove()
+      // The preferences of the copy are written with apply(), which a process that ends at once loses:
+      // the removal is committed here, so that no stale ciphertext of the copy stays on the disk
+      context.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).edit()
+        .remove(PREF_DB_PASSPHRASE).remove(PREF_DB_PASSPHRASE_IV).commit()
     }
 
     override fun stopServiceAndWork() {

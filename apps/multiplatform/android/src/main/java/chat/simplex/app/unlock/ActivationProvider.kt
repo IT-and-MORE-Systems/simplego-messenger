@@ -60,7 +60,17 @@ class ActivationProvider : ContentProvider() {
     // The provider can be called while the application is still starting: nothing here uses what its onCreate sets up
     chipKind = { KeystoreChip(context).kind },
     slotsOk = { KeySlots(java.io.File(context.noBackupFilesDir, KeySlots.FILE_NAME), KeystoreChip(context)).isWellFormed() },
-    keystoreCopyPresent = { java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias("databasePassword") },
+    // The copy is present if its Keystore key or its stored ciphertext is
+    keystoreCopyPresent = {
+      val stored = context.getSharedPreferences(HardLock.APP_PREFS, android.content.Context.MODE_PRIVATE).getString(HardLock.PREF_DB_PASSPHRASE, null)
+      (stored != null && stored != "----------------------") ||
+        java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias("databasePassword")
+    },
+    // The old Argon2id record: its file or its Keystore key
+    oldRecordPresent = {
+      java.io.File(context.noBackupFilesDir, Unlock.UNLOCK_CODE_FILE).isFile ||
+        java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(KeystoreRecordCipher.UNLOCK_CODE_ALIAS)
+    },
   )
 
   /**
