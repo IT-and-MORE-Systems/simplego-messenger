@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontFamily
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.views.helpers.*
 import java.io.File
 
@@ -68,6 +69,11 @@ object ThemeManager {
       DefaultTheme.SIMPLEX.themeName -> ActiveTheme(DefaultTheme.SIMPLEX.themeName, DefaultTheme.SIMPLEX, SimplexColorPalette, SimplexColorPaletteApp, AppWallpaper(type = PresetWallpaper.HEXAGONS.toType(DefaultTheme.SIMPLEX)))
       DefaultTheme.BLACK.themeName -> ActiveTheme(DefaultTheme.BLACK.themeName, DefaultTheme.BLACK, BlackColorPalette, BlackColorPaletteApp, AppWallpaper(type = PresetWallpaper.HEXAGONS.toType(DefaultTheme.BLACK)))
       else -> ActiveTheme(DefaultTheme.LIGHT.themeName, DefaultTheme.LIGHT, LightColorPalette, LightColorPaletteApp, AppWallpaper(type = PresetWallpaper.HEXAGONS.toType(DefaultTheme.LIGHT)))
+    }
+    // SimpleGo: without the theme builder (the phone) only the built-in schemes are in force; stored
+    // custom, imported, per-profile and per-chat themes and wallpapers are ignored
+    if (!SimpleGoFeatures.themeBuilder) {
+      return ActiveTheme(themeName, baseTheme.base, baseTheme.colors, baseTheme.appColors, baseTheme.wallpaper)
     }
 
     val perUserTheme = if (baseTheme.colors.isLight) perUserTheme?.light else perUserTheme?.dark

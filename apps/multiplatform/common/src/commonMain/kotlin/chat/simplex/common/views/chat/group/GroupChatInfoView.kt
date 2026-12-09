@@ -44,6 +44,7 @@ import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.common.model.GroupInfo
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chat.item.*
 import chat.simplex.common.views.chatlist.*
@@ -703,12 +704,15 @@ fun ModalData.GroupChatInfoLayout(
             SendReceiptsOptionDisabled()
           }
         }
-        WallpaperButton {
-          ModalManager.end.showModal(cardScreen = true) {
-            val chat = remember { derivedStateOf { chatModel.chats.value.firstOrNull { it.id == chat.id } } }
-            val c = chat.value
-            if (c != null) {
-              ChatWallpaperEditorModal(c)
+        // SimpleGo: without the theme builder (the phone) no chat theme
+        if (SimpleGoFeatures.themeBuilder) {
+          WallpaperButton {
+            ModalManager.end.showModal(cardScreen = true) {
+              val chat = remember { derivedStateOf { chatModel.chats.value.firstOrNull { it.id == chat.id } } }
+              val c = chat.value
+              if (c != null) {
+                ChatWallpaperEditorModal(c)
+              }
             }
           }
         }
