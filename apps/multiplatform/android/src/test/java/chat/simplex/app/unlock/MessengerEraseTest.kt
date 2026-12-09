@@ -145,6 +145,19 @@ class MessengerEraseTest {
   }
 
   @Test
+  fun behindAVpnWithNoNetworkUnderItThereIsNoConnection() {
+    val vpn = MessengerErase.NetworkState(vpn = true, internet = true, validated = true)
+    val wifi = MessengerErase.NetworkState(vpn = false, internet = true, validated = true)
+    // Airplane mode with Orbot: the VPN is still the active, validated network, but nothing is under it
+    assertFalse(MessengerErase.online(vpn, listOf(vpn)))
+    assertTrue(MessengerErase.online(vpn, listOf(vpn, wifi)))
+    assertFalse(MessengerErase.online(vpn, listOf(vpn, wifi.copy(validated = false))))
+    assertTrue(MessengerErase.online(wifi, listOf(wifi)))
+    assertFalse(MessengerErase.online(wifi.copy(validated = false), listOf(wifi)))
+    assertFalse(MessengerErase.online(null, listOf(wifi)))
+  }
+
+  @Test
   fun interruptedDuringTheWaitOfStepTwoTheNextStartCompletesStepsThreeAndFour() {
     val env = FakeEnv().apply { stopAfter = "queues" }
     try {
