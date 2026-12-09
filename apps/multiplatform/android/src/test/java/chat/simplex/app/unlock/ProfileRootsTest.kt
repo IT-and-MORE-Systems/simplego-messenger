@@ -12,6 +12,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+/** A database key of the tests: the Base64 of a readable text, so that it is plainly no real key. */
+internal fun fixtureKey(text: String): String = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
+
 /** Stands in for the core: a database set is two files of random bytes; it remembers the key and the user of each prefix. */
 class FakeDatabases : RootDatabases {
   val keys = mutableMapOf<String, String>()
@@ -37,8 +40,8 @@ class ProfileRootsTest {
 
   private val dbs = FakeDatabases()
   private fun roots() = ProfileRoots(tmp.root, dbs)
-  private val key0 = "cm9vdC16ZXJvLWtleS1mb3ItdGhlLXRlc3Rz"
-  private val key1 = "cm9vdC1vbmUta2V5LWZvci10aGUtdGVzdHM="
+  private val key0 = fixtureKey("root-zero-key-for-the-tests")
+  private val key1 = fixtureKey("root-one-key-for-the-tests")
 
   /** The names (relative paths) of everything in the data directory, with directories marked. */
   private fun names(): List<String> = tmp.root.walkTopDown().filter { it != tmp.root }.map {

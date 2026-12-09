@@ -19,7 +19,7 @@ class EmergencyCalculationTest {
   // Calculations of the code format that are not lab codes
   private val normal = "3141+5926"
   private val emergency = "2718*2818"
-  private val key0 = "cm9vdC16ZXJvLWtleS1mb3ItdGhlLXRlc3Rz"
+  private val key0 = fixtureKey("root-zero-key-for-the-tests")
 
   private val dbs = FakeDatabases()
   private val aead = CountingAead()
@@ -83,7 +83,7 @@ class EmergencyCalculationTest {
   fun changingTheEffectNeedsTheEmergencyCalculationAndResealsOnlySlotB() {
     setUp()
     val e = emergencyFns()
-    e.set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { "c2Vjb25kLWtleQ==" }
+    e.set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { fixtureKey("second-key") }
     val a = slotA()
     assertEquals(EmergencyCalculation.ERROR_NOT_EMERGENCY, e.setEffect(normal, EmergencyCalculation.Effect.ERASE))
     assertEquals(EmergencyCalculation.ERROR_NOT_EMERGENCY, e.setEffect("1111+2222", EmergencyCalculation.Effect.ERASE))
@@ -92,21 +92,21 @@ class EmergencyCalculationTest {
     assertEquals("set erase", e.status())
     assertArrayEquals(a, slotA())
     assertEquals(KeySlots.FLAG_ERASE, slots.open(emergency)!!.flag)
-    assertEquals("c2Vjb25kLWtleQ==", slots.open(emergency)!!.databaseKey)
+    assertEquals(fixtureKey("second-key"), slots.open(emergency)!!.databaseKey)
   }
 
   @Test
   fun removeGivesSlotBRandomBytesAndRootOneAFreshUnusedSet() {
     setUp()
     val e = emergencyFns()
-    e.set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { "c2Vjb25kLWtleQ==" }
+    e.set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { fixtureKey("second-key") }
     val a = slotA()
     val namesBefore = tmp.root.list()!!.sorted()
     assertEquals("ok", e.remove())
     assertEquals("not set", e.status())
     assertNull("the emergency calculation opens nothing", slots.open(emergency))
     assertArrayEquals(a, slotA())
-    assertNull(roots.readState(1, "c2Vjb25kLWtleQ=="))
+    assertNull(roots.readState(1, fixtureKey("second-key")))
     assertNull(dbs.users[roots.prefix(1)])
     assertEquals(namesBefore, tmp.root.list()!!.sorted())
     assertEquals(EmergencyCalculation.ERROR_NOT_SET, e.remove())
@@ -118,14 +118,14 @@ class EmergencyCalculationTest {
   fun aSecondSetIsRefusedUntilRemoved() {
     setUp()
     val e = emergencyFns()
-    e.set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { "c2Vjb25kLWtleQ==" }
+    e.set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { fixtureKey("second-key") }
     assertEquals(EmergencyCalculation.ERROR_ALREADY_SET, e.set("5555+6666", "Other", EmergencyCalculation.Effect.KEEP) { "a2V5" })
   }
 
   @Test
   fun changingTheNormalCalculationLeavesSlotBByteIdentical() {
     setUp()
-    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { "c2Vjb25kLWtleQ==" }
+    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { fixtureKey("second-key") }
     val b = slotB()
     val record = SlotCodeRecord(slots, NoLegacy, {}, { key0 })
     assertTrue(record.verify(normal))
@@ -147,8 +147,8 @@ class EmergencyCalculationTest {
   @Test
   fun insideTheSecondProfileNothingIsSetAndEverythingIsRefused() {
     setUp()
-    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { "c2Vjb25kLWtleQ==" }
-    open = OpenRoot(1, "c2Vjb25kLWtleQ==")
+    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { fixtureKey("second-key") }
+    open = OpenRoot(1, fixtureKey("second-key"))
     val e = emergencyFns()
     val before = slotsFile.readBytes()
     assertEquals("not set", e.status())
@@ -161,7 +161,7 @@ class EmergencyCalculationTest {
   @Test
   fun theSecondProfileChangesItsOwnCalculationInSlotBOnly() {
     setUp()
-    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { "c2Vjb25kLWtleQ==" }
+    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { fixtureKey("second-key") }
     val a = slotA()
     val record = SlotCodeRecord(slots, NoLegacy, {}, { null })
     assertTrue(record.verify(emergency))
@@ -190,7 +190,7 @@ class EmergencyCalculationTest {
   @Test
   fun bothSlotsAreAlwaysTriedForEveryCalculation() {
     setUp()
-    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { "c2Vjb25kLWtleQ==" }
+    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.KEEP) { fixtureKey("second-key") }
     listOf(normal, emergency, "1111+2222").forEach {
       aead.opens = 0
       slots.open(it)
@@ -202,7 +202,7 @@ class EmergencyCalculationTest {
   fun bothSlotsAndTheFileKeepOneSize() {
     setUp()
     val size = slotsFile.length()
-    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { "c2Vjb25kLWtleQ==" }
+    emergencyFns().set(emergency, "Second", EmergencyCalculation.Effect.ERASE) { fixtureKey("second-key") }
     assertEquals(size, slotsFile.length())
     emergencyFns().remove()
     assertEquals(size, slotsFile.length())
@@ -223,8 +223,8 @@ class EraseEffectTest {
 
   private val normal = "3141+5926"
   private val emergency = "2718*2818"
-  private val key0 = "cm9vdC16ZXJvLWtleS1mb3ItdGhlLXRlc3Rz"
-  private val key1 = "c2Vjb25kLWtleQ=="
+  private val key0 = fixtureKey("root-zero-key-for-the-tests")
+  private val key1 = fixtureKey("second-key")
   private val dbs = FakeDatabases()
   private val slotsFile get() = File(tmp.root, "keyslots.bin")
   private val slots by lazy { KeySlots(slotsFile, FakeChip(), FastArgon()) }
