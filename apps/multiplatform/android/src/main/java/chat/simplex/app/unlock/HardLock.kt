@@ -246,6 +246,8 @@ object HardLock {
     }
 
     override fun endProcess(foreground: Boolean) {
+      // The lock cleared the calculator's history; the process waits until that is on disk (B29)
+      if (!CalculatorHistory.clearAndWait(context, 3)) LockLog.i("hard lock: the calculator history was not confirmed clear")
       flags.endedAtMs = System.currentTimeMillis()
       LockLog.i("hard lock: process ends, foreground=$foreground")
       if (foreground) {

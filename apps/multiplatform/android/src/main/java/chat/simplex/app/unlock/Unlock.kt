@@ -168,6 +168,8 @@ object Unlock {
   fun lock(hardIfHardMode: Boolean = true) {
     main.removeCallbacks(exemptionEnded)
     ForResultLaunch.finished()
+    // The calculator's history is cleared at every lock (B29)
+    if (::appContext.isInitialized) CalculatorHistory.clear(appContext)
     if (::hook.isInitialized) hook.clear()
     if (::store.isInitialized) store.discard()
     // A setup in progress is dropped; it starts again from the activation code
@@ -278,6 +280,8 @@ object Unlock {
     SetupCommit.completeIfCommitted(activity.applicationContext)
     if (!completeKeys(activity.applicationContext)) return
     UnlockState.unlock()
+    // Right after the unlock the history is cleared, so the unlock calculation never stays in it (B29)
+    CalculatorHistory.clear(activity)
     val pending = UnlockState.takeIntent()
     val intent = if (pending != null) {
       Intent(pending).setClass(activity, MainActivity::class.java).also { it.flags = pending.flags and URI_GRANT_FLAGS }

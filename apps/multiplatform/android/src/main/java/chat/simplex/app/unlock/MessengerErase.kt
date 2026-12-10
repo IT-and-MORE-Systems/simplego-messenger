@@ -3,8 +3,6 @@ package chat.simplex.app.unlock
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -12,16 +10,12 @@ import androidx.work.WorkManager
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoCoreEvents
-import com.android.calculator2.Evaluator
-import com.android.calculator2.ExpressionDB
 import com.jakewharton.processphoenix.ProcessPhoenix
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.KeyStore
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** What the erase of the messenger does to the phone, step by step; a fake in the tests. */
 interface MessengerEraseEnv {
@@ -350,31 +344,10 @@ object MessengerErase {
       }
     }
 
-    override fun eraseCalculatorHistory(): Boolean {
-      // Without an evaluator in this process nothing of the history is open: step 3 deletes its file
-      val evaluator = Evaluator.existingInstance() ?: return true
-      // The history's eraser finishes on the main thread, so this step cannot wait for it there
-      if (Looper.myLooper() == Looper.getMainLooper()) return false
-      val cleared = CountDownLatch(1)
-      Handler(Looper.getMainLooper()).post {
-        try {
-          evaluator.clearEverything()
-        } finally {
-          cleared.countDown()
-        }
-      }
-      if (!cleared.await(5, TimeUnit.SECONDS)) return false
-      // The history's indexes are stored with apply(): a commit after it waits for that write, so that
-      // the file exists when step 3 clears the preferences and nothing is written after it
-      context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE).edit().commit()
-      // Waits until the database is empty again (the history's eraser runs in the background)
-      return try {
-        evaluator.minIndex == ExpressionDB.MAXIMUM_MIN_INDEX && evaluator.maxIndex == 0L
-      } catch (e: Throwable) {
-        LockLog.i("erase: the calculator history was not erased: ${e.javaClass.simpleName}")
-        false
-      }
-    }
+    // Without an evaluator in this process nothing of the history is open: step 3 deletes its file. The
+    // history's indexes are committed, so that the file exists when step 3 clears the preferences and
+    // nothing is written after it (the same clearing as at every lock, B29)
+    override fun eraseCalculatorHistory(): Boolean = CalculatorHistory.clearAndWait(context)
 
     override fun deleteData(): Boolean {
       // The preferences: cleared in memory and on disk, so that no cached copy writes them back
