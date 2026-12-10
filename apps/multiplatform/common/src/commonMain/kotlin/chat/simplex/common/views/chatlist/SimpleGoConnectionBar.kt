@@ -27,10 +27,11 @@ import chat.simplex.common.model.SimpleGoConnStep
 import chat.simplex.common.model.SimpleGoConnStepKind
 import chat.simplex.common.model.SimpleGoConnectionStatus
 import chat.simplex.common.ui.theme.SimpleGo
-import chat.simplex.common.ui.theme.simpleGoGlow
 import chat.simplex.common.ui.theme.simpleGoTextStyle
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
+import kotlin.math.exp
+import kotlin.math.sqrt
 
 private val BAR_HEIGHT = 36.dp
 private val BarText = Color(0xFFC9C9CE)
@@ -111,9 +112,28 @@ private fun Dot(color: Color) {
     Modifier
       .graphicsLayer { alpha = breath }
       .size(7.dp)
-      .simpleGoGlow(8.dp, color)
+      .dotGlow(color)
       .background(color, CircleShape)
   )
+}
+
+/**
+ * CSS "box-shadow: 0 0 8px [color]" of the round dot: the dot blurred with a Gaussian of sigma 4 dp.
+ * The centre of a disc of radius r blurred so has the alpha 1 - exp(-r^2 / (2 sigma^2)); the falloff is a
+ * Gaussian widened by the disc. (simpleGoGlow stacks layers and needs a colour below full alpha.)
+ */
+private fun Modifier.dotGlow(color: Color): Modifier = drawBehind {
+  val r = size.minDimension / 2
+  val sigma = 4.dp.toPx()
+  val peak = 1f - exp(-(r * r) / (2 * sigma * sigma))
+  val spread = sqrt(sigma * sigma + r * r / 4)
+  val reach = 3 * spread
+  val stops = Array(13) { i ->
+    val t = i / 12f
+    val d = t * reach
+    t to color.copy(alpha = color.alpha * peak * exp(-(d * d) / (2 * spread * spread)))
+  }
+  drawCircle(Brush.radialGradient(*stops, center = center, radius = reach), radius = reach)
 }
 
 /** The 14 dp gold tick: "M5 12.5l4.5 4.5L19 7.5" in a 24 box, stroke 3, round. */
