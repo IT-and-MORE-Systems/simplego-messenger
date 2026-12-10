@@ -92,6 +92,7 @@ object SimpleGoSettingsNav {
 
 private val RowDivider = Color(0xFF232326)
 private val Chevron = Color(0xFF5C5C62)
+private val Footnote = Color(0xFF7C7C84)
 private val SwitchOff = Color(0xFF2A2A2D)
 private val RadioOff = Color(0xFF3A3A3E)
 private val CheckButtonBorder = Color(0xFF3A321C)
@@ -199,10 +200,18 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Eye, stringResource(MR.strings.sx_settings_display), stringResource(MR.strings.sx_settings_display_calculator_only))
     }
-    Section(stringResource(MR.strings.sx_settings_section_display)) {
+    Section(
+      stringResource(MR.strings.sx_settings_section_display),
+      footnote = if (SimpleGoConnectionStatus.enabled) stringResource(MR.strings.sx_settings_connection_status_note) else null
+    ) {
       if (SimpleGoConnectionStatus.enabled) {
         val statusOn = SimpleGoConnectionStatus.barSetting.value
-        SwitchRow(SimpleGoIcons.Signal, stringResource(MR.strings.sx_settings_connection_status), statusOn) { SimpleGoConnectionStatus.setBarSetting(!statusOn) }
+        SwitchRow(
+          SimpleGoIcons.Signal,
+          stringResource(MR.strings.sx_settings_connection_status),
+          statusOn,
+          subtitle = stringResource(MR.strings.sx_settings_connection_status_subtitle)
+        ) { SimpleGoConnectionStatus.setBarSetting(!statusOn) }
         SettingsDivider()
       }
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
@@ -693,10 +702,12 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String, footnote: String? = null, content: @Composable ColumnScope.() -> Unit) {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(title, Modifier.padding(start = 14.dp), style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
     SettingsCard(content)
+    // A note under the card (ConnSetting.dc.html: 13 px, a step dimmer than the secondary text)
+    if (footnote != null) Text(footnote, Modifier.padding(horizontal = 14.dp), style = simpleGoTextStyle(13f, Footnote, lineHeight = 18f / 13f))
   }
 }
 
@@ -757,7 +768,7 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, onToggle: () -> Unit) {
+private fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
   val bg by animateColorAsState(if (on) SimpleGo.Gold else SwitchOff, tween(220), label = "switchBg")
   val x by animateDpAsState(if (on) 20.dp else 0.dp, knobSpring(), label = "switchKnob")
   Row(
@@ -770,7 +781,11 @@ private fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, onToggle: 
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     RowIcon(icon)
-    Text(title, Modifier.weight(1f), style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+      // The design's row subtitle: 14 px in the secondary text colour
+      if (subtitle != null) Text(subtitle, style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+    }
     Box(Modifier.size(51.dp, 31.dp).clip(RoundedCornerShape(16.dp)).background(bg)) {
       Box(
         Modifier

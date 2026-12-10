@@ -3181,6 +3181,8 @@
   <string name="sx_conn_contact_app_old">Contact\'s app is too old</string>
   <string name="sx_conn_contact_queue_full">Contact\'s queue is full</string>
   <string name="sx_settings_connection_status">Connection status</string>
+  <string name="sx_settings_connection_status_subtitle">A small bar above the dock shows what the phone is doing while it connects</string>
+  <string name="sx_settings_connection_status_note">On by default. Off: GO alone shows the state.</string>
   <string name="sx_settings_section_storage">STORAGE</string>
   <string name="sx_settings_vault_copy">Copy attachments to the vault</string>
 </resources>
