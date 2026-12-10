@@ -123,6 +123,12 @@ class VaultStoreTest {
     expectRefused { s.copy(a.id, b.id) }
     expectRefused { s.move(a.id, photos.id) }
     expectRefused { s.mkdir(VaultSection.FILES, photos.id, "X") }
+    // The top of another section: refused, the node stays where it was
+    expectRefused { s.move(b.id, null, VaultSection.PHOTOS) }
+    expectRefused { s.copy(b.id, null, VaultSection.PHOTOS) }
+    assertEquals(a.id, s.folder(b.id)!!.parent)
+    s.move(b.id, null, VaultSection.FILES)
+    assertNull(s.folder(b.id)!!.parent)
     expectRefused { s.rename(a.id, "   ") }
   }
 
