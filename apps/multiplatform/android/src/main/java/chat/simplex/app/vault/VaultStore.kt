@@ -39,6 +39,7 @@ class VaultStore private constructor(
   private val key: ByteArray,
   private val index: VaultIndex,
   private val random: SecureRandom,
+  private val core: CoreFileCrypto?,
 ) {
   private val blobs = File(dir, BLOBS)
   private var closed = false
@@ -75,7 +76,7 @@ class VaultStore private constructor(
       VaultSection.values().associateWith { s -> index.folders.count { it.section == s } },
       VaultSection.values().associateWith { s -> index.items.count { it.section == s } },
       index.items.sumOf { it.size },
-      index.items.sumOf { VaultCrypto.blobBytes(it.size) },
+      index.items.sumOf { it.blobLength },
       File(dir, INDEX).length(),
       index.items.count { it.disappearing },
     )
@@ -191,10 +192,37 @@ class VaultStore private constructor(
       return nf.id
     }
     val i = index.item(id) ?: throw VaultException("no such folder or item")
-    val (blob, key, prefix) = openItemLocked(i).use { writeBlob(i.size, it) }
-    val ni = i.copy(id = index.newId(), folder = target, blob = blob, fileKey = key, noncePrefix = prefix)
+    // The blob's bytes are copied as they are (still encrypted), into a blob of its own
+    val blob = copyBlob(i)
+    val ni = i.copy(id = index.newId(), folder = target, blob = blob, fileKey = i.fileKey.copyOf(), noncePrefix = i.noncePrefix.copyOf())
     items += ni
     return ni.id
+  }
+
+  private fun copyBlob(i: VaultItem): String {
+    val from = File(blobs, i.blob)
+    if (!from.isFile || from.length() != i.blobLength) throw VaultException("the blob is missing")
+    val name = randomName()
+    val part = File(blobs, "$name$PART")
+    try {
+      FileInputStream(from).use { input ->
+        FileOutputStream(part).use { out ->
+          val buf = ByteArray(256 * 1024)
+          while (true) {
+            if (closing) throw IOException("the vault closed")
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+          }
+          out.fd.sync()
+        }
+      }
+      Files.move(part.toPath(), File(blobs, name).toPath(), StandardCopyOption.ATOMIC_MOVE)
+    } catch (e: Exception) {
+      part.delete()
+      throw e
+    }
+    return name
   }
 
   /** Deletes the folder (with everything in it) or item [id]. */
@@ -262,6 +290,78 @@ class VaultStore private constructor(
     item
   }
 
+  /**
+   * A new item from a received file as the core stores it: [dataLength] bytes of [encrypted] (the core's
+   * local encryption, never decrypted here) are copied as they are into a new blob, zero padding is
+   * appended to [VaultCrypto.paddedLength], the blob is synced, then the index takes the item with the
+   * file's own [coreKey] and [coreNonce]. [size] is the content's length. With [autoChatItemId] as in [add].
+   */
+  fun addCoreFile(
+    section: VaultSection,
+    folder: Long?,
+    name: String,
+    type: VaultItemType,
+    size: Long,
+    dataLength: Long,
+    receivedAt: Long,
+    contactId: Long?,
+    chatItemId: Long?,
+    disappearing: Boolean,
+    encrypted: InputStream,
+    coreKey: ByteArray,
+    coreNonce: ByteArray,
+    autoChatItemId: Long? = null,
+  ): VaultItem? = synchronized(this) {
+    check()
+    if (autoChatItemId != null && autoChatItemId in index.autoFiled) return@synchronized null
+    if (folder != null) {
+      val f = index.folder(folder) ?: throw VaultException("no such folder")
+      if (f.section != section) throw VaultException("the folder is in another section")
+    }
+    blobs.mkdirs()
+    val blob = randomName()
+    val part = File(blobs, "$blob$PART")
+    try {
+      FileOutputStream(part).use { out ->
+        val buf = ByteArray(256 * 1024)
+        var left = dataLength
+        while (left > 0) {
+          if (closing) throw IOException("the vault closed")
+          val n = encrypted.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+          if (n < 0) throw IOException("the received file ended early")
+          out.write(buf, 0, n)
+          left -= n
+        }
+        if (encrypted.read() != -1) throw IOException("the received file is longer than its length")
+        var pad = VaultCrypto.paddedLength(dataLength) - dataLength
+        buf.fill(0)
+        while (pad > 0) {
+          val n = minOf(buf.size.toLong(), pad).toInt()
+          out.write(buf, 0, n)
+          pad -= n
+        }
+        out.fd.sync()
+      }
+      Files.move(part.toPath(), File(blobs, blob).toPath(), StandardCopyOption.ATOMIC_MOVE)
+    } catch (e: Exception) {
+      part.delete()
+      throw e
+    }
+    val item = VaultItem(
+      index.newId(), section, folder, cleanName(name), type, size, receivedAt, contactId, chatItemId, disappearing,
+      autoChatItemId != null, blob, ByteArray(VaultCrypto.KEY_BYTES), ByteArray(VaultCrypto.PREFIX_BYTES),
+      VaultBlobFormat.CORE, dataLength, coreKey.copyOf(), coreNonce.copyOf(),
+    )
+    index.items += item
+    if (autoChatItemId != null) index.autoFiled += autoChatItemId
+    commit {
+      index.items.remove(item)
+      if (autoChatItemId != null) index.autoFiled.remove(autoChatItemId)
+      File(blobs, blob).delete()
+    }
+    item
+  }
+
   /** A text note in Notes. */
   fun createNote(folder: Long?, name: String, text: String, now: Long): VaultItem {
     val bytes = text.toByteArray(Charsets.UTF_8)
@@ -301,7 +401,51 @@ class VaultStore private constructor(
   private fun openItemLocked(i: VaultItem): InputStream {
     val f = File(blobs, i.blob)
     if (!f.isFile) throw VaultException("the blob is missing")
+    if (i.format == VaultBlobFormat.CORE) return openCoreItem(i, f)
     return VaultCrypto.BlobInputStream(FileInputStream(f).buffered(256 * 1024), i.fileKey, i.noncePrefix, i.size, f.length())
+  }
+
+  /**
+   * A core-encrypted item, decrypted in memory by the core's own local decryption (as the chat reads a
+   * file), never into a file. The core reads a file of exactly its length, so the encrypted bytes without
+   * the padding are written to a temporary file next to the blobs (still encrypted) and deleted at once.
+   * The padding must be zero; the core checks the rest (its authentication tag). Items larger than
+   * [CORE_READ_LIMIT] are refused rather than decrypted into a file.
+   */
+  private fun openCoreItem(i: VaultItem, f: File): InputStream {
+    val c = core ?: throw VaultException("no local decryption")
+    if (f.length() != i.blobLength) throw IOException("the blob has the wrong length")
+    if (i.dataLength > CORE_READ_LIMIT) throw VaultException("too large to open in memory")
+    val tmp = File(blobs, randomName() + READ)
+    try {
+      FileInputStream(f).use { input ->
+        FileOutputStream(tmp).use { out ->
+          val buf = ByteArray(256 * 1024)
+          var left = i.dataLength
+          while (left > 0) {
+            val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+            if (n < 0) throw IOException("the blob ended early")
+            out.write(buf, 0, n)
+            left -= n
+          }
+        }
+        // The padding is zero bytes only
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+          val n = input.read(buf)
+          if (n < 0) break
+          for (k in 0 until n) if (buf[k].toInt() != 0) throw IOException("the padding of the blob was changed")
+        }
+      }
+      val plain = try {
+        c.read(tmp.path, String(i.coreKey, Charsets.UTF_8), String(i.coreNonce, Charsets.UTF_8))
+      } catch (e: Exception) {
+        throw IOException("the blob does not open")
+      }
+      return WipingInputStream(plain)
+    } finally {
+      tmp.delete()
+    }
   }
 
   /** Seals the index again under a new vault key (the root's database key changed). */
@@ -435,7 +579,11 @@ class VaultStore private constructor(
     const val TMP = "index.tmp"
     const val BLOBS = "blobs"
     const val PART = ".part"
+    const val READ = ".read"
     const val MAX_NAME = 200
+
+    /** The largest core-encrypted item that is opened (in memory). */
+    const val CORE_READ_LIMIT = 128L * 1024 * 1024
 
     /**
      * The shape of a Vault without its content, the same for every root, used or unused: the folder,
@@ -459,14 +607,14 @@ class VaultStore private constructor(
      * Vault, whose blobs could not be read without an index anyway. A read error throws and changes
      * nothing. Blobs that the index does not name are removed.
      */
-    fun open(dir: File, vaultKey: ByteArray, random: SecureRandom = SecureRandom()): VaultStore {
+    fun open(dir: File, vaultKey: ByteArray, random: SecureRandom = SecureRandom(), core: CoreFileCrypto? = null): VaultStore {
       ensureShape(dir, random)
       File(dir, TMP).delete()
       val cur = File(dir, INDEX).readBytes()
       val bak = File(dir, BACKUP).readBytes()
       val fromCur = VaultCrypto.openIndex(vaultKey, cur)?.let { decodeOrNull(it) }
       val fromBak = if (fromCur == null) VaultCrypto.openIndex(vaultKey, bak)?.let { decodeOrNull(it) } else null
-      val store = VaultStore(dir, vaultKey.copyOf(), fromCur ?: fromBak ?: VaultIndex(), random)
+      val store = VaultStore(dir, vaultKey.copyOf(), fromCur ?: fromBak ?: VaultIndex(), random, core)
       when {
         fromCur != null -> {}
         fromBak != null -> {
@@ -499,3 +647,16 @@ class VaultStore private constructor(
 }
 
 class VaultException(message: String) : Exception(message)
+
+/** The core's local file decryption: the whole file at [path] in memory, its tag checked. */
+fun interface CoreFileCrypto {
+  fun read(path: String, key: String, nonce: String): ByteArray
+}
+
+/** Content in memory, wiped when the stream is closed. */
+class WipingInputStream(private val bytes: ByteArray) : ByteArrayInputStream(bytes) {
+  override fun close() {
+    bytes.fill(0)
+    super.close()
+  }
+}

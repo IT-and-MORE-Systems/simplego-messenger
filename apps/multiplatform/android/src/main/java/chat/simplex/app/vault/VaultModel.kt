@@ -57,8 +57,23 @@ data class VaultFolder(
 )
 
 /**
- * An item: its metadata and the name of its blob, with the blob's own random key and nonce prefix
- * (which live only here, in the encrypted index). [folder] null is the top of its section.
+ * How an item's blob is encrypted.
+ *
+ * - [SEALED]: by the Vault ([VaultCrypto.writeBlob]) under the item's own random key and nonce prefix;
+ *   the Vault's text notes (and items filed before B29's correction of 20:50).
+ * - [CORE]: the received file as the core stores it on this device (its local encryption), its bytes
+ *   copied unchanged and zero padding appended to the size step; its own key and nonce are kept here.
+ */
+object VaultBlobFormat {
+  const val SEALED = 0
+  const val CORE = 1
+}
+
+/**
+ * An item: its metadata and the name of its blob with the blob's keys (which live only here, in the
+ * encrypted index). [folder] null is the top of its section. [size] is the content's length; for a
+ * [VaultBlobFormat.CORE] blob [dataLength] is the length of the core's encrypted file at the start of
+ * the blob and [coreKey], [coreNonce] are its local encryption arguments (UTF-8).
  */
 class VaultItem(
   val id: Long,
@@ -77,6 +92,10 @@ class VaultItem(
   val blob: String,
   val fileKey: ByteArray,
   val noncePrefix: ByteArray,
+  val format: Int = VaultBlobFormat.SEALED,
+  val dataLength: Long = size,
+  val coreKey: ByteArray = ByteArray(0),
+  val coreNonce: ByteArray = ByteArray(0),
 ) {
   fun copy(
     folder: Long? = this.folder,
@@ -87,11 +106,21 @@ class VaultItem(
     fileKey: ByteArray = this.fileKey,
     noncePrefix: ByteArray = this.noncePrefix,
     receivedAt: Long = this.receivedAt,
-  ) = VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, disappearing, auto, blob, fileKey, noncePrefix)
+    format: Int = this.format,
+    dataLength: Long = if (format == VaultBlobFormat.SEALED) size else this.dataLength,
+    coreKey: ByteArray = if (format == VaultBlobFormat.SEALED) ByteArray(0) else this.coreKey.copyOf(),
+    coreNonce: ByteArray = if (format == VaultBlobFormat.SEALED) ByteArray(0) else this.coreNonce.copyOf(),
+  ) = VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, disappearing, auto, blob, fileKey, noncePrefix, format, dataLength, coreKey, coreNonce)
+
+  /** The length of the blob on disk. */
+  val blobLength: Long
+    get() = if (format == VaultBlobFormat.CORE) VaultCrypto.paddedLength(dataLength) else VaultCrypto.blobBytes(size)
 
   fun wipe() {
     fileKey.fill(0)
     noncePrefix.fill(0)
+    coreKey.fill(0)
+    coreNonce.fill(0)
   }
 }
 
@@ -147,6 +176,12 @@ class VaultIndex(
         o.writeUTF(i.blob)
         o.write(i.fileKey)
         o.write(i.noncePrefix)
+        o.writeByte(i.format)
+        o.writeLong(i.dataLength)
+        o.writeShort(i.coreKey.size)
+        o.write(i.coreKey)
+        o.writeShort(i.coreNonce.size)
+        o.write(i.coreNonce)
       }
       o.writeInt(autoFiled.size)
       autoFiled.forEach { o.writeLong(it) }
@@ -155,12 +190,14 @@ class VaultIndex(
   }
 
   companion object {
-    const val VERSION = 1
+    /** Version 2 (B29, 20:50) adds the blob format and the core's arguments; version 1 is still read. */
+    const val VERSION = 2
     private const val NONE = -1L
 
     fun decode(bytes: ByteArray): VaultIndex {
       val i = DataInputStream(ByteArrayInputStream(bytes))
-      if (i.readUnsignedByte() != VERSION) throw IOException("unknown index version")
+      val version = i.readUnsignedByte()
+      if (version != 1 && version != VERSION) throw IOException("unknown index version")
       val sections = i.readUnsignedByte()
       repeat(sections) { i.readUnsignedByte() }
       val index = VaultIndex(nextId = i.readLong())
@@ -187,7 +224,15 @@ class VaultIndex(
         val blob = i.readUTF()
         val key = ByteArray(VaultCrypto.KEY_BYTES).also { i.readFully(it) }
         val prefix = ByteArray(VaultCrypto.PREFIX_BYTES).also { i.readFully(it) }
-        index.items += VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, flags and 1 != 0, flags and 2 != 0, blob, key, prefix)
+        if (version == 1) {
+          index.items += VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, flags and 1 != 0, flags and 2 != 0, blob, key, prefix)
+        } else {
+          val format = i.readUnsignedByte()
+          val dataLength = i.readLong()
+          val coreKey = ByteArray(i.readUnsignedShort()).also { i.readFully(it) }
+          val coreNonce = ByteArray(i.readUnsignedShort()).also { i.readFully(it) }
+          index.items += VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, flags and 1 != 0, flags and 2 != 0, blob, key, prefix, format, dataLength, coreKey, coreNonce)
+        }
       }
       repeat(i.readInt()) { index.autoFiled += i.readLong() }
       return index

@@ -98,10 +98,11 @@ class VaultContentTest {
 
   @Test
   fun aFiledPictureSentAsAFileLandsInPhotos() {
-    val store = VaultStore.open(File(tmp.root, "vault"), VaultCrypto.vaultKey(fixtureKey("root-zero-key-for-the-tests")), SecureRandom())
+    val core = FakeCore()
+    val store = VaultStore.open(File(tmp.root, "vault"), VaultCrypto.vaultKey(fixtureKey("root-zero-key-for-the-tests")), SecureRandom(), core.crypto)
     val content = jpeg + ByteArray(5000)
     val a = ReceivedAttachment(7L, 3L, "Anna", false, AttachmentKind.FILE, "IMG.bin", 1L, false)
-    val (item, _) = VaultFiling.file(store, a, true, content.size.toLong(), content.copyOf(VaultContent.HEAD_BYTES)) { ByteArrayInputStream(content) }
+    val (item, _) = VaultFiling.file(store, a, true, core.received(content))
     assertEquals(VaultSection.PHOTOS, item!!.section)
     assertEquals(VaultItemType.PICTURE, item.type)
     assertEquals("Anna", store.folder(item.folder!!)!!.name)

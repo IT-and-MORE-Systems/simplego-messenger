@@ -116,7 +116,7 @@ class VaultTestEntry(
       lines += "folder ${f.id} ${f.kind.name.lowercase()}${f.contactId?.let { " contact=$it" } ?: ""} name=${f.name} folders=${inside.folders.size} items=${inside.items.size}"
     }
     l.items.forEach { i ->
-      lines += "item ${i.id} ${i.type.name.lowercase()} size=${i.size} blob_bytes=${VaultCrypto.blobBytes(i.size)} " +
+      lines += "item ${i.id} ${i.type.name.lowercase()} size=${i.size} blob_bytes=${i.blobLength} format=${if (i.format == VaultBlobFormat.CORE) "core" else "sealed"} " +
         "contact=${i.contactId ?: "-"} chat_item=${i.chatItemId ?: "-"} auto=${if (i.auto) "yes" else "no"} disappearing=${if (i.disappearing) "yes" else "no"}"
     }
     return lines.joinToString("\n")

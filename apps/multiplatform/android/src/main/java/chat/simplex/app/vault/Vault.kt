@@ -10,11 +10,8 @@ import chat.simplex.common.model.ChatInfo
 import chat.simplex.common.model.ChatItem
 import chat.simplex.common.model.CryptoFileArgs
 import chat.simplex.common.model.MsgContent
-import chat.simplex.common.model.decryptCryptoFile
 import chat.simplex.common.model.readCryptoFile
-import chat.simplex.common.platform.coreTmpDir
 import chat.simplex.common.platform.getAppFilePath
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -24,10 +21,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Where the content of an attachment is on this device: the core's file in the files folder of the open
- * root, with its local encryption arguments (null when the file is stored plain), and the core's
- * temporary folder of that root.
+ * root, with its local encryption arguments (null when the file is stored plain).
  */
-class AttachmentFile(val path: String, val cryptoArgs: CryptoFileArgs?, val tmpDir: File)
+class AttachmentFile(val path: String, val cryptoArgs: CryptoFileArgs?)
 
 /**
  * The Vault of the open profile root on the phone (B29): the one object for the screens and the test
@@ -52,8 +48,11 @@ object Vault {
   private val filing = Executors.newSingleThreadExecutor { r -> Thread(r, "vault").apply { isDaemon = true } }
   private val random = SecureRandom()
 
-  /** Received files up to this size are decrypted in memory; larger ones through a temporary file of the root. */
-  const val IN_MEMORY_LIMIT = 32L * 1024 * 1024
+  /** Received files up to this size are decrypted in memory for the section test (first bytes only kept). */
+  const val SNIFF_LIMIT = 32L * 1024 * 1024
+
+  /** The length of the core's authentication tag at the end of a locally encrypted file. */
+  const val CORE_TAG_BYTES = 16L
 
   /** How long a received attachment waits for the Vault of a root that is opening. */
   private const val OPEN_WAIT_MS = 30_000L
@@ -72,7 +71,7 @@ object Vault {
       store = null
       val key = VaultCrypto.vaultKey(databaseKey)
       try {
-        store = VaultStore.open(roots.vaultDir(root), key, random)
+        store = VaultStore.open(roots.vaultDir(root), key, random) { path, k, n -> readCryptoFile(path, CryptoFileArgs(k, n)) }
         openRoot = root
         autoFileOn = roots.readState(root, databaseKey)?.vaultCopyOff != true
       } catch (e: Exception) {
@@ -131,7 +130,7 @@ object Vault {
       return
     }
     try {
-      val (item, decision) = withContent(f) { size, head, source -> VaultFiling.file(s, a, autoFileOn, size, head, source) }
+      val (item, decision) = withReceivedFile(f) { VaultFiling.file(s, a, autoFileOn, it) }
       if (item != null) LockLog.i("vault: filed ${a.kind.name.lowercase()} as item ${item.id}") else LockLog.i("vault: not filed: ${decision.name.lowercase()}")
     } catch (e: Exception) {
       LockLog.i("vault: filing failed: ${e.javaClass.simpleName}")
@@ -187,57 +186,40 @@ object Vault {
       receivedAt = item.meta.itemTs.toEpochMilliseconds(),
       disappearing = item.meta.itemTimed != null,
     )
-    return a to AttachmentFile(path, source.cryptoArgs, coreTmpDir)
+    return a to AttachmentFile(path, source.cryptoArgs)
   }
 
   /**
-   * Gives [block] the size, the first bytes (for [VaultContent], in memory only, wiped afterwards) and a
-   * source of the content of [f]: a plain file is read as it is; a file that the core stored encrypted
-   * is decrypted by the core's own local decryption, in memory up to [IN_MEMORY_LIMIT], above it into a
-   * temporary file of the root that is deleted right afterwards.
+   * The received file [f] as the core stores it, for [VaultFiling]: its encrypted bytes are copied as
+   * they are, nothing is decrypted to storage (Sascha 2026-12-10 20:50). For the section, a file up to
+   * [SNIFF_LIMIT] is decrypted in memory by the core's own local decryption (the core offers no
+   * decryption of the first bytes alone) and only its first bytes are kept, the rest wiped at once; a
+   * larger file goes by its extension, then by how it was sent. A file stored plain is marked so and not
+   * filed. [block] gets the file; its key, nonce and first bytes are wiped afterwards.
    */
-  private fun <T> withContent(f: AttachmentFile, block: (Long, ByteArray, () -> InputStream) -> T): T {
+  private fun <T> withReceivedFile(f: AttachmentFile, block: (ReceivedFile) -> T): T {
     val file = File(f.path)
     if (!file.isFile) throw VaultException("the received file is missing")
-    val args = f.cryptoArgs ?: return withHead(file) { head -> block(file.length(), head) { FileInputStream(file) } }
-    if (file.length() <= IN_MEMORY_LIMIT) {
+    val args = f.cryptoArgs
+    if (args == null) return block(ReceivedFile(false, file.length(), file.length(), ByteArray(0), ByteArray(0), ByteArray(0)) { FileInputStream(file) })
+    val length = file.length()
+    val head = if (length <= SNIFF_LIMIT) {
       val bytes = readCryptoFile(f.path, args)
-      val head = bytes.copyOf(minOf(bytes.size, VaultContent.HEAD_BYTES))
       try {
-        return block(bytes.size.toLong(), head) { ByteArrayInputStream(bytes) }
+        bytes.copyOf(minOf(bytes.size, VaultContent.HEAD_BYTES))
       } finally {
         bytes.fill(0)
-        head.fill(0)
       }
-    }
-    f.tmpDir.mkdirs()
-    val tmp = File(f.tmpDir, "vault_" + ByteArray(12).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) })
+    } else ByteArray(0)
+    val key = args.fileKey.toByteArray(Charsets.UTF_8)
+    val nonce = args.fileNonce.toByteArray(Charsets.UTF_8)
     try {
-      decryptCryptoFile(f.path, args, tmp.path)
-      return withHead(tmp) { head -> block(tmp.length(), head) { FileInputStream(tmp) } }
-    } finally {
-      tmp.delete()
-    }
-  }
-
-  /** The first bytes of [file] in memory, wiped after [block]. */
-  private fun <T> withHead(file: File, block: (ByteArray) -> T): T {
-    val head = ByteArray(VaultContent.HEAD_BYTES)
-    val n = FileInputStream(file).use { input ->
-      var off = 0
-      while (off < head.size) {
-        val r = input.read(head, off, head.size - off)
-        if (r < 0) break
-        off += r
-      }
-      off
-    }
-    val used = head.copyOf(n)
-    try {
-      return block(used)
+      // The core's local encryption appends its 16-byte authentication tag
+      return block(ReceivedFile(true, maxOf(0L, length - CORE_TAG_BYTES), length, key, nonce, head) { FileInputStream(file) })
     } finally {
       head.fill(0)
-      used.fill(0)
+      key.fill(0)
+      nonce.fill(0)
     }
   }
 
@@ -284,10 +266,7 @@ object Vault {
   fun save(chat: ChatInfo, item: ChatItem, section: VaultSection?, folder: Long?): VaultItem {
     val s = open()
     val (a, f) = attachmentOf(chat, item, receivedOnly = false) ?: throw VaultException("the attachment is not on this device")
-    return withContent(f) { size, head, source ->
-      val target = section ?: folder?.let { s.folder(it)?.section } ?: VaultFiling.place(a.kind, head, a.fileName).first
-      VaultFiling.save(s, a, target, folder, size, head, source)
-    }
+    return withReceivedFile(f) { VaultFiling.save(s, a, section ?: folder?.let { id -> s.folder(id)?.section }, folder, it) }
   }
 
   /** The switch "Copy attachments to the vault" of the open root ([session] null while locked: on, not settable). */

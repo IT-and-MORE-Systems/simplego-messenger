@@ -98,6 +98,16 @@ object VaultCrypto {
   /** The size of the blob on disk for [size] bytes of content. */
   fun blobBytes(size: Long): Long = paddedChunks(size) * CHUNK_BYTES
 
+  /**
+   * The size of a blob that holds [length] bytes as they are (a core-encrypted file) followed by zero
+   * padding: the next 64 KiB below 1 MiB (at least 64 KiB), then the next 1 MiB, the same steps as above.
+   */
+  fun paddedLength(length: Long): Long {
+    val k = CHUNK_BYTES.toLong()
+    val m = MIB_CHUNKS * k
+    return if (length < m) maxOf(k, (length + k - 1) / k * k) else (length + m - 1) / m * m
+  }
+
   private fun chunkNonce(prefix: ByteArray, index: Long, last: Boolean): ByteArray {
     val n = ByteArray(NONCE_BYTES)
     System.arraycopy(prefix, 0, n, 0, PREFIX_BYTES)
