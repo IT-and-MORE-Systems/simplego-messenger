@@ -81,6 +81,43 @@ sealed class SimpleGoConnSignal {
 }
 
 /**
+ * What the status bar shows (B29): each text stays at least [MIN_MS] before the next one replaces it, so
+ * that a short step (creating a contact) can be read. Display only: the collector and the connection
+ * are not slowed. [now] gives the time in milliseconds. Not thread-safe: the caller keeps it on one thread.
+ */
+class SimpleGoBarHold(private val now: () -> Long) {
+  /** The step on screen. */
+  var shown: SimpleGoConnStep? = null
+    private set
+
+  /** The step the collector wants on screen. */
+  var wanted: SimpleGoConnStep? = null
+    private set
+
+  private var shownAt = 0L
+
+  /** The collector wants [step]: shown at once, or after the step on screen has had its time. Returns when to [settle], or null. */
+  fun offer(step: SimpleGoConnStep?): Long? {
+    wanted = step
+    return settle()
+  }
+
+  /** Shows the wanted step if the one on screen has had its time; else returns when to call again. */
+  fun settle(): Long? {
+    if (wanted == shown) return null
+    val t = now()
+    if (shown != null && t - shownAt < MIN_MS) return shownAt + MIN_MS
+    shown = wanted
+    shownAt = t
+    return null
+  }
+
+  companion object {
+    const val MIN_MS = 600L
+  }
+}
+
+/**
  * The connection status of B28: turns the signals of the app into the step the status bar shows and
  * the phase GO shows. Plain logic without platform types; [now] gives the time in milliseconds.
  *

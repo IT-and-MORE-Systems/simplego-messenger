@@ -146,6 +146,34 @@ class SimpleGoConnectionStepsTest {
   }
 
   @Test
+  fun eachTextOfTheBarStaysAtLeast600Ms() {
+    val h = SimpleGoBarHold { t }
+    assertNull(h.offer(CONTACT_CREATING))
+    assertEquals(CONTACT_CREATING, h.shown, "the first text at once")
+    t += 100
+    assertEquals(t - 100 + 600, h.offer(CONTACT_CONNECTING), "the next one waits")
+    assertEquals(CONTACT_CREATING, h.shown)
+    t += 200
+    assertNotNull(h.offer(KEYS_EXCHANGING), "a newer one replaces the waiting one")
+    assertEquals(CONTACT_CREATING, h.shown)
+    t += 300
+    assertNull(h.settle())
+    assertEquals(KEYS_EXCHANGING, h.shown, "after 600 ms the newest one, the one in between is skipped")
+    // Going away also waits, and coming back before the time keeps the text
+    t += 50
+    assertNotNull(h.offer(null))
+    assertNull(h.offer(KEYS_EXCHANGING))
+    assertEquals(KEYS_EXCHANGING, h.shown)
+    t += 600
+    assertNull(h.offer(null))
+    assertNull(h.shown)
+    // From an empty bar a text shows at once
+    t += 10
+    assertNull(h.offer(RELAY_CONNECTING))
+    assertEquals(RELAY_CONNECTING, h.shown)
+  }
+
+  @Test
   fun aStoppedCoreIsOfflineWithoutATick() {
     val c = collector()
     c.on(CoreStarted)

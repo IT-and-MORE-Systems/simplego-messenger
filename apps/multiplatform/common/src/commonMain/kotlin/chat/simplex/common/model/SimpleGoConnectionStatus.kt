@@ -144,9 +144,11 @@ object SimpleGoConnectionStatus {
   val barSetting = mutableStateOf(true)
 
   private val collector = SimpleGoConnCollector { System.currentTimeMillis() }
+  private val barHold = SimpleGoBarHold { System.currentTimeMillis() }
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private var pollJob: Job? = null
   private var tickJob: Job? = null
+  private var holdJob: Job? = null
 
   fun signal(s: SimpleGoConnSignal) {
     if (!enabled) return
@@ -203,13 +205,26 @@ object SimpleGoConnectionStatus {
 
   private fun publish() {
     phase.value = collector.phase
-    barStep.value = collector.barStep
+    showBar(collector.barStep)
     tickJob?.cancel()
     val next = collector.nextChange() ?: return
     tickJob = scope.launch {
       delay((next - System.currentTimeMillis()).coerceAtLeast(0))
       collector.tick()
       publish()
+    }
+  }
+
+  /** The status bar shows [step] once the text on screen has stood its minimum time (B29). */
+  private fun showBar(step: SimpleGoConnStep?) {
+    holdJob?.cancel()
+    val again = barHold.offer(step)
+    barStep.value = barHold.shown
+    if (again != null) {
+      holdJob = scope.launch {
+        delay((again - System.currentTimeMillis()).coerceAtLeast(0))
+        showBar(barHold.wanted)
+      }
     }
   }
 
