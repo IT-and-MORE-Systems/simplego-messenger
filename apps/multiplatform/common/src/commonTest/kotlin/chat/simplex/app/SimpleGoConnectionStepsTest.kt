@@ -126,7 +126,8 @@ class SimpleGoConnectionStepsTest {
   fun withTorOnlyAndroidsNetworkStateDoesNotCountTorDecides() {
     val c = collector()
     c.on(TorOnly(on = true))
-    c.on(Network(online = false))
+    // Outside a lockdown VPN: Android says offline to the app, the phone has its network
+    c.on(Network(online = false, device = true))
     c.on(CoreStarted)
     assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
     assertEquals(RELAY_CONNECTING, c.step)
@@ -184,6 +185,36 @@ class SimpleGoConnectionStepsTest {
     t += 10
     c.on(SimpleGoConnSignal.Contact(CONTACT_WAITING))
     assertEquals(CONTACT_WAITING, c.step)
+  }
+
+  @Test
+  fun withTorOnlyThePhoneWithoutANetworkOfItsOwnIsOffline() {
+    val c = collector()
+    c.on(TorOnly(on = true))
+    c.on(CoreStarted)
+    c.on(Tor(reachable = true))
+    c.on(connected)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    // Airplane mode inside Orbot's VPN: Android says online to the app, the phone has no network
+    t += 5_000
+    c.on(Network(online = true, device = false))
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    assertEquals(NETWORK_WAIT, c.step)
+    assertFalse(c.shouldPoll, "nothing is asked without a network")
+    // The network is back: the relays are asked again
+    t += 1_000
+    c.on(Network(online = true, device = true))
+    assertTrue(c.shouldPoll)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    c.on(noSession)
+    assertEquals(RELAY_CONNECTING, c.step)
+    c.on(connected)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    assertEquals(RELAY_CONNECTED, c.step)
+    // Without Tor only, the app's own state counts again
+    c.on(TorOnly(on = false))
+    c.on(Network(online = false, device = true))
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
   }
 
   @Test

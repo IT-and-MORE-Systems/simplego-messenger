@@ -29,6 +29,16 @@ class NetworkObserver {
   }
   private val connectivityManager: ConnectivityManager? = androidAppContext.getSystemService()
 
+  // SimpleGo: the phone's own networks (not a VPN) with working internet, for the connection status
+  // (B28). With Tor only, Android's state for our app is wrong both ways: outside a lockdown VPN it
+  // says offline while Tor works, inside Orbot's VPN it says online in airplane mode.
+  private val deviceNetworks = mutableSetOf<Network>()
+  private val deviceCallback = object: ConnectivityManager.NetworkCallback() {
+    override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) =
+      deviceNetworkChanged(network, networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    override fun onLost(network: Network) = deviceNetworkChanged(network, false)
+  }
+
   fun restartNetworkObserver() {
     if (connectivityManager == null) {
       Log.e(TAG, "Connectivity manager is unavailable, network observer is disabled")
@@ -44,6 +54,22 @@ class NetworkObserver {
       connectivityManager.unregisterNetworkCallback(networkCallback)
     } catch (e: Exception) {
       // do nothing
+    }
+    try {
+      connectivityManager.unregisterNetworkCallback(deviceCallback)
+    } catch (e: Exception) {
+      // do nothing
+    }
+    synchronized(deviceNetworks) { deviceNetworks.clear() }
+    try {
+      // A request without VPNs (NOT_VPN): every network of the phone itself with internet
+      val request = NetworkRequest.Builder()
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        .build()
+      connectivityManager.registerNetworkCallback(request, deviceCallback)
+    } catch (e: Exception) {
+      Log.e(TAG, "Error registering the device network callback: ${e.stackTraceToString()}")
     }
     val initialCapabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
     if (initialCapabilities != null) {
@@ -84,13 +110,7 @@ class NetworkObserver {
     val reported = SimpleGoNetworkInfo.forCore(info, SimpleGoSettingsHooks.torOnly())
     if (reported != info) Log.i(TAG, "Network changed: reported to the core as $reported, network mode tor_required")
     noNetworkJob.cancel()
-    // SimpleGo: the connection status (B28) gets Android's own state, a loss after the same 3 s
-    statusNoNetworkJob.cancel()
-    if (info.online) SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = true))
-    else statusNoNetworkJob = withBGApi {
-      delay(3000)
-      SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = false))
-    }
+    statusNetworkChanged()
     if (reported.online) {
       withBGApi {
         if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(reported)) {
@@ -104,6 +124,26 @@ class NetworkObserver {
           chatModel.networkInfo.value = reported
         }
       }
+    }
+  }
+
+  private fun deviceNetworkChanged(network: Network, usable: Boolean) {
+    val changed = synchronized(deviceNetworks) { if (usable) deviceNetworks.add(network) else deviceNetworks.remove(network) }
+    if (changed) {
+      Log.d(TAG, "Network changed: device networks with internet: ${synchronized(deviceNetworks) { deviceNetworks.size }}")
+      statusNetworkChanged()
+    }
+  }
+
+  /** SimpleGo: the connection status (B28) gets Android's own state; a loss after the same 3 s. */
+  private fun statusNetworkChanged() {
+    statusNoNetworkJob.cancel()
+    val online = prevInfo?.online ?: true
+    val device = synchronized(deviceNetworks) { deviceNetworks.isNotEmpty() }
+    if (online && device) SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = true, device = true))
+    else statusNoNetworkJob = withBGApi {
+      delay(3000)
+      SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = prevInfo?.online ?: true, device = synchronized(deviceNetworks) { deviceNetworks.isNotEmpty() }))
     }
   }
 

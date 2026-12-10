@@ -41,10 +41,15 @@ enum class SimpleGoConnPhase { CONNECTING, CONNECTED, OFFLINE }
 
 /** A signal of the app, in the words of the collector. */
 sealed class SimpleGoConnSignal {
-  /** Android's own network state (not the one reported to the core). */
-  data class Network(val online: Boolean) : SimpleGoConnSignal()
+  /**
+   * Android's own network state (not the one reported to the core): [online] is the state Android
+   * gives our app, [device] whether the phone has a network of its own (not a VPN) with working
+   * internet. With Tor only, the app's state is wrong both ways (outside a lockdown VPN Android says
+   * offline while Tor works; inside Orbot's VPN it says online in airplane mode), so [device] counts.
+   */
+  data class Network(val online: Boolean, val device: Boolean = online) : SimpleGoConnSignal()
 
-  /** The network mode is "Nur Tor": Android's network state does not count, Tor (Orbot) decides. */
+  /** The network mode is "Nur Tor": the phone's own networks count, not the app's; Tor (Orbot) decides. */
   data class TorOnly(val on: Boolean) : SimpleGoConnSignal()
 
   /** The Tor check of the security centre: Orbot's SOCKS port answers or not. */
@@ -91,6 +96,7 @@ sealed class SimpleGoConnSignal {
 class SimpleGoConnCollector(private val now: () -> Long) {
   private var torOnly = false
   private var networkOnline = true
+  private var deviceOnline = true
   private var torReachable: Boolean? = null
   private var core: Boolean? = null
   private var relays: SimpleGoConnSignal.Relays? = null
@@ -109,12 +115,16 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   fun on(signal: SimpleGoConnSignal) {
     when (signal) {
       is SimpleGoConnSignal.Network -> {
-        if (signal.online && !networkOnline) relayCheck = true
-        // What the relays said before the network went is old once it is back
-        if (!signal.online && !torOnly) relays = null
+        val was = online
         networkOnline = signal.online
+        deviceOnline = signal.device
+        networkChanged(was)
       }
-      is SimpleGoConnSignal.TorOnly -> torOnly = signal.on
+      is SimpleGoConnSignal.TorOnly -> {
+        val was = online
+        torOnly = signal.on
+        networkChanged(was)
+      }
       is SimpleGoConnSignal.Tor -> torReachable = signal.reachable
       SimpleGoConnSignal.CoreStarted -> {
         if (core != true) relays = null
@@ -145,7 +155,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   val phase: SimpleGoConnPhase
     get() = when {
       core == false -> SimpleGoConnPhase.OFFLINE
-      !torOnly && !networkOnline -> SimpleGoConnPhase.OFFLINE
+      !online -> SimpleGoConnPhase.OFFLINE
       core == null -> SimpleGoConnPhase.CONNECTING
       torOnly && torReachable == false -> SimpleGoConnPhase.CONNECTING
       relays?.let(::relaysConnected) == true -> SimpleGoConnPhase.CONNECTED
@@ -188,6 +198,15 @@ class SimpleGoConnCollector(private val now: () -> Long) {
     return times.minOrNull()
   }
 
+  /** The network that counts: with Tor only the phone's own networks, else the app's state. */
+  private val online: Boolean get() = if (torOnly) deviceOnline else networkOnline
+
+  private fun networkChanged(was: Boolean) {
+    // The relays are asked again once the network is back; what they said before it went is old
+    if (online && !was) relayCheck = true
+    if (!online) relays = null
+  }
+
   private fun setEvent(step: SimpleGoConnStep) {
     event = step
     eventAt = now()
@@ -200,7 +219,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
 
   private fun currentRelayStep(): SimpleGoConnStep? = when {
     core == false -> null
-    !torOnly && !networkOnline -> SimpleGoConnStep.NETWORK_WAIT
+    !online -> SimpleGoConnStep.NETWORK_WAIT
     core == null -> null
     torOnly && torReachable == false -> SimpleGoConnStep.TOR_CONNECTING
     relays?.let(::relaysConnected) == true -> null
