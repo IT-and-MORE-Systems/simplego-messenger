@@ -35,6 +35,7 @@ import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoFeatures
+import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -171,6 +172,8 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
   val ntf = rememberSimpleGoNotificationsSwitch()
   val theme = remember { ChatController.appPrefs.currentTheme.state }.value
   val language = remember { ChatController.appPrefs.appLanguage.state }.value
+  // The Vault's switch is the open root's: read again each time the settings appear
+  LaunchedEffect(shown) { if (shown) SimpleGoVaultSetting.refresh() }
   PageColumn(bottomInset, title = stringResource(MR.strings.sx_start_settings), back = null) {
     ProfileRow()
     Section(stringResource(MR.strings.sx_settings_section_connection)) {
@@ -205,6 +208,12 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(SimpleGoFeatures.appLanguage(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }
+    }
+    if (SimpleGoVaultSetting.enabled) {
+      Section(stringResource(MR.strings.sx_settings_section_storage)) {
+        val copyOn = SimpleGoVaultSetting.on.value
+        SwitchRow(SimpleGoIcons.ActSave, stringResource(MR.strings.sx_settings_vault_copy), copyOn) { SimpleGoVaultSetting.set(!copyOn) }
+      }
     }
     Section(stringResource(MR.strings.sx_settings_section_about)) {
       SettingsRow(SimpleGoIcons.Info, stringResource(MR.strings.sx_settings_about), SIMPLEGO_VERSION, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.ABOUT) }

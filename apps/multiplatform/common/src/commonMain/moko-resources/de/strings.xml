@@ -2952,4 +2952,6 @@
   <string name="sx_conn_contact_app_old">Die App deines Kontakts ist zu alt</string>
   <string name="sx_conn_contact_queue_full">Die Warteschlange deines Kontakts ist voll</string>
   <string name="sx_settings_connection_status">Verbindungsstatus</string>
+  <string name="sx_settings_section_storage">SPEICHER</string>
+  <string name="sx_settings_vault_copy">Anhänge in den Tresor kopieren</string>
 </resources>
