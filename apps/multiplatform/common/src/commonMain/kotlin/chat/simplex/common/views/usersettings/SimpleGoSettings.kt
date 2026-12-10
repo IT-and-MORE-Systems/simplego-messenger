@@ -197,6 +197,11 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
       SettingsRow(SimpleGoIcons.Eye, stringResource(MR.strings.sx_settings_display), stringResource(MR.strings.sx_settings_display_calculator_only))
     }
     Section(stringResource(MR.strings.sx_settings_section_display)) {
+      if (SimpleGoConnectionStatus.enabled) {
+        val statusOn = SimpleGoConnectionStatus.barSetting.value
+        SwitchRow(SimpleGoIcons.Signal, stringResource(MR.strings.sx_settings_connection_status), statusOn) { SimpleGoConnectionStatus.setBarSetting(!statusOn) }
+        SettingsDivider()
+      }
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(SimpleGoFeatures.appLanguage(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }

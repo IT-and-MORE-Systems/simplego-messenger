@@ -78,6 +78,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       .filter { it > 0 }
       .collect { menuOpen.value = false }
   }
+  // The setting of the status bar belongs to the open profile root
+  LaunchedEffect(Unit) { SimpleGoConnectionStatus.refreshSetting() }
 
   BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
     val height = maxHeight
@@ -129,6 +131,11 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     SimpleGoRevealBoard(board.value == GoBoard.LINK, GoReveal.LEFT, bottomInset) {
       SimpleGoLinkBoard(shown = it, bottomInset = bottomInset, toast = toast, close = { if (board.value == GoBoard.LINK) board.value = GoBoard.NONE })
     }
+    // The connection status bar (B28): slides up from behind the dock, never over a board or the menu
+    SimpleGoConnectionBar(
+      Modifier.align(Alignment.BottomCenter).padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset),
+      hidden = board.value != GoBoard.NONE || menuOpen.value || conversationOpen
+    )
     SimpleGoToast(toast)
     // The solid dock with the GO button, always on top
     SimpleGoDock(

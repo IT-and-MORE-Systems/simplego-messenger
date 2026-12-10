@@ -2934,4 +2934,22 @@
   <string name="sx_info_quantum_resistant">Quantum-resistent</string>
   <string name="sx_info_encryption_standard">Standard</string>
   <string name="sx_preview_photo">Foto</string>
+  <string name="sx_conn_network_wait">Warte auf das Netz …</string>
+  <string name="sx_conn_tor_connecting">Verbinde mit Tor …</string>
+  <string name="sx_conn_relay_connecting">Verbinde mit dem Relay …</string>
+  <string name="sx_conn_session_restoring">Stelle die verschlüsselte Sitzung wieder her …</string>
+  <string name="sx_conn_relay_connected">Relay verbunden</string>
+  <string name="sx_conn_contact_creating">Lege den Kontakt an …</string>
+  <string name="sx_conn_invitation_received">Einladung erhalten</string>
+  <string name="sx_conn_contact_connecting">Verbinde mit deinem Kontakt …</string>
+  <string name="sx_conn_keys_exchanging">Schlüssel werden ausgetauscht …</string>
+  <string name="sx_conn_confirmation_sending">Sende Bestätigung …</string>
+  <string name="sx_conn_contact_waiting">Warte auf deinen Kontakt …</string>
+  <string name="sx_conn_contact_connected">Verbunden</string>
+  <string name="sx_conn_contact_unreachable">Kontakt nicht erreichbar, neuer Versuch …</string>
+  <string name="sx_conn_contact_changing_relay">Kontakt wechselt das Relay …</string>
+  <string name="sx_conn_invitation_invalid">Einladung nicht mehr gültig</string>
+  <string name="sx_conn_contact_app_old">Die App deines Kontakts ist zu alt</string>
+  <string name="sx_conn_contact_queue_full">Die Warteschlange deines Kontakts ist voll</string>
+  <string name="sx_settings_connection_status">Verbindungsstatus</string>
 </resources>

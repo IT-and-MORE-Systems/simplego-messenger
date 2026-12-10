@@ -21,6 +21,8 @@ object SimpleGoIcons {
   val Moon = SimpleGoIcon(1.8f, listOf("M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"))
   val Globe = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M3 12h18", "M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"))
   val Info = SimpleGoIcon(1.8f, listOf(circle(12f, 12f, 9f), "M12 11v5.5M12 7.5h.01"))
+  /** The connection status row of B28 (ConnSetting.dc.html): three arcs and a dot. */
+  val Signal = SimpleGoIcon(1.8f, listOf("M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0", "M12 20h.01"))
   val Layers = SimpleGoIcon(1.8f, listOf("M12 3l8 4.5-8 4.5-8-4.5z", "M4 12l8 4.5 8-4.5", "M4 16.5L12 21l8-4.5"))
 
   /** The row chevron (8 x 14 in the design), centred in a 14 x 14 viewport. */

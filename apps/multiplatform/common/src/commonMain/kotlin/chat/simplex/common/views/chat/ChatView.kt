@@ -339,6 +339,8 @@ fun ChatView(
                     showChooseAttachment = { scope.launch { attachmentBottomSheetState.show() } },
                     focusRequester = focusRequester
                   )
+                  // B28: the connection status bar under the message field; the field moves up with it
+                  if (LocalSimpleGoChat.current) SimpleGoConnectionBar(grow = true)
                 }
               } else {
                 SelectedItemsButtonsToolbar(

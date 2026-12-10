@@ -3163,4 +3163,22 @@
   <string name="sx_info_quantum_resistant">Quantum resistant</string>
   <string name="sx_info_encryption_standard">Standard</string>
   <string name="sx_preview_photo">Photo</string>
+  <string name="sx_conn_network_wait">Waiting for the network …</string>
+  <string name="sx_conn_tor_connecting">Connecting to Tor …</string>
+  <string name="sx_conn_relay_connecting">Connecting to relay …</string>
+  <string name="sx_conn_session_restoring">Restoring the encrypted session …</string>
+  <string name="sx_conn_relay_connected">Relay connected</string>
+  <string name="sx_conn_contact_creating">Creating contact …</string>
+  <string name="sx_conn_invitation_received">Invitation received</string>
+  <string name="sx_conn_contact_connecting">Connecting to your contact …</string>
+  <string name="sx_conn_keys_exchanging">Exchanging keys …</string>
+  <string name="sx_conn_confirmation_sending">Sending confirmation …</string>
+  <string name="sx_conn_contact_waiting">Waiting for your contact …</string>
+  <string name="sx_conn_contact_connected">Connected</string>
+  <string name="sx_conn_contact_unreachable">Contact unreachable, trying again …</string>
+  <string name="sx_conn_contact_changing_relay">Contact is changing relay …</string>
+  <string name="sx_conn_invitation_invalid">Invitation no longer valid</string>
+  <string name="sx_conn_contact_app_old">Contact\'s app is too old</string>
+  <string name="sx_conn_contact_queue_full">Contact\'s queue is full</string>
+  <string name="sx_settings_connection_status">Connection status</string>
 </resources>
