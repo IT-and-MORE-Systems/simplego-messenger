@@ -43,12 +43,14 @@ class VaultTestEntry(
         }
         "vault_mv" -> {
           val id = extras["id"]?.toLongOrNull() ?: return "error: vault_mv needs id"
-          Vault.move(id, resolve(extras["to"] ?: return "error: vault_mv needs to").second)
+          val (section, folder) = resolve(extras["to"] ?: return "error: vault_mv needs to")
+          Vault.move(id, folder, section)
           "ok"
         }
         "vault_cp" -> {
           val id = extras["id"]?.toLongOrNull() ?: return "error: vault_cp needs id"
-          "ok copy ${Vault.copy(id, resolve(extras["to"] ?: return "error: vault_cp needs to").second)}"
+          val (section, folder) = resolve(extras["to"] ?: return "error: vault_cp needs to")
+          "ok copy ${Vault.copy(id, folder, section)}"
         }
         "vault_rename" -> {
           val id = extras["id"]?.toLongOrNull() ?: return "error: vault_rename needs id"

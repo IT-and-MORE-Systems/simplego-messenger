@@ -234,9 +234,10 @@ object Vault {
 
   fun rename(id: Long, name: String) = open().rename(id, name)
 
-  fun move(id: Long, target: Long?) = open().move(id, target)
+  /** Into [target], or with [target] null the top of [section] (the node's own section if null; another is refused). */
+  fun move(id: Long, target: Long?, section: VaultSection? = null) = open().move(id, target, section)
 
-  fun copy(id: Long, target: Long?): Long = open().copy(id, target)
+  fun copy(id: Long, target: Long?, section: VaultSection? = null): Long = open().copy(id, target, section)
 
   /** Deletes the item, or the folder with everything in it. */
   fun delete(id: Long) = open().delete(id)

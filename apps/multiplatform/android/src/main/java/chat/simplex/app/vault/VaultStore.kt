@@ -123,10 +123,14 @@ class VaultStore private constructor(
     commit { index.items[at] = i }
   }
 
-  /** Moves the folder or item [id] into [target] (null: the top of its section), in the same section. */
-  fun move(id: Long, target: Long?) = synchronized(this) {
+  /**
+   * Moves the folder or item [id] into [target] (null: the top of its section), in the same section. With
+   * [targetSection] the target is the top or a folder of that section, which must be the node's own.
+   */
+  fun move(id: Long, target: Long?, targetSection: VaultSection? = null) = synchronized(this) {
     check()
     val section = sectionOf(id)
+    if (targetSection != null && targetSection != section) throw VaultException("the target is in another section")
     if (target != null) {
       val t = index.folder(target) ?: throw VaultException("no such folder")
       if (t.section != section) throw VaultException("the folder is in another section")
@@ -148,11 +152,12 @@ class VaultStore private constructor(
   /**
    * Copies the folder (with everything in it) or item [id] into [target] (null: the top of its section).
    * Each copied item gets a blob of its own, so deleting one copy never touches the other. Returns the
-   * new id. A copied contact folder is an own folder.
+   * new id. A copied contact folder is an own folder. [targetSection] as for [move].
    */
-  fun copy(id: Long, target: Long?): Long = synchronized(this) {
+  fun copy(id: Long, target: Long?, targetSection: VaultSection? = null): Long = synchronized(this) {
     check()
     val section = sectionOf(id)
+    if (targetSection != null && targetSection != section) throw VaultException("the target is in another section")
     if (target != null) {
       val t = index.folder(target) ?: throw VaultException("no such folder")
       if (t.section != section) throw VaultException("the folder is in another section")
