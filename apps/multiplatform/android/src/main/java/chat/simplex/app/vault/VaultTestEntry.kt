@@ -1,0 +1,149 @@
+package chat.simplex.app.vault
+
+/**
+ * The test entry of the Vault, reached through the activation provider (shell and root only), for debug
+ * and staging builds only; with [enabled] false (every other build type) [handle] answers nothing and
+ * [status] reports nothing.
+ *
+ * Methods (a path is a section, then folder names or `#id`, separated by `/`, for example
+ * `Photos/Anna` or `Files/#12`):
+ * - `vault_list [path]`: without a path the five sections with their counts, else the folders and items there;
+ * - `vault_stats`: counts per section, sizes, the disappearing marks;
+ * - `vault_mkdir <path>/<name>`: a new folder;
+ * - `vault_mv`, `vault_cp` (extras `id`, `to`): move or copy a folder or item into the folder `to`;
+ * - `vault_rename` (extras `id`, `name`), `vault_rm <id>`;
+ * - `vault_autofile on|off` (the switch of the open root, only while unlocked; without an argument it is read);
+ * - `vault_save` (extras `contact`, `item`, `to`): saves the attachment of chat item `item` of the
+ *   conversation with contact `contact` by hand into `to`;
+ * - `vault_read <id>`: reads the item through the viewer's stream and reports the byte count.
+ *
+ * Output: ids, sections, counts, sizes and the disappearing mark, and folder names (on the test phones
+ * those of the lab contacts and the test's own folders); never the content, a key or a blob name.
+ */
+class VaultTestEntry(
+  private val enabled: Boolean,
+  private val ready: () -> Unit,
+  private val unlocked: () -> Boolean,
+  private val copySetting: () -> Vault.CopySetting,
+  private val save: (contactId: Long, chatItemId: Long, section: VaultSection?, folder: Long?) -> VaultItem,
+) {
+  fun handle(method: String, arg: String?, extras: Map<String, String>): String? {
+    if (!enabled || !method.startsWith("vault_")) return null
+    ready()
+    return try {
+      when (method) {
+        "vault_list" -> list(arg)
+        "vault_stats" -> stats()
+        "vault_mkdir" -> {
+          val path = arg ?: return "error: vault_mkdir needs a path"
+          val cut = path.trimEnd('/').lastIndexOf('/')
+          if (cut <= 0) return "error: vault_mkdir needs <section or folder>/<name>"
+          val (section, parent) = resolve(path.substring(0, cut))
+          "ok folder ${Vault.mkdir(section, parent, path.substring(cut + 1)).id}"
+        }
+        "vault_mv" -> {
+          val id = extras["id"]?.toLongOrNull() ?: return "error: vault_mv needs id"
+          Vault.move(id, resolve(extras["to"] ?: return "error: vault_mv needs to").second)
+          "ok"
+        }
+        "vault_cp" -> {
+          val id = extras["id"]?.toLongOrNull() ?: return "error: vault_cp needs id"
+          "ok copy ${Vault.copy(id, resolve(extras["to"] ?: return "error: vault_cp needs to").second)}"
+        }
+        "vault_rename" -> {
+          val id = extras["id"]?.toLongOrNull() ?: return "error: vault_rename needs id"
+          Vault.rename(id, extras["name"] ?: return "error: vault_rename needs name")
+          "ok"
+        }
+        "vault_rm" -> {
+          Vault.delete(arg?.toLongOrNull() ?: return "error: vault_rm needs an id")
+          "ok"
+        }
+        "vault_autofile" -> when (arg) {
+          null, "" -> "autofile=" + if (copySetting().isOn()) "on" else "off"
+          "on", "off" -> {
+            if (!unlocked()) return "error: locked"
+            if (copySetting().set(arg == "on")) "ok autofile=$arg" else "error: not stored"
+          }
+          else -> "error: vault_autofile needs on or off"
+        }
+        "vault_save" -> {
+          val contact = extras["contact"]?.toLongOrNull() ?: return "error: vault_save needs contact"
+          val item = extras["item"]?.toLongOrNull() ?: return "error: vault_save needs item"
+          val to = extras["to"]?.let { resolve(it) }
+          "ok item ${save(contact, item, to?.first, to?.second).id}"
+        }
+        "vault_read" -> {
+          val id = arg?.toLongOrNull() ?: return "error: vault_read needs an id"
+          var n = 0L
+          Vault.read(id).use { s ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+              val r = s.read(buf)
+              if (r < 0) break
+              n += r
+            }
+            buf.fill(0)
+          }
+          "ok read $n bytes of ${Vault.item(id)?.size}"
+        }
+        else -> null
+      }
+    } catch (e: VaultException) {
+      "error: ${e.message}"
+    } catch (e: Exception) {
+      "error: ${e.javaClass.simpleName}"
+    }
+  }
+
+  fun status(): Map<String, String> {
+    if (!enabled) return emptyMap()
+    return mapOf("vault" to if (Vault.isOpen) "open" else "closed")
+  }
+
+  private fun list(path: String?): String {
+    if (path.isNullOrBlank()) {
+      val s = Vault.stats()
+      return VaultSection.values().joinToString("\n") { "${it.label}: folders=${s.folders[it]} items=${s.items[it]}" }
+    }
+    val (section, folder) = resolve(path)
+    val l = Vault.list(section, folder)
+    val lines = mutableListOf("${section.label}${folder?.let { " folder $it" } ?: ""}: ${l.folders.size} folders, ${l.items.size} items")
+    l.folders.forEach { f ->
+      val inside = Vault.list(section, f.id)
+      lines += "folder ${f.id} ${f.kind.name.lowercase()}${f.contactId?.let { " contact=$it" } ?: ""} name=${f.name} folders=${inside.folders.size} items=${inside.items.size}"
+    }
+    l.items.forEach { i ->
+      lines += "item ${i.id} ${i.type.name.lowercase()} size=${i.size} blob_bytes=${VaultCrypto.blobBytes(i.size)} " +
+        "contact=${i.contactId ?: "-"} chat_item=${i.chatItemId ?: "-"} auto=${if (i.auto) "yes" else "no"} disappearing=${if (i.disappearing) "yes" else "no"}"
+    }
+    return lines.joinToString("\n")
+  }
+
+  private fun stats(): String {
+    val s = Vault.stats()
+    val lines = VaultSection.values().map { "${it.label}: folders=${s.folders[it]} items=${s.items[it]}" }.toMutableList()
+    lines += "content_bytes=${s.contentBytes} blob_bytes=${s.blobBytes} index_bytes=${s.indexBytes} disappearing=${s.disappearing}"
+    lines += "autofile=" + if (copySetting().isOn()) "on" else "off"
+    return lines.joinToString("\n")
+  }
+
+  /** A path to its section and folder (null: the top of the section). */
+  private fun resolve(path: String): Pair<VaultSection, Long?> {
+    val parts = path.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.isEmpty()) throw VaultException("empty path")
+    val section = VaultSection.named(parts[0]) ?: throw VaultException("no such section")
+    var folder: Long? = null
+    for (p in parts.drop(1)) {
+      folder = if (p.startsWith("#")) {
+        val id = p.drop(1).toLongOrNull() ?: throw VaultException("bad folder id")
+        val f = Vault.folder(id) ?: throw VaultException("no such folder")
+        if (f.section != section) throw VaultException("the folder is in another section")
+        id
+      } else {
+        Vault.list(section, folder).folders.firstOrNull { it.name == p }?.id ?: throw VaultException("no such folder")
+      }
+    }
+    return section to folder
+  }
+}

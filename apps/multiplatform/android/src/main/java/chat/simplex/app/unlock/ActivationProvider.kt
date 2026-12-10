@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import chat.simplex.app.vault.Vault
+import chat.simplex.app.vault.VaultException
+import chat.simplex.app.vault.VaultTestEntry
 import java.io.FileNotFoundException
 import java.util.concurrent.TimeUnit
 
@@ -46,10 +49,12 @@ class ActivationProvider : ContentProvider() {
         commands.status().forEach { (k, v) -> result.putString(k, v) }
         testEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
         profileEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
+        vaultEntry(context).status().forEach { (k, v) -> result.putString(k, v) }
       }
       else -> {
         val strings = extras?.keySet()?.associateWith { extras.get(it)?.toString() ?: "" } ?: emptyMap()
         val answer = testEntry(context).handle(method, arg) ?: profileEntry(context).handle(method, strings)
+          ?: vaultEntry(context).handle(method, arg, strings)
         result.putString(ActivationCommands.RESULT, answer ?: ActivationCommands.ERROR_METHOD)
       }
     }
@@ -87,6 +92,28 @@ class ActivationProvider : ContentProvider() {
       rootsOk = { ProfileRoots(context.dataDir, CoreRootDatabases).bothComplete() },
       lastErase = { MessengerErase.last ?: EraseTestResults.read(context.noBackupFilesDir) },
       listing = { Roots.listing(context.dataDir) },
+    )
+  }
+
+  // Debug and staging builds only, as the lock's test entry (B29): the Vault of the open root
+  private fun vaultEntry(context: android.content.Context): VaultTestEntry {
+    val session = {
+      val root = Unlock.store.sessionRoot()
+      val key = Unlock.store.sessionKey()
+      if (UnlockState.isUnlocked && root != null && key != null) OpenRoot(root, key) else null
+    }
+    return VaultTestEntry(
+      enabled = LockTestEntry.enabled(chat.simplex.app.BuildConfig.BUILD_TYPE),
+      ready = { Unlock.awaitReady() },
+      unlocked = { UnlockState.isUnlocked },
+      copySetting = { Vault.CopySetting(Roots.layout, session) },
+      save = { contactId, itemId, section, folder ->
+        val found = kotlinx.coroutines.runBlocking {
+          chat.simplex.common.model.ChatController.apiGetChatItemInfo(null, chat.simplex.common.model.ChatType.Direct, contactId, null, itemId)
+        } ?: throw VaultException("no such chat item")
+        val chat = chat.simplex.common.platform.chatModel.getChat("@$contactId")?.chatInfo ?: throw VaultException("no such conversation")
+        Vault.save(chat, found.first, section, folder)
+      },
     )
   }
 

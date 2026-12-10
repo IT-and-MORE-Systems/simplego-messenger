@@ -33,8 +33,11 @@ import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.app.unlock.UnlockState
+import chat.simplex.app.vault.Vault
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
+import chat.simplex.common.simplego.SimpleGoCoreEvents
+import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
@@ -250,6 +253,18 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoConnectionStatus.readBarSetting = { connectionStatus().isOn() }
     SimpleGoConnectionStatus.writeBarSetting = { connectionStatus().set(it) }
     SimpleGoConnectionStatus.enabled = true
+    // SimpleGo: the Vault of the open root (B29) files every received attachment and has the switch of its root
+    SimpleGoCoreEvents.onRcvFileComplete = { Vault.onFileReceived(it) }
+    val vaultSetting = {
+      Vault.CopySetting(Roots.layout) {
+        val root = Unlock.store.sessionRoot()
+        val key = Unlock.store.sessionKey()
+        if (UnlockState.isUnlocked && root != null && key != null) OpenRoot(root, key) else null
+      }
+    }
+    SimpleGoVaultSetting.read = { vaultSetting().isOn() }
+    SimpleGoVaultSetting.write = { vaultSetting().set(it) }
+    SimpleGoVaultSetting.enabled = true
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
         SimplexService.start()

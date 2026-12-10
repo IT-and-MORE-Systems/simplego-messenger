@@ -1,5 +1,6 @@
 package chat.simplex.app.unlock
 
+import chat.simplex.app.vault.VaultStore
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -27,12 +28,15 @@ interface RootDatabases {
  * - [eraseOther]: the other root is to be erased (set before the erase starts, cleared when it is done).
  * - [statusBarOff]: the connection status bar is switched off for this root (B28; on by default, so a
  *   record written before B28 reads as on).
+ * - [vaultCopyOff]: received attachments are not copied into the Vault of this root (B29; on by default,
+ *   so a record written before B29 reads as on).
  */
 data class RootState(
   val emergencySet: Boolean = false,
   val effect: Int = KeySlots.FLAG_KEEP,
   val eraseOther: Boolean = false,
   val statusBarOff: Boolean = false,
+  val vaultCopyOff: Boolean = false,
 )
 
 /**
@@ -41,7 +45,8 @@ data class RootState(
  *
  * - `N_chat.db`, `N_agent.db`: the core's encrypted database set (with `-wal`, `-shm`, `-journal` while open),
  * - `N_settings.bin`: the sealed [RootState],
- * - `N/app_files`, `N/temp_files`: the core's files directories.
+ * - `N/app_files`, `N/temp_files`: the core's files directories,
+ * - `N/vault`: the root's Vault ([VaultStore]), the same shape in every root, used or unused.
  *
  * Root 0 is upstream's layout (`files`), so an existing profile stays where it is. Nothing here names
  * which root is in use or which was opened last. The caller never touches a root the core has open.
@@ -60,6 +65,15 @@ class ProfileRoots(
   fun recordFile(index: Int): File = File(dataDir, NAMES[index] + RECORD_SUFFIX)
 
   fun directories(index: Int): List<File> = DIRS.map { File(File(dataDir, NAMES[index]), it) }
+
+  /** The root's Vault folder (B29). */
+  fun vaultDir(index: Int): File = File(File(dataDir, NAMES[index]), VaultStore.DIR)
+
+  /** The core's directories and the shape of the Vault ([VaultStore.ensureShape]); nothing that exists is changed. */
+  private fun ensureDirectories(index: Int) {
+    directories(index).forEach { it.mkdirs() }
+    VaultStore.ensureShape(vaultDir(index), random)
+  }
 
   /** Every file of the root that can exist: the databases with their journals and backups, the record. */
   fun allFiles(index: Int): List<File> =
@@ -86,7 +100,7 @@ class ProfileRoots(
     if (databaseFiles(index).none { it.exists() }) return createUnused(index)
     val f = recordFile(index)
     if (!f.isFile || f.length() != RECORD_BYTES.toLong()) writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
-    directories(index).forEach { it.mkdirs() }
+    ensureDirectories(index)
     return isComplete(index)
   }
 
@@ -105,7 +119,7 @@ class ProfileRoots(
     delete(index)
     val ok = databases.create(prefix(index), databases.randomKey(), null)
     writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
-    directories(index).forEach { it.mkdirs() }
+    ensureDirectories(index)
     return ok && isComplete(index)
   }
 
@@ -117,14 +131,15 @@ class ProfileRoots(
       return false
     }
     writeState(index, key, RootState())
-    directories(index).forEach { it.mkdirs() }
+    ensureDirectories(index)
     return isComplete(index)
   }
 
-  /** Deletes the database files, the record and the directories of the root (with their content). */
+  /** Deletes the database files, the record, the directories and the Vault of the root (with their content). */
   fun delete(index: Int) {
     allFiles(index).forEach { it.delete() }
     directories(index).forEach { it.deleteRecursively() }
+    vaultDir(index).deleteRecursively()
     // The root's own directory goes when it is empty (root 0 shares it with upstream's other files)
     File(dataDir, NAMES[index]).let { if (it.isDirectory && it.list()?.isEmpty() == true) it.delete() }
   }
@@ -132,8 +147,9 @@ class ProfileRoots(
   /**
    * Upstream's delete of the database, for root [index] (the root in use, its store closed): the
    * database files with their journals and backups go and the root's directories are emptied. The
-   * root's record (the lock's state of the root, which follows the key of the next database) and every
-   * file of the other root and of upstream's shared directories stay.
+   * Vault goes with the profile (its key came from the deleted database's key) and an empty shape takes
+   * its place. The root's record (the lock's state of the root, which follows the key of the next
+   * database) and every file of the other root and of upstream's shared directories stay.
    */
   fun deleteDatabase(index: Int) {
     databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } }.forEach { it.delete() }
@@ -141,6 +157,8 @@ class ProfileRoots(
       it.deleteRecursively()
       it.mkdirs()
     }
+    vaultDir(index).deleteRecursively()
+    VaultStore.ensureShape(vaultDir(index), random)
   }
 
   /** The state of the root, or null if [key] does not open its record. */
@@ -150,7 +168,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -163,6 +181,7 @@ class ProfileRoots(
     plain[2] = state.effect.toByte()
     plain[3] = if (state.eraseOther) 1 else 0
     plain[4] = if (state.statusBarOff) 1 else 0
+    plain[5] = if (state.vaultCopyOff) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }

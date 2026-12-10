@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Base64
 import chat.simplex.app.model.NtfManager
+import chat.simplex.app.vault.Vault
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.model.Profile
 import chat.simplex.common.model.clear
@@ -134,8 +135,12 @@ object Roots {
   fun install(context: Context) {
     appContext = context.applicationContext
     layout = ProfileRoots(appContext.dataDir, CoreRootDatabases)
-    // Upstream's delete of the database (settings, self-destruct, import) removes only the root in use
-    SimpleGoRootStorage.deleteOpenRoot = { layout.deleteDatabase(current) }
+    Vault.install(layout)
+    // Upstream's delete of the database (settings, self-destruct, import) removes only the root in use, its Vault closed first
+    SimpleGoRootStorage.deleteOpenRoot = {
+      Vault.close()
+      layout.deleteDatabase(current)
+    }
   }
 
   fun isInstalled(): Boolean = ::layout.isInitialized
@@ -214,8 +219,9 @@ object Roots {
     CopyTag.clear(appContext)
   }
 
-  /** Stops the core and closes its store, after a start in progress; true if nothing is open afterwards. */
+  /** Closes the Vault, stops the core and closes its store, after a start in progress; true if nothing is open afterwards. */
   fun stopCoreAndCloseStore(): Boolean = try {
+    Vault.close()
     runBlocking {
       var waited = 0
       while (chatModel.ctrlInitInProgress.value && waited < 30_000) {
@@ -258,12 +264,14 @@ object Roots {
   }
 
   /**
-   * After root [root] opened with [key], on a worker thread: the root gets its record if it has none,
-   * a pending erase of the other root is finished, otherwise the other root is made present (an unused
-   * root where there is none, for example after the update to two roots).
+   * After root [root] opened with [key], on a worker thread: the root's Vault opens, the root gets its
+   * record if it has none, a pending erase of the other root is finished, otherwise the other root is
+   * made present (an unused root where there is none, for example after the update to two roots; the
+   * Vault shape of both roots is made at the same moment).
    */
   fun afterOpen(root: Int, key: String) {
     maintenance.execute {
+      Vault.open(root, key)
       try {
         val t0 = SystemClock.elapsedRealtime()
         val outcome = RootMaintenance(layout, Unlock.slots).afterOpen(root, key) {

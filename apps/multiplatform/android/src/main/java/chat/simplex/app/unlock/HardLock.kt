@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import chat.simplex.app.MessagesFetcherWorker
 import chat.simplex.app.SimplexApp
 import chat.simplex.app.SimplexService
+import chat.simplex.app.vault.Vault
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.platform.chatCloseStore
 import chat.simplex.common.platform.chatModel
@@ -204,6 +205,8 @@ object HardLock {
 
     override fun stopCoreAndCloseStore(): Boolean {
       return try {
+        // The Vault's keys go with the store
+        Vault.close()
         runBlocking {
           var waited = 0
           while (chatModel.ctrlInitInProgress.value && waited < 30_000) {

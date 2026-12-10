@@ -22,6 +22,7 @@ import chat.simplex.app.setup.SetupCode
 import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.setup.SetupSession
 import chat.simplex.app.setup.SetupSession.CalculatorStep
+import chat.simplex.app.vault.Vault
 import chat.simplex.common.model.ChatModel
 import chat.simplex.app.TAG
 import chat.simplex.common.platform.Log
@@ -332,6 +333,8 @@ object Unlock {
     val root = Roots.current
     val state = oldKey?.let { Roots.layout.readState(root, it) }
     store.databaseKeyChanged(newKey)
+    // The Vault's index follows the new key (its key is derived from the database key)
+    Vault.databaseKeyChanged(newKey)
     if (state != null) {
       try {
         Roots.layout.writeState(root, newKey, state)
