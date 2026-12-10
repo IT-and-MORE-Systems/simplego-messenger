@@ -30,6 +30,7 @@ import chat.simplex.common.ui.theme.SimpleGo
 import chat.simplex.common.ui.theme.simpleGoTextStyle
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
+import kotlinx.coroutines.delay
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -54,7 +55,36 @@ private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 @Composable
 fun SimpleGoConnectionBar(modifier: Modifier = Modifier, grow: Boolean = false, hidden: Boolean = false) {
   if (!SimpleGoConnectionStatus.enabled) return
-  val step = if (hidden) null else SimpleGoConnectionStatus.barStep.value
+  val raw = if (hidden) null else SimpleGoConnectionStatus.barStep.value
+  // A done step stays 1.5 s from the first frame that shows it: at the moment the app connects its
+  // main thread can be busy for a while, so that frame may come later than the step was set
+  val done = remember { DoneHold() }
+  val held = remember { mutableStateOf<SimpleGoConnStep?>(null) }
+  LaunchedEffect(raw, hidden) {
+    when {
+      raw?.kind == SimpleGoConnStepKind.DONE -> {
+        held.value = null
+        done.step = raw
+        done.shownAt = 0L
+        withFrameMillis { }
+        done.shownAt = System.currentTimeMillis()
+      }
+      raw == null && !hidden && done.step != null -> {
+        val left = if (done.shownAt == 0L) DONE_HOLD_MS else DONE_HOLD_MS - (System.currentTimeMillis() - done.shownAt)
+        if (left > 0) {
+          held.value = done.step
+          delay(left)
+        }
+        held.value = null
+        done.step = null
+      }
+      else -> {
+        held.value = null
+        done.step = null
+      }
+    }
+  }
+  val step = raw ?: held.value
   val last = remember { mutableStateOf(step) }
   LaunchedEffect(step) { if (step != null) last.value = step }
   val shown = remember { Animatable(0f) }
@@ -81,6 +111,13 @@ fun SimpleGoConnectionBar(modifier: Modifier = Modifier, grow: Boolean = false, 
       Crossfade(display, animationSpec = tween(180), label = "barStep") { s -> BarLine(s) }
     }
   }
+}
+
+private const val DONE_HOLD_MS = 1500L
+
+private class DoneHold {
+  var step: SimpleGoConnStep? = null
+  var shownAt = 0L
 }
 
 @Composable
