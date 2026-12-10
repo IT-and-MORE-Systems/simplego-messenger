@@ -349,4 +349,29 @@ class SimpleGoConnectionStepsTest {
     c.barSetting = true
     assertEquals(NETWORK_WAIT, c.barStep)
   }
+
+  @Test
+  fun aContactCardHasNothingToSubscribe() {
+    val card = Contact.sampleData.copy(activeConn = null)
+    assertFalse(SimpleGoConnSignals.subscribes(ChatInfo.Direct(card)))
+    assertFalse(SimpleGoConnSignals.subscribes(ChatInfo.Direct(Contact.sampleData.copy(activeConn = Connection.sampleData.copy(connStatus = ConnStatus.Prepared)))))
+    assertFalse(SimpleGoConnSignals.subscribes(ChatInfo.Local.sampleData))
+    assertTrue(SimpleGoConnSignals.subscribes(ChatInfo.Direct.sampleData))
+    assertTrue(SimpleGoConnSignals.subscribes(ChatInfo.ContactConnection.getSampleData()))
+    assertTrue(SimpleGoConnSignals.subscribes(ChatInfo.Group.sampleData))
+    assertFalse(SimpleGoConnSignals.subscribes(ChatInfo.Group(GroupInfo.sampleData.copy(membership = GroupMember.sampleData.copy(memberStatus = GroupMemberStatus.MemLeft)), groupChatScope = null)))
+  }
+
+  @Test
+  fun aProfileWithOnlyAContactCardIsConnectedWithoutSubscriptions() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(Relays(active = 0, pending = 0, hasSession = false, hasConnections = false))
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    assertEquals(RELAY_CONNECTED, c.step)
+    assertFalse(c.shouldPoll)
+    t += SimpleGoConnCollector.DONE_MS
+    c.tick()
+    assertNull(c.step)
+  }
 }

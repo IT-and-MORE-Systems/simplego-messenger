@@ -69,6 +69,18 @@ object SimpleGoConnSignals {
     }
   }
 
+  /**
+   * A chat whose connection the core subscribes at a relay: a contact with a connection, a pending
+   * contact, a group this profile is still a member of. A contact card (a contact that has only an
+   * address, no connection), a prepared contact and a note folder have nothing to subscribe.
+   */
+  fun subscribes(chat: ChatInfo): Boolean = when (chat) {
+    is ChatInfo.Direct -> chat.contact.activeConn?.connStatus.let { it != null && it !is ConnStatus.Prepared && it !is ConnStatus.Deleted }
+    is ChatInfo.ContactConnection -> chat.contactConnection.pccConnStatus.let { it !is ConnStatus.Prepared && it !is ConnStatus.Deleted }
+    is ChatInfo.Group -> chat.groupInfo.membership.memberCurrent
+    else -> false
+  }
+
   /** The problem step of an error of the core, if it is one of the design's. */
   fun errorStep(e: ChatError): SimpleGoConnStep? = when {
     e is ChatError.ChatErrorAgent && e.agentError is AgentErrorType.SMP && (e.agentError as AgentErrorType.SMP).smpErr is SMPErrorType.AUTH -> SimpleGoConnStep.INVITATION_INVALID
@@ -222,7 +234,7 @@ object SimpleGoConnectionStatus {
     apply(SimpleGoConnSignal.Relays(r.first.ssActive, r.first.ssPending, r.second, hasConnections()))
   }
 
-  /** The profile has connections to subscribe: contacts, pending contacts or groups. */
+  /** The profile has connections to subscribe; a profile with only a contact card has none. */
   private fun hasConnections(): Boolean =
-    chatModel.chats.value.any { it.chatInfo !is ChatInfo.Local && it.chatInfo !is ChatInfo.ContactRequest }
+    chatModel.chats.value.any { SimpleGoConnSignals.subscribes(it.chatInfo) }
 }
