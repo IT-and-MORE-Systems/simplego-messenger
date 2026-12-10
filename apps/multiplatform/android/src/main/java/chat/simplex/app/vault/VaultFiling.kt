@@ -31,7 +31,23 @@ object VaultFiling {
    */
   const val GROUPS_ON_THE_PHONE = false
 
-  /** The section by how the message was sent: a video sent as a plain file goes to Files. */
+  /**
+   * Where an attachment goes (Sascha 2026-12-10 19:46): a voice message stays a voice message; anything
+   * else goes by what the file really is, from its first bytes [head] (in memory), the extension only as
+   * a fallback: a picture or a video sent as a plain file goes to Photos or Videos, sound to Voice
+   * messages. Content that is recognised by neither goes by how it was sent.
+   */
+  fun place(kind: AttachmentKind, head: ByteArray, fileName: String): Pair<VaultSection, VaultItemType> {
+    if (kind == AttachmentKind.VOICE) return VaultSection.VOICE to VaultItemType.VOICE
+    return when (VaultContent.kind(head, fileName)) {
+      ContentKind.PICTURE -> VaultSection.PHOTOS to VaultItemType.PICTURE
+      ContentKind.VIDEO -> VaultSection.VIDEOS to VaultItemType.VIDEO
+      ContentKind.AUDIO -> VaultSection.VOICE to VaultItemType.VOICE
+      null -> section(kind) to itemType(kind)
+    }
+  }
+
+  /** The section by how the message was sent, when the content says nothing. */
   fun section(kind: AttachmentKind): VaultSection = when (kind) {
     AttachmentKind.PICTURE -> VaultSection.PHOTOS
     AttachmentKind.VIDEO -> VaultSection.VIDEOS
@@ -57,22 +73,23 @@ object VaultFiling {
   /**
    * Files [a] in [store] if the rules say so: the section by its kind, the folder of its contact (made
    * with the contact's name at that time if missing), one item marked when it came with a disappearing
-   * message. [size] and [open] give the content. Returns the item, or null with the decision why not.
+   * message. [size] and [open] give the content, [head] its first bytes ([place]). Returns the item, or
+   * null with the decision why not.
    */
-  fun file(store: VaultStore, a: ReceivedAttachment, switchOn: Boolean, size: Long, open: () -> InputStream): Pair<VaultItem?, Decision> {
+  fun file(store: VaultStore, a: ReceivedAttachment, switchOn: Boolean, size: Long, head: ByteArray, open: () -> InputStream): Pair<VaultItem?, Decision> {
     val decision = decide(a, switchOn, store.isAutoFiled(a.chatItemId))
     if (decision != Decision.FILE) return null to decision
-    val section = section(a.kind)
+    val (section, type) = place(a.kind, head, a.fileName)
     val folder = store.contactFolder(section, a.contactId!!, a.contactName)
     val item = open().use { source ->
-      store.add(section, folder.id, a.fileName.ifBlank { a.kind.name.lowercase() }, itemType(a.kind), size, a.receivedAt, a.contactId, a.chatItemId, a.disappearing, source, autoChatItemId = a.chatItemId)
+      store.add(section, folder.id, a.fileName.ifBlank { a.kind.name.lowercase() }, type, size, a.receivedAt, a.contactId, a.chatItemId, a.disappearing, source, autoChatItemId = a.chatItemId)
     }
     return item to (if (item == null) Decision.ALREADY_FILED else Decision.FILE)
   }
 
   /** Saving by hand into [folder] of [section]: always a new item, also if the attachment was filed before. */
-  fun save(store: VaultStore, a: ReceivedAttachment, section: VaultSection, folder: Long?, size: Long, open: () -> InputStream): VaultItem =
+  fun save(store: VaultStore, a: ReceivedAttachment, section: VaultSection, folder: Long?, size: Long, head: ByteArray, open: () -> InputStream): VaultItem =
     open().use { source ->
-      store.add(section, folder, a.fileName.ifBlank { a.kind.name.lowercase() }, itemType(a.kind), size, a.receivedAt, a.contactId, a.chatItemId, a.disappearing, source)!!
+      store.add(section, folder, a.fileName.ifBlank { a.kind.name.lowercase() }, place(a.kind, head, a.fileName).second, size, a.receivedAt, a.contactId, a.chatItemId, a.disappearing, source)!!
     }
 }

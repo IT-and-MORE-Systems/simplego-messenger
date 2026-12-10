@@ -302,10 +302,11 @@ class VaultStoreTest {
     ReceivedAttachment(chatItem, contact, "Anna", group, kind, "file.bin", 1000L, disappearing)
 
   private fun file(s: VaultStore, a: ReceivedAttachment, on: Boolean = true, content: ByteArray = bytes(100)) =
-    VaultFiling.file(s, a, on, content.size.toLong()) { ByteArrayInputStream(content) }
+    VaultFiling.file(s, a, on, content.size.toLong(), content.copyOf(minOf(content.size, VaultContent.HEAD_BYTES))) { ByteArrayInputStream(content) }
 
+  /** Random content and the name file.bin: neither content nor extension says anything, so it goes by how it was sent. */
   @Test
-  fun theSectionFollowsHowTheMessageWasSent() {
+  fun unrecognisedContentGoesByHowItWasSent() {
     assertEquals(VaultSection.PHOTOS, VaultFiling.section(AttachmentKind.PICTURE))
     assertEquals(VaultSection.VIDEOS, VaultFiling.section(AttachmentKind.VIDEO))
     assertEquals(VaultSection.VOICE, VaultFiling.section(AttachmentKind.VOICE))
@@ -374,7 +375,7 @@ class VaultStoreTest {
     val a = attachment(AttachmentKind.PICTURE)
     file(s, a, content = content)
     val own = s.mkdir(VaultSection.PHOTOS, null, "Mine")
-    val saved = VaultFiling.save(s, a, VaultSection.PHOTOS, own.id, content.size.toLong()) { ByteArrayInputStream(content) }
+    val saved = VaultFiling.save(s, a, VaultSection.PHOTOS, own.id, content.size.toLong(), content.copyOf(16)) { ByteArrayInputStream(content) }
     assertFalse(saved.auto)
     assertEquals(2, s.stats().items[VaultSection.PHOTOS])
     assertArrayEquals(content, s.readAll(saved.id))

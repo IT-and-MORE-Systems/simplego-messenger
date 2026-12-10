@@ -131,7 +131,7 @@ object Vault {
       return
     }
     try {
-      val (item, decision) = withContent(f) { size, source -> VaultFiling.file(s, a, autoFileOn, size, source) }
+      val (item, decision) = withContent(f) { size, head, source -> VaultFiling.file(s, a, autoFileOn, size, head, source) }
       if (item != null) LockLog.i("vault: filed ${a.kind.name.lowercase()} as item ${item.id}") else LockLog.i("vault: not filed: ${decision.name.lowercase()}")
     } catch (e: Exception) {
       LockLog.i("vault: filing failed: ${e.javaClass.simpleName}")
@@ -191,29 +191,53 @@ object Vault {
   }
 
   /**
-   * Gives [block] the size and a source of the content of [f]: a plain file is read as it is; a file
-   * that the core stored encrypted is decrypted by the core's own local decryption, in memory up to
-   * [IN_MEMORY_LIMIT], above it into a temporary file of the root that is deleted right afterwards.
+   * Gives [block] the size, the first bytes (for [VaultContent], in memory only, wiped afterwards) and a
+   * source of the content of [f]: a plain file is read as it is; a file that the core stored encrypted
+   * is decrypted by the core's own local decryption, in memory up to [IN_MEMORY_LIMIT], above it into a
+   * temporary file of the root that is deleted right afterwards.
    */
-  private fun <T> withContent(f: AttachmentFile, block: (Long, () -> InputStream) -> T): T {
+  private fun <T> withContent(f: AttachmentFile, block: (Long, ByteArray, () -> InputStream) -> T): T {
     val file = File(f.path)
     if (!file.isFile) throw VaultException("the received file is missing")
-    val args = f.cryptoArgs ?: return block(file.length()) { FileInputStream(file) }
+    val args = f.cryptoArgs ?: return withHead(file) { head -> block(file.length(), head) { FileInputStream(file) } }
     if (file.length() <= IN_MEMORY_LIMIT) {
       val bytes = readCryptoFile(f.path, args)
+      val head = bytes.copyOf(minOf(bytes.size, VaultContent.HEAD_BYTES))
       try {
-        return block(bytes.size.toLong()) { ByteArrayInputStream(bytes) }
+        return block(bytes.size.toLong(), head) { ByteArrayInputStream(bytes) }
       } finally {
         bytes.fill(0)
+        head.fill(0)
       }
     }
     f.tmpDir.mkdirs()
     val tmp = File(f.tmpDir, "vault_" + ByteArray(12).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) })
     try {
       decryptCryptoFile(f.path, args, tmp.path)
-      return block(tmp.length()) { FileInputStream(tmp) }
+      return withHead(tmp) { head -> block(tmp.length(), head) { FileInputStream(tmp) } }
     } finally {
       tmp.delete()
+    }
+  }
+
+  /** The first bytes of [file] in memory, wiped after [block]. */
+  private fun <T> withHead(file: File, block: (ByteArray) -> T): T {
+    val head = ByteArray(VaultContent.HEAD_BYTES)
+    val n = FileInputStream(file).use { input ->
+      var off = 0
+      while (off < head.size) {
+        val r = input.read(head, off, head.size - off)
+        if (r < 0) break
+        off += r
+      }
+      off
+    }
+    val used = head.copyOf(n)
+    try {
+      return block(used)
+    } finally {
+      head.fill(0)
+      used.fill(0)
     }
   }
 
@@ -250,7 +274,8 @@ object Vault {
 
   /** The section suggested for saving the attachment of [item] by hand. */
   fun suggestedSection(chat: ChatInfo, item: ChatItem): VaultSection? =
-    attachmentOf(chat, item, receivedOnly = false)?.let { VaultFiling.section(it.first.kind) }
+    // Without the bytes: the extension, else how it was sent ([save] decides by the content)
+    attachmentOf(chat, item, receivedOnly = false)?.let { VaultFiling.place(it.first.kind, ByteArray(0), it.first.fileName).first }
 
   /**
    * Saves the attachment of [item] in [chat] by hand into [folder] of [section] (null: the suggested
@@ -259,8 +284,10 @@ object Vault {
   fun save(chat: ChatInfo, item: ChatItem, section: VaultSection?, folder: Long?): VaultItem {
     val s = open()
     val (a, f) = attachmentOf(chat, item, receivedOnly = false) ?: throw VaultException("the attachment is not on this device")
-    val target = section ?: folder?.let { s.folder(it)?.section } ?: VaultFiling.section(a.kind)
-    return withContent(f) { size, source -> VaultFiling.save(s, a, target, folder, size, source) }
+    return withContent(f) { size, head, source ->
+      val target = section ?: folder?.let { s.folder(it)?.section } ?: VaultFiling.place(a.kind, head, a.fileName).first
+      VaultFiling.save(s, a, target, folder, size, head, source)
+    }
   }
 
   /** The switch "Copy attachments to the vault" of the open root ([session] null while locked: on, not settable). */
