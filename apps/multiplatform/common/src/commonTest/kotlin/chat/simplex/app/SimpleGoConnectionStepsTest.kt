@@ -146,6 +146,27 @@ class SimpleGoConnectionStepsTest {
   }
 
   @Test
+  fun withTorOnlyActiveSubscriptionsWinOverTheNetworkSignal() {
+    val c = collector()
+    c.on(TorOnly(on = true))
+    c.on(CoreStarted)
+    c.on(Tor(reachable = true))
+    // Android says the phone has no network of its own, but Tor works and the relays report subscriptions
+    c.on(Network(online = false, device = false))
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    assertTrue(c.shouldPoll)
+    c.on(connected)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase, "GO is not grey while the relays report active subscriptions")
+    assertNotEquals(NETWORK_WAIT, c.step)
+    // Without Tor only the app's network state counts as before
+    val d = collector()
+    d.on(CoreStarted)
+    d.on(connected)
+    d.on(Network(online = false, device = false))
+    assertEquals(SimpleGoConnPhase.OFFLINE, d.phase)
+  }
+
+  @Test
   fun eachTextOfTheBarStaysAtLeast600Ms() {
     val h = SimpleGoBarHold { t }
     assertNull(h.offer(CONTACT_CREATING))
@@ -223,12 +244,17 @@ class SimpleGoConnectionStepsTest {
     c.on(Tor(reachable = true))
     c.on(connected)
     assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
-    // Airplane mode inside Orbot's VPN: Android says online to the app, the phone has no network
+    // Airplane mode inside Orbot's VPN: Android says online to the app, the phone has no network.
+    // While the relays still report active subscriptions they win (B29); they are asked on
     t += 5_000
     c.on(Network(online = true, device = false))
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    assertTrue(c.shouldPoll, "with Tor only and no network of its own the relays decide")
+    // The subscriptions are gone: offline
+    c.on(Relays(active = 0, pending = 3, hasSession = false, hasConnections = true))
     assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
     assertEquals(NETWORK_WAIT, c.step)
-    assertFalse(c.shouldPoll, "nothing is asked without a network")
+    assertTrue(c.shouldPoll, "asked on, so that subscriptions that come back are seen")
     // The network is back: the relays are asked again
     t += 1_000
     c.on(Network(online = true, device = true))

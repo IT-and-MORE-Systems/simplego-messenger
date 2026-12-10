@@ -220,10 +220,11 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   /**
    * The relays are asked (subscriptions total, at most once a second, by the caller) only while the app
    * connects with a running core, or after a signal that their state may have changed; never once
-   * connected.
+   * connected. With Tor only and no network of the phone's own they are asked on, because then their
+   * active subscriptions decide whether the app is online (B29).
    */
   val shouldPoll: Boolean
-    get() = core == true && (relayCheck || phase == SimpleGoConnPhase.CONNECTING)
+    get() = core == true && (relayCheck || phase == SimpleGoConnPhase.CONNECTING || (torOnly && !deviceOnline))
 
   /** The next time something ends by itself, or null. */
   fun nextChange(): Long? {
@@ -235,8 +236,14 @@ class SimpleGoConnCollector(private val now: () -> Long) {
     return times.minOrNull()
   }
 
-  /** The network that counts: with Tor only the phone's own networks, else the app's state. */
-  private val online: Boolean get() = if (torOnly) deviceOnline else networkOnline
+  /**
+   * The network that counts: with Tor only the phone's own networks, else the app's state. With Tor
+   * only, active subscriptions at the relays win over the network signal (Sascha, B29): while the relays
+   * report them, the app is online whatever Android says about the network.
+   */
+  private val online: Boolean get() = if (torOnly) deviceOnline || relaysActive else networkOnline
+
+  private val relaysActive: Boolean get() = relays?.let { it.active > 0 } == true
 
   private fun networkChanged(was: Boolean) {
     // The relays are asked again once the network is back; what they said before it went is old
