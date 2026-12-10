@@ -28,7 +28,11 @@ import chat.simplex.app.servers.NetworkModeApply
 import chat.simplex.app.servers.NetworkModeStore
 import chat.simplex.app.support.SupportContact
 import chat.simplex.app.setup.SetupCommit
+import chat.simplex.app.unlock.ConnectionStatusSetting
+import chat.simplex.app.unlock.OpenRoot
+import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
+import chat.simplex.app.unlock.UnlockState
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
@@ -235,6 +239,17 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoCodeChange.openCalculator = { Unlock.startCodeChange() }
     // SimpleGo: the double tap on Start locks as leaving the app does
     SimpleGoLock.lockNow = { Unlock.lock() }
+    // SimpleGo: the connection status of GO and the status bar (B28), with the setting of the open root
+    val connectionStatus = {
+      ConnectionStatusSetting(Roots.layout) {
+        val root = Unlock.store.sessionRoot()
+        val key = Unlock.store.sessionKey()
+        if (UnlockState.isUnlocked && root != null && key != null) OpenRoot(root, key) else null
+      }
+    }
+    SimpleGoConnectionStatus.readBarSetting = { connectionStatus().isOn() }
+    SimpleGoConnectionStatus.writeBarSetting = { connectionStatus().set(it) }
+    SimpleGoConnectionStatus.enabled = true
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
         SimplexService.start()

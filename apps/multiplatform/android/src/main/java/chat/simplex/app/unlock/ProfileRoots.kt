@@ -25,8 +25,15 @@ interface RootDatabases {
  *
  * - [emergencySet]: an emergency calculation is set for this root, with [effect] (a slot flag).
  * - [eraseOther]: the other root is to be erased (set before the erase starts, cleared when it is done).
+ * - [statusBarOff]: the connection status bar is switched off for this root (B28; on by default, so a
+ *   record written before B28 reads as on).
  */
-data class RootState(val emergencySet: Boolean = false, val effect: Int = KeySlots.FLAG_KEEP, val eraseOther: Boolean = false)
+data class RootState(
+  val emergencySet: Boolean = false,
+  val effect: Int = KeySlots.FLAG_KEEP,
+  val eraseOther: Boolean = false,
+  val statusBarOff: Boolean = false,
+)
 
 /**
  * The two storage roots of the messenger in the app's data directory. Root X is what slot X opens.
@@ -143,7 +150,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -155,6 +162,7 @@ class ProfileRoots(
     plain[1] = if (state.emergencySet) 1 else 0
     plain[2] = state.effect.toByte()
     plain[3] = if (state.eraseOther) 1 else 0
+    plain[4] = if (state.statusBarOff) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
