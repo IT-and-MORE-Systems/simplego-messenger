@@ -20,7 +20,8 @@
  * point button taken from KeyMaps and updated in onResume(); outside setup mode the display below the
  * status bar, the main layout above the navigation bar and the history between both bars where
  * Android draws edge to edge; the base context and the default locale in the system language
- * (SystemLocale).
+ * (SystemLocale); the instant result is not shown for a formula the hook holds
+ * (FormulaHook.holdsInstantResult, in evaluateInstantIfNecessary()).
  */
 
 // TODO: Copy & more general paste in formula?  Note that this requires
@@ -814,6 +815,13 @@ public class Calculator extends Activity
     public void evaluateInstantIfNecessary() {
         if (mCurrentState == CalculatorState.INPUT
                 && mEvaluator.getExpr(Evaluator.MAIN_INDEX).hasInterestingOps()) {
+            final FormulaHook hook = FormulaHook.Registry.get();
+            if (hook != null && hook.holdsInstantResult(mainFormula(), formulaGroupingSeparator(),
+                    formulaDecimalSeparator())) {
+                // No result below the formula until the hook decides on "="
+                mResultText.clear();
+                return;
+            }
             mEvaluator.evaluateAndNotify(Evaluator.MAIN_INDEX, this, mResultText);
         }
     }

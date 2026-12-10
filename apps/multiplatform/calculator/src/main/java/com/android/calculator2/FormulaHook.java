@@ -31,6 +31,16 @@ public interface FormulaHook {
     void onFormulaChanged(String formula, char groupingSeparator, char decimalSeparator);
 
     /**
+     * True if the calculator must not show the instant result of {@code formula} below it while it
+     * is typed: the result then appears only after "=", when the hook lets it be evaluated. Asked
+     * after {@link #onFormulaChanged} for the same formula.
+     */
+    default boolean holdsInstantResult(String formula, char groupingSeparator,
+            char decimalSeparator) {
+        return false;
+    }
+
+    /**
      * "=" was pressed for a formula that the calculator would evaluate.
      * Return {@link #EVALUATE}, {@link #CONSUMED} or {@link #PENDING}. After PENDING the hook
      * calls at most one method of {@code callback}, on the UI thread; the calculator ignores
