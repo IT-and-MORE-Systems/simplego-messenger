@@ -3154,8 +3154,11 @@ object ChatController {
         }
       is CR.RcvFileStart ->
         chatItemSimpleUpdate(rhId, r.user, r.chatItem)
-      is CR.RcvFileComplete ->
+      is CR.RcvFileComplete -> {
         chatItemSimpleUpdate(rhId, r.user, r.chatItem)
+        // SimpleGo: the Android Vault files a copy of a received file (B29), only for this device's own core
+        if (rhId == null) SimpleGoCoreEvents.rcvFileComplete(r.chatItem)
+      }
       is CR.RcvFileSndCancelled -> {
         chatItemSimpleUpdate(rhId, r.user, r.chatItem)
         cleanupFile(r.chatItem)
