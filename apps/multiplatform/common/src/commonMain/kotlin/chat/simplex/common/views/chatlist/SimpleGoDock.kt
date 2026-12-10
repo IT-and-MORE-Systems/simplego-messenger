@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chat.simplex.common.model.SimpleGoConnPhase
+import chat.simplex.common.model.SimpleGoConnectionStatus
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -162,6 +164,8 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
     glint.animateTo(1f, tween(2400, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)))
   }
   val description = stringResource(MR.strings.sx_go_description)
+  // B28: the connection state on GO (heartbeat while connecting, grey offline)
+  val heartbeat = rememberGoHeartbeat(if (SimpleGoConnectionStatus.enabled) SimpleGoConnectionStatus.phase.value else SimpleGoConnPhase.CONNECTED)
   // The visible button
   Box(
     Modifier
@@ -170,16 +174,15 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
       .offset { IntOffset(with(density) { shift.dp.roundToPx() }, 0) }
       .size(width, GO_SIZE)
       .graphicsLayer { scaleX = scale; scaleY = scale }
-      .simpleGoGlow((22f + ext * 0.12f).dp, SimpleGo.Gold.copy(alpha = 0.3f), RoundedCornerShape(50))
-      .simpleGoDisc(RoundedCornerShape(50))
-      .border(2.5.dp, SimpleGo.Gold, RoundedCornerShape(50))
+      .goHeartbeatGround(heartbeat, RoundedCornerShape(50)) { stretch.value * 0.12f }
       .drawWithContent {
         drawContent()
+        drawGoRim(heartbeat, 2.5.dp.toPx())
         drawGlint(glint.value)
       },
     contentAlignment = Alignment.Center
   ) {
-    GoContent(ext, side, axis, dragDown, dragging)
+    GoContent(ext, side, axis, dragDown, dragging, heartbeat)
   }
   // The touch area: the circle at rest, fixed, so that the drag is measured against the screen
   // and not against the stretching button. A drag keeps going to it outside its bounds.
@@ -320,7 +323,7 @@ private fun erf(x: Float): Float {
  * stretched end (progress = (stretch - 36 dp) / 64 dp). Dragging down shows the search symbol.
  */
 @Composable
-private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Float, dragging: Boolean) {
+private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Float, dragging: Boolean, heartbeat: GoHeartbeat) {
   val density = LocalDensity.current
   val out = when {
     axis == GoAxis.Y -> (dragDown / 12f).coerceIn(0f, 1f)
@@ -337,7 +340,9 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
     shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.6f), Offset.Zero, with(density) { 10.dp.toPx() })
   )
 
-  // GO, optically centred (see the report for the measurement)
+  // GO, optically centred (see the report for the measurement); while connecting the pulse line
+  // takes its place (B28), offline it is grey
+  val grey = heartbeat.grey.value
   Text(
     "GO",
     Modifier
@@ -345,10 +350,10 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
         val move = with(density) { if (axis == GoAxis.Y) 0f else (-side * out * 34.dp.toPx()) }
         translationX = move
         translationY = if (axis == GoAxis.Y) with(density) { out * 18.dp.toPx() } else 0f
-        val s = 1f - 0.45f * out
+        val s = (1f - 0.45f * out) * heartbeat.wordScale
         scaleX = s
         scaleY = s
-        alpha = 1f - out
+        alpha = (1f - out) * heartbeat.wordAlpha
       }
       .then(if (out > 0f) Modifier.blur((out * 3f).dp) else Modifier),
     style = TextStyle(
@@ -356,11 +361,22 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
       fontSize = 22.sp,
       fontWeight = FontWeight.Bold,
       letterSpacing = 3.sp,
-      color = SimpleGo.GoldLight,
-      shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.75f), Offset.Zero, with(density) { 14.dp.toPx() })
+      color = lerp(SimpleGo.GoldLight, GoHeartbeat.OfflineWord, grey),
+      shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.75f * (1f - grey)), Offset.Zero, with(density) { 14.dp.toPx() })
     ),
     maxLines = 1
   )
+  // The pulse line, in the circle of the button; it leaves as GO does when the button is pushed
+  Canvas(
+    Modifier
+      .size(GO_SIZE)
+      .graphicsLayer {
+        translationX = with(density) { if (axis == GoAxis.Y) 0f else (-side * out * 34.dp.toPx()) }
+        alpha = 1f - out
+      }
+  ) {
+    drawGoPulseLine(size.minDimension * 0.97f, heartbeat.lineAlpha, heartbeat.traceOffset)
+  }
 
   // Right: "QR scannen" with the scan symbol, wiping in from the right end. The wipe clips with
   // GLOW_ROOM around the label, so that its glow is not cut off

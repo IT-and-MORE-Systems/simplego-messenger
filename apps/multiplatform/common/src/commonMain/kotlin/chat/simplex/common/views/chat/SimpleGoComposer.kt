@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.CryptoFile
+import chat.simplex.common.model.SimpleGoConnPhase
+import chat.simplex.common.model.SimpleGoConnectionStatus
+import chat.simplex.common.views.chatlist.drawGoRimOver
+import chat.simplex.common.views.chatlist.goHeartbeatGlow
+import chat.simplex.common.views.chatlist.rememberGoHeartbeat
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
@@ -897,6 +902,8 @@ private fun GoButton(
   snapHome: Boolean,
 ) {
   val d = LocalDensity.current
+  // B28: only the rim follows the connection state (heartbeat while connecting, grey offline)
+  val heartbeat = rememberGoHeartbeat(if (SimpleGoConnectionStatus.enabled) SimpleGoConnectionStatus.phase.value else SimpleGoConnPhase.CONNECTED)
   val knobX = remember { Animatable(0f) }
   val stretch = remember { Animatable(0f) }
   LaunchedEffect(knob, dragging, snapToEnd, snapHome) {
@@ -946,13 +953,16 @@ private fun GoButton(
       Modifier
         .matchParentSize()
         .graphicsLayer { val s = scale * pulse; scaleX = s; scaleY = s }
-        .then(if (inField) Modifier else Modifier.simpleGoGlow(glowRadius, GoColors.GoldB.copy(alpha = glowAlpha), pill))
+        .then(if (inField) Modifier else Modifier.goHeartbeatGlow(heartbeat, pill, glowRadius.value, GoColors.GoldB.copy(alpha = glowAlpha), follow = !recLike))
         .clip(pill)
         .drawBehind {
           drawRect(ringGradient(size))
           if (gold > 0f) drawRect(goldGradient(size), alpha = gold)
         }
-        .border(2.dp, rim, pill)
+        .drawWithContent {
+          drawContent()
+          drawGoRimOver(heartbeat, rim, 2.dp.toPx(), follow = !recLike && !armed)
+        }
     ) {
       GoSheen()
       // The label "GO", exactly centred in the 44 dp end cap; it leaves when GO stretches upward
