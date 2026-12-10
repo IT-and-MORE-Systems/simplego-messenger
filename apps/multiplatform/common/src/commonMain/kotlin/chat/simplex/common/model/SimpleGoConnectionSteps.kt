@@ -1,0 +1,245 @@
+package chat.simplex.common.model
+
+/** How the status bar marks a step (ConnSteps.dc.html): a gold dot, an amber dot, or a gold tick. */
+enum class SimpleGoConnStepKind { WORKING, PROBLEM, DONE }
+
+/**
+ * The steps of the connection status bar that a signal of the app stands behind (B28). The texts
+ * belong to the screen. [NETWORK_WAIT] and [TOR_CONNECTING] are the Android steps that take the place
+ * of the Phone's Wi-Fi steps. "Relay change failed" has no signal on Android and is not a step.
+ */
+enum class SimpleGoConnStep(val kind: SimpleGoConnStepKind) {
+  // Start
+  NETWORK_WAIT(SimpleGoConnStepKind.WORKING),
+  TOR_CONNECTING(SimpleGoConnStepKind.WORKING),
+  RELAY_CONNECTING(SimpleGoConnStepKind.WORKING),
+  SESSION_RESTORING(SimpleGoConnStepKind.WORKING),
+  RELAY_CONNECTED(SimpleGoConnStepKind.DONE),
+  // New contact
+  CONTACT_CREATING(SimpleGoConnStepKind.WORKING),
+  INVITATION_RECEIVED(SimpleGoConnStepKind.WORKING),
+  CONTACT_CONNECTING(SimpleGoConnStepKind.WORKING),
+  KEYS_EXCHANGING(SimpleGoConnStepKind.WORKING),
+  CONFIRMATION_SENDING(SimpleGoConnStepKind.WORKING),
+  CONTACT_WAITING(SimpleGoConnStepKind.WORKING),
+  CONTACT_CONNECTED(SimpleGoConnStepKind.DONE),
+  // Problems ("Contact is changing relay" is gold in the design: the contact works on it)
+  CONTACT_UNREACHABLE(SimpleGoConnStepKind.PROBLEM),
+  CONTACT_CHANGING_RELAY(SimpleGoConnStepKind.WORKING),
+  INVITATION_INVALID(SimpleGoConnStepKind.PROBLEM),
+  CONTACT_APP_OLD(SimpleGoConnStepKind.PROBLEM),
+  CONTACT_QUEUE_FULL(SimpleGoConnStepKind.PROBLEM);
+
+  companion object {
+    /** The steps of a new contact while it is being made; an error of the core during one of them is shown. */
+    val NEW_CONTACT_WORKING = setOf(CONTACT_CREATING, INVITATION_RECEIVED, CONTACT_CONNECTING, KEYS_EXCHANGING, CONFIRMATION_SENDING, CONTACT_WAITING)
+  }
+}
+
+/** What GO shows: the app as a whole connects, is connected, or has no network. */
+enum class SimpleGoConnPhase { CONNECTING, CONNECTED, OFFLINE }
+
+/** A signal of the app, in the words of the collector. */
+sealed class SimpleGoConnSignal {
+  /** Android's own network state (not the one reported to the core). */
+  data class Network(val online: Boolean) : SimpleGoConnSignal()
+
+  /** The network mode is "Nur Tor": Android's network state does not count, Tor (Orbot) decides. */
+  data class TorOnly(val on: Boolean) : SimpleGoConnSignal()
+
+  /** The Tor check of the security centre: Orbot's SOCKS port answers or not. */
+  data class Tor(val reachable: Boolean) : SimpleGoConnSignal()
+
+  /** ChatStarted or ChatRunning. */
+  object CoreStarted : SimpleGoConnSignal()
+
+  /** ChatStopped. */
+  object CoreStopped : SimpleGoConnSignal()
+
+  /**
+   * The answer to "subscriptions total" (AgentSubsTotal): [active] and [pending] subscriptions, whether
+   * a session to a relay is open, and whether the profile has connections at all (the chat list).
+   */
+  data class Relays(val active: Int, val pending: Int, val hasSession: Boolean, val hasConnections: Boolean) : SimpleGoConnSignal()
+
+  /** A subscription of a connection changed (a subscription status event of the core): ask again. */
+  object RelaysChanged : SimpleGoConnSignal()
+
+  /** A step of a contact: the newest wins. */
+  data class Contact(val step: SimpleGoConnStep) : SimpleGoConnSignal()
+
+  /** A step of a contact ended without a step of its own: it goes, if it is one of [steps]. */
+  data class ContactEnd(val steps: Set<SimpleGoConnStep>) : SimpleGoConnSignal()
+
+  /** An error of the core that is shown only while a new contact is being made. */
+  data class ContactError(val step: SimpleGoConnStep) : SimpleGoConnSignal()
+}
+
+/**
+ * The connection status of B28: turns the signals of the app into the step the status bar shows and
+ * the phase GO shows. Plain logic without platform types; [now] gives the time in milliseconds.
+ *
+ * - The relay layer (network, Tor, core, relay sessions) gives a lasting step while the app connects,
+ *   and "Relay connected" for [DONE_MS] when it got there after a step was shown.
+ * - A contact step lasts until a newer one replaces it or it ends: done after [DONE_MS], a problem
+ *   after [PROBLEM_MS], a working step or a retry after [WORKING_MS] without a newer signal (the bar
+ *   then gives way; nothing is claimed).
+ * - The newest of the two is shown. With the setting off, the bar shows nothing; GO is unchanged.
+ *
+ * Not thread-safe: the caller keeps it on one thread.
+ */
+class SimpleGoConnCollector(private val now: () -> Long) {
+  private var torOnly = false
+  private var networkOnline = true
+  private var torReachable: Boolean? = null
+  private var core: Boolean? = null
+  private var relays: SimpleGoConnSignal.Relays? = null
+  private var relayCheck = false
+
+  private var relayStep: SimpleGoConnStep? = null
+  private var relayStepAt = 0L
+  private var relayDoneAt: Long? = null
+
+  private var event: SimpleGoConnStep? = null
+  private var eventAt = 0L
+
+  /** The setting "Connection status" of the open profile. */
+  var barSetting: Boolean = true
+
+  fun on(signal: SimpleGoConnSignal) {
+    when (signal) {
+      is SimpleGoConnSignal.Network -> {
+        if (signal.online && !networkOnline) relayCheck = true
+        // What the relays said before the network went is old once it is back
+        if (!signal.online && !torOnly) relays = null
+        networkOnline = signal.online
+      }
+      is SimpleGoConnSignal.TorOnly -> torOnly = signal.on
+      is SimpleGoConnSignal.Tor -> torReachable = signal.reachable
+      SimpleGoConnSignal.CoreStarted -> {
+        if (core != true) relays = null
+        core = true
+        relayCheck = true
+      }
+      SimpleGoConnSignal.CoreStopped -> {
+        core = false
+        relays = null
+        relayCheck = false
+      }
+      is SimpleGoConnSignal.Relays -> {
+        relays = signal
+        if (relaysConnected(signal)) relayCheck = false
+      }
+      SimpleGoConnSignal.RelaysChanged -> relayCheck = true
+      is SimpleGoConnSignal.Contact -> setEvent(signal.step)
+      is SimpleGoConnSignal.ContactEnd -> if (event in signal.steps) event = null
+      is SimpleGoConnSignal.ContactError -> if (event in SimpleGoConnStep.NEW_CONTACT_WORKING) setEvent(signal.step)
+    }
+    update()
+  }
+
+  /** Ends what has run its time; called at [nextChange]. */
+  fun tick() = update()
+
+  /** What GO shows. */
+  val phase: SimpleGoConnPhase
+    get() = when {
+      core == false -> SimpleGoConnPhase.OFFLINE
+      !torOnly && !networkOnline -> SimpleGoConnPhase.OFFLINE
+      core == null -> SimpleGoConnPhase.CONNECTING
+      torOnly && torReachable == false -> SimpleGoConnPhase.CONNECTING
+      relays?.let(::relaysConnected) == true -> SimpleGoConnPhase.CONNECTED
+      else -> SimpleGoConnPhase.CONNECTING
+    }
+
+  /** The step to show, the newest one, whatever the setting says. */
+  val step: SimpleGoConnStep?
+    get() {
+      val t = now()
+      val relay = relayStep ?: relayDoneAt?.takeIf { t - it < DONE_MS }?.let { SimpleGoConnStep.RELAY_CONNECTED }
+      val relayAt = if (relayStep != null) relayStepAt else relayDoneAt ?: 0L
+      val ev = event?.takeIf { t < eventAt + lifetime(it) }
+      return when {
+        relay == null -> ev
+        ev == null -> relay
+        eventAt >= relayAt -> ev
+        else -> relay
+      }
+    }
+
+  /** The step the status bar shows: none with the setting off. */
+  val barStep: SimpleGoConnStep? get() = if (barSetting) step else null
+
+  /**
+   * The relays are asked (subscriptions total, at most once a second, by the caller) only while the app
+   * connects with a running core, or after a signal that their state may have changed; never once
+   * connected.
+   */
+  val shouldPoll: Boolean
+    get() = core == true && (relayCheck || phase == SimpleGoConnPhase.CONNECTING)
+
+  /** The next time something ends by itself, or null. */
+  fun nextChange(): Long? {
+    val t = now()
+    val times = listOfNotNull(
+      relayDoneAt?.plus(DONE_MS)?.takeIf { relayStep == null && it > t },
+      event?.let { eventAt + lifetime(it) }?.takeIf { it > t },
+    )
+    return times.minOrNull()
+  }
+
+  private fun setEvent(step: SimpleGoConnStep) {
+    event = step
+    eventAt = now()
+  }
+
+  private fun relaysConnected(r: SimpleGoConnSignal.Relays): Boolean {
+    val total = r.active + r.pending
+    return (r.hasSession && (r.active > 0 || total == 0)) || (total == 0 && !r.hasConnections)
+  }
+
+  private fun currentRelayStep(): SimpleGoConnStep? = when {
+    core == false -> null
+    !torOnly && !networkOnline -> SimpleGoConnStep.NETWORK_WAIT
+    core == null -> null
+    torOnly && torReachable == false -> SimpleGoConnStep.TOR_CONNECTING
+    relays?.let(::relaysConnected) == true -> null
+    relays?.hasSession == true -> SimpleGoConnStep.SESSION_RESTORING
+    else -> SimpleGoConnStep.RELAY_CONNECTING
+  }
+
+  private fun update() {
+    val t = now()
+    val next = currentRelayStep()
+    if (next != relayStep) {
+      if (next == null) {
+        // "Relay connected" only when it got there; not when the core stopped
+        relayDoneAt = if (relayStep != null && phase == SimpleGoConnPhase.CONNECTED) t else null
+      } else {
+        relayDoneAt = null
+        relayStepAt = t
+      }
+      relayStep = next
+    }
+    val ev = event
+    if (ev != null && t >= eventAt + lifetime(ev)) event = null
+  }
+
+  private fun lifetime(step: SimpleGoConnStep): Long = when {
+    step.kind == SimpleGoConnStepKind.DONE -> DONE_MS
+    step == SimpleGoConnStep.CONTACT_UNREACHABLE -> WORKING_MS
+    step.kind == SimpleGoConnStepKind.PROBLEM -> PROBLEM_MS
+    else -> WORKING_MS
+  }
+
+  companion object {
+    /** The tick stays 1.5 s, then the bar slides back (design). */
+    const val DONE_MS = 1500L
+
+    /** A problem that ends a new contact stays this long. */
+    const val PROBLEM_MS = 6000L
+
+    /** A working step or a retry without a newer signal gives way after this long. */
+    const val WORKING_MS = 60_000L
+  }
+}

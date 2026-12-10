@@ -1,0 +1,321 @@
+package chat.simplex.app
+
+import chat.simplex.common.model.*
+import chat.simplex.common.model.SimpleGoConnSignal.*
+import chat.simplex.common.model.SimpleGoConnStep.*
+import kotlin.test.*
+
+/** The collector of the connection status (B28): signal to step, newest wins, GO's phase, polling, the setting. */
+class SimpleGoConnectionStepsTest {
+  private var t = 1_000L
+  private fun collector() = SimpleGoConnCollector { t }
+
+  private val connected = Relays(active = 3, pending = 0, hasSession = true, hasConnections = true)
+  private val noSession = Relays(active = 0, pending = 3, hasSession = false, hasConnections = true)
+  private val restoring = Relays(active = 0, pending = 3, hasSession = true, hasConnections = true)
+
+  @Test
+  fun beforeTheCoreStartsGoConnectsAndTheBarIsEmpty() {
+    val c = collector()
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    assertNull(c.step)
+    assertFalse(c.shouldPoll, "nothing to ask without a running core")
+  }
+
+  @Test
+  fun theStartGoesThroughRelaySessionAndConnected() {
+    val c = collector()
+    c.on(CoreStarted)
+    assertEquals(RELAY_CONNECTING, c.step)
+    assertTrue(c.shouldPoll)
+    c.on(noSession)
+    assertEquals(RELAY_CONNECTING, c.step)
+    c.on(restoring)
+    assertEquals(SESSION_RESTORING, c.step)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    c.on(connected)
+    assertEquals(RELAY_CONNECTED, c.step)
+    assertEquals(SimpleGoConnStepKind.DONE, c.step?.kind)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+  }
+
+  @Test
+  fun doneStaysOneAndAHalfSecondsThenIdle() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    assertEquals(t + SimpleGoConnCollector.DONE_MS, c.nextChange())
+    t += SimpleGoConnCollector.DONE_MS - 1
+    c.tick()
+    assertEquals(RELAY_CONNECTED, c.step)
+    t += 1
+    c.tick()
+    assertNull(c.step)
+    assertNull(c.nextChange())
+  }
+
+  @Test
+  fun pollingStopsWhenConnected() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(noSession)
+    assertTrue(c.shouldPoll)
+    c.on(connected)
+    assertFalse(c.shouldPoll)
+    // A subscription changed: one more question, which stops again when it says connected
+    c.on(RelaysChanged)
+    assertTrue(c.shouldPoll)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase, "a question alone does not make GO connect")
+    c.on(connected)
+    assertFalse(c.shouldPoll)
+  }
+
+  @Test
+  fun aLostRelayIsAReconnect() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    t += 5_000
+    c.on(RelaysChanged)
+    c.on(restoring)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    assertEquals(SESSION_RESTORING, c.step)
+    assertTrue(c.shouldPoll)
+    c.on(connected)
+    assertEquals(RELAY_CONNECTED, c.step)
+  }
+
+  @Test
+  fun aProfileWithoutConnectionsIsConnectedWithoutASession() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(Relays(active = 0, pending = 0, hasSession = false, hasConnections = false))
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    assertFalse(c.shouldPoll)
+    // With connections and nothing subscribed yet it is not connected
+    val d = collector()
+    d.on(CoreStarted)
+    d.on(Relays(active = 0, pending = 0, hasSession = false, hasConnections = true))
+    assertEquals(SimpleGoConnPhase.CONNECTING, d.phase)
+    assertEquals(RELAY_CONNECTING, d.step)
+  }
+
+  @Test
+  fun withoutNetworkGoIsOfflineAndTheBarWaitsForTheNetwork() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    t += 5_000
+    c.on(Network(online = false))
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    assertEquals(NETWORK_WAIT, c.step)
+    assertEquals(SimpleGoConnStepKind.WORKING, c.step?.kind)
+    assertFalse(c.shouldPoll, "nothing is asked without a network")
+    // The network is back: the relays are asked again
+    t += 1_000
+    c.on(Network(online = true))
+    assertTrue(c.shouldPoll)
+    c.on(noSession)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    assertEquals(RELAY_CONNECTING, c.step)
+    c.on(connected)
+    assertEquals(RELAY_CONNECTED, c.step)
+  }
+
+  @Test
+  fun withTorOnlyAndroidsNetworkStateDoesNotCountTorDecides() {
+    val c = collector()
+    c.on(TorOnly(on = true))
+    c.on(Network(online = false))
+    c.on(CoreStarted)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    assertEquals(RELAY_CONNECTING, c.step)
+    c.on(Tor(reachable = false))
+    assertEquals(TOR_CONNECTING, c.step)
+    assertTrue(c.shouldPoll)
+    c.on(Tor(reachable = true))
+    assertEquals(RELAY_CONNECTING, c.step)
+    c.on(connected)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    // Without Tor only, an unreachable Tor is not a step
+    val d = collector()
+    d.on(CoreStarted)
+    d.on(Tor(reachable = false))
+    assertEquals(RELAY_CONNECTING, d.step)
+  }
+
+  @Test
+  fun aStoppedCoreIsOfflineWithoutATick() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(noSession)
+    c.on(CoreStopped)
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    assertNull(c.step, "no text for a stopped core, and no tick")
+    assertFalse(c.shouldPoll)
+  }
+
+  @Test
+  fun eachContactSignalIsItsStep() {
+    for (step in SimpleGoConnStep.entries) {
+      val c = collector()
+      c.on(CoreStarted)
+      c.on(connected)
+      t += 10_000
+      c.tick()
+      c.on(SimpleGoConnSignal.Contact(step))
+      assertEquals(step, c.step, step.name)
+    }
+  }
+
+  @Test
+  fun theNewestWins() {
+    val c = collector()
+    c.on(CoreStarted)
+    t += 10
+    c.on(SimpleGoConnSignal.Contact(CONTACT_CONNECTING))
+    assertEquals(CONTACT_CONNECTING, c.step, "a contact step after the relay step")
+    t += 10
+    c.on(SimpleGoConnSignal.Contact(CONFIRMATION_SENDING))
+    assertEquals(CONFIRMATION_SENDING, c.step)
+    t += 10
+    c.on(Network(online = false))
+    assertEquals(NETWORK_WAIT, c.step, "a newer relay step")
+    t += 10
+    c.on(SimpleGoConnSignal.Contact(CONTACT_WAITING))
+    assertEquals(CONTACT_WAITING, c.step)
+  }
+
+  @Test
+  fun aContactDoneFallsBackToTheRelayStep() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(noSession)
+    t += 10
+    c.on(SimpleGoConnSignal.Contact(CONTACT_CONNECTED))
+    assertEquals(CONTACT_CONNECTED, c.step)
+    t += SimpleGoConnCollector.DONE_MS
+    c.tick()
+    assertEquals(RELAY_CONNECTING, c.step)
+  }
+
+  @Test
+  fun aNewContactGoesThroughItsStepsToConnected() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    t += 10_000
+    c.tick()
+    for (step in listOf(CONTACT_CONNECTING, CONFIRMATION_SENDING, CONTACT_WAITING, CONTACT_CONNECTED)) {
+      t += 100
+      c.on(SimpleGoConnSignal.Contact(step))
+      assertEquals(step, c.step)
+    }
+    t += SimpleGoConnCollector.DONE_MS
+    c.tick()
+    assertNull(c.step)
+  }
+
+  @Test
+  fun aStepEndsOnlyItself() {
+    val c = collector()
+    c.on(SimpleGoConnSignal.Contact(CONTACT_CREATING))
+    c.on(ContactEnd(setOf(CONTACT_CONNECTING)))
+    assertEquals(CONTACT_CREATING, c.step)
+    c.on(ContactEnd(setOf(CONTACT_CREATING)))
+    assertNull(c.step)
+  }
+
+  @Test
+  fun problemKinds() {
+    for (step in listOf(CONTACT_UNREACHABLE, INVITATION_INVALID, CONTACT_APP_OLD, CONTACT_QUEUE_FULL)) {
+      assertEquals(SimpleGoConnStepKind.PROBLEM, step.kind, step.name)
+    }
+    assertEquals(SimpleGoConnStepKind.WORKING, CONTACT_CHANGING_RELAY.kind, "gold in the design")
+    // A problem that ends a new contact stays its time; a retry stays until resolved or the working time
+    val c = collector()
+    c.on(SimpleGoConnSignal.Contact(INVITATION_INVALID))
+    t += SimpleGoConnCollector.PROBLEM_MS
+    c.tick()
+    assertNull(c.step)
+    c.on(SimpleGoConnSignal.Contact(CONTACT_UNREACHABLE))
+    t += SimpleGoConnCollector.PROBLEM_MS
+    c.tick()
+    assertEquals(CONTACT_UNREACHABLE, c.step)
+    c.on(ContactEnd(setOf(CONTACT_UNREACHABLE)))
+    assertNull(c.step)
+  }
+
+  @Test
+  fun anErrorOfTheCoreCountsOnlyWhileANewContactIsMade() {
+    val c = collector()
+    c.on(ContactError(INVITATION_INVALID))
+    assertNull(c.step, "an error with no new contact in progress is not shown")
+    c.on(SimpleGoConnSignal.Contact(CONFIRMATION_SENDING))
+    c.on(ContactError(INVITATION_INVALID))
+    assertEquals(INVITATION_INVALID, c.step)
+  }
+
+  @Test
+  fun aWorkingStepGivesWayAfterItsTime() {
+    val c = collector()
+    c.on(SimpleGoConnSignal.Contact(CONTACT_WAITING))
+    assertEquals(t + SimpleGoConnCollector.WORKING_MS, c.nextChange())
+    t += SimpleGoConnCollector.WORKING_MS
+    c.tick()
+    assertNull(c.step)
+  }
+
+  @Test
+  fun theCoreStartAndStopAreSignals() {
+    assertEquals(listOf<SimpleGoConnSignal>(CoreStarted), SimpleGoConnSignals.ofResponse(CC.StartChat(mainApp = true), API.Result(null, CR.ChatStarted())))
+    assertEquals(listOf<SimpleGoConnSignal>(CoreStarted), SimpleGoConnSignals.ofResponse(CC.StartChat(mainApp = true), API.Result(null, CR.ChatRunning())))
+    assertEquals(listOf<SimpleGoConnSignal>(CoreStopped), SimpleGoConnSignals.ofResponse(CC.ApiStopChat(), API.Result(null, CR.ChatStopped())))
+    assertTrue(SimpleGoConnSignals.ofResponse(CC.StartChat(mainApp = true), API.Error(null, ChatError.ChatErrorInvalidJSON(""))).isEmpty())
+  }
+
+  @Test
+  fun aNewLinkIsCreatingContactUntilTheLinkExists() {
+    val cmd = CC.APIAddContact(userId = 1, incognito = false)
+    assertEquals(listOf<SimpleGoConnSignal>(SimpleGoConnSignal.Contact(CONTACT_CREATING)), SimpleGoConnSignals.ofCommand(cmd))
+    assertEquals(listOf<SimpleGoConnSignal>(ContactEnd(setOf(CONTACT_CREATING))), SimpleGoConnSignals.ofResponse(cmd, API.Error(null, ChatError.ChatErrorInvalidJSON(""))))
+  }
+
+  @Test
+  fun theErrorsOfTheCoreAreTheDesignsProblems() {
+    fun agent(e: AgentErrorType) = ChatError.ChatErrorAgent(e)
+    assertEquals(INVITATION_INVALID, SimpleGoConnSignals.errorStep(agent(AgentErrorType.SMP("", SMPErrorType.AUTH()))))
+    assertEquals(CONTACT_QUEUE_FULL, SimpleGoConnSignals.errorStep(agent(AgentErrorType.SMP("", SMPErrorType.QUOTA()))))
+    assertEquals(CONTACT_APP_OLD, SimpleGoConnSignals.errorStep(agent(AgentErrorType.AGENT(SMPAgentError.A_VERSION))))
+    assertEquals(CONTACT_APP_OLD, SimpleGoConnSignals.errorStep(ChatError.ChatErrorChat(ChatErrorType.PeerChatVRangeIncompatible)))
+    assertNull(SimpleGoConnSignals.errorStep(agent(AgentErrorType.INACTIVE)))
+    // As an event, only as an error during a new contact
+    assertEquals(listOf<SimpleGoConnSignal>(ContactError(INVITATION_INVALID)), SimpleGoConnSignals.ofEvent(API.Error(null, agent(AgentErrorType.SMP("", SMPErrorType.AUTH())))))
+    // As the response to a connect, at once
+    assertEquals(
+      listOf<SimpleGoConnSignal>(SimpleGoConnSignal.Contact(INVITATION_INVALID)),
+      SimpleGoConnSignals.ofResponse(CC.APIConnect(1, false, CreatedConnLink("x", null)), API.Error(null, agent(AgentErrorType.SMP("", SMPErrorType.AUTH()))))
+    )
+  }
+
+  @Test
+  fun aSubscriptionEventAsksTheRelaysAgain() {
+    assertEquals(listOf<SimpleGoConnSignal>(RelaysChanged), SimpleGoConnSignals.ofEvent(API.Result(null, CR.SubscriptionStatusEvt(SubscriptionStatus.Pending, listOf()))))
+  }
+
+  @Test
+  fun withTheSettingOffTheBarIsEmptyAndGoStillShowsTheState() {
+    val c = collector()
+    c.barSetting = false
+    c.on(CoreStarted)
+    c.on(noSession)
+    assertEquals(RELAY_CONNECTING, c.step)
+    assertNull(c.barStep)
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    c.on(Network(online = false))
+    assertNull(c.barStep)
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    c.barSetting = true
+    assertEquals(NETWORK_WAIT, c.barStep)
+  }
+}

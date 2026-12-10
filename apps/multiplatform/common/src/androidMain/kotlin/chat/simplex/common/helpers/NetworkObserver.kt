@@ -4,6 +4,8 @@ import android.net.*
 import android.util.Log
 import androidx.core.content.getSystemService
 import chat.simplex.common.model.ChatModel.controller
+import chat.simplex.common.model.SimpleGoConnSignal
+import chat.simplex.common.model.SimpleGoConnectionStatus
 import chat.simplex.common.model.SimpleGoNetworkInfo
 import chat.simplex.common.model.SimpleGoSettingsHooks
 import chat.simplex.common.model.UserNetworkInfo
@@ -20,6 +22,7 @@ class NetworkObserver {
   // but since it will be online after switching to mobile, there is no need to inform backend about such temporary change.
   // But if it will not be online after some seconds, report it and apply required measures
   private var noNetworkJob = Job() as Job
+  private var statusNoNetworkJob = Job() as Job
   private val networkCallback = object: ConnectivityManager.NetworkCallback() {
     override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = networkCapabilitiesChanged(networkCapabilities)
     override fun onLost(network: Network) = networkLost()
@@ -81,6 +84,13 @@ class NetworkObserver {
     val reported = SimpleGoNetworkInfo.forCore(info, SimpleGoSettingsHooks.torOnly())
     if (reported != info) Log.i(TAG, "Network changed: reported to the core as $reported, network mode tor_required")
     noNetworkJob.cancel()
+    // SimpleGo: the connection status (B28) gets Android's own state, a loss after the same 3 s
+    statusNoNetworkJob.cancel()
+    if (info.online) SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = true))
+    else statusNoNetworkJob = withBGApi {
+      delay(3000)
+      SimpleGoConnectionStatus.signal(SimpleGoConnSignal.Network(online = false))
+    }
     if (reported.online) {
       withBGApi {
         if (controller.hasChatCtrl() && controller.apiSetNetworkInfo(reported)) {

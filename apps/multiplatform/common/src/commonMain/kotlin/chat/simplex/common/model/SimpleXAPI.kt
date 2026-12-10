@@ -853,6 +853,9 @@ object ChatController {
         chatModel.addTerminalItem(TerminalItem.cmd(rhId, cmd.obfuscated))
         Log.d(TAG, "sendCmd: ${cmd.cmdType}")
       }
+      // SimpleGo: the connection status (B28) follows the commands of the app's own core
+      val ownCore = rhId == null && otherCtrl == null
+      if (ownCore) SimpleGoConnectionStatus.command(cmd)
       val rStr = if (rhId == null) chatSendCmdRetry(ctrl, c, retryNum) else chatSendRemoteCmdRetry(ctrl, rhId.toInt(), c, retryNum)
       // coroutine was cancelled already, no need to process response (helps with apiListMembers - very heavy query in large groups)
       interruptIfCancelled()
@@ -864,6 +867,7 @@ object ChatController {
         }
         chatModel.addTerminalItem(TerminalItem.resp(rhId, r))
       }
+      if (ownCore) SimpleGoConnectionStatus.response(cmd, r)
       r
     }
   }
@@ -2719,6 +2723,8 @@ object ChatController {
     val rhId = msg.rhId
     fun active(user: UserLike): Boolean = activeUser(rhId, user)
     chatModel.addTerminalItem(TerminalItem.resp(rhId, msg))
+    // SimpleGo: the connection status (B28) follows the events of the core
+    SimpleGoConnectionStatus.event(msg)
     val r = msg.result
     when (r) {
       is CR.ContactDeletedByContact -> {
