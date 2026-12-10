@@ -7,7 +7,7 @@ package chat.simplex.app.vault
  *
  * Methods (a path is a section, then folder names or `#id`, separated by `/`, for example
  * `Photos/Anna` or `Files/#12`):
- * - `vault_list [path]`: without a path the five sections with their counts, else the folders and items there;
+ * - `vault_list [path]`: without a path the six sections with their counts, else the folders and items there;
  * - `vault_stats`: counts per section, sizes, the disappearing marks;
  * - `vault_mkdir <path>/<name>`: a new folder;
  * - `vault_mv`, `vault_cp` (extras `id`, `to`): move or copy a folder or item into the folder `to`;

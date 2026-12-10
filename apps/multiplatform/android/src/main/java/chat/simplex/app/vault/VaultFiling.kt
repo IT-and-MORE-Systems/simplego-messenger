@@ -34,15 +34,16 @@ object VaultFiling {
   /**
    * Where an attachment goes (Sascha 2026-12-10 19:46): a voice message stays a voice message; anything
    * else goes by what the file really is, from its first bytes [head] (in memory), the extension only as
-   * a fallback: a picture or a video sent as a plain file goes to Photos or Videos, sound to Voice
-   * messages. Content that is recognised by neither goes by how it was sent.
+   * a fallback: a picture or a video sent as a plain file goes to Photos or Videos, music and recordings
+   * sent as files to Audio (Sascha 2026-12-10 20:50). Content that is recognised by neither goes by how it
+   * was sent.
    */
   fun place(kind: AttachmentKind, head: ByteArray, fileName: String): Pair<VaultSection, VaultItemType> {
     if (kind == AttachmentKind.VOICE) return VaultSection.VOICE to VaultItemType.VOICE
     return when (VaultContent.kind(head, fileName)) {
       ContentKind.PICTURE -> VaultSection.PHOTOS to VaultItemType.PICTURE
       ContentKind.VIDEO -> VaultSection.VIDEOS to VaultItemType.VIDEO
-      ContentKind.AUDIO -> VaultSection.VOICE to VaultItemType.VOICE
+      ContentKind.AUDIO -> VaultSection.AUDIO to VaultItemType.AUDIO
       null -> section(kind) to itemType(kind)
     }
   }

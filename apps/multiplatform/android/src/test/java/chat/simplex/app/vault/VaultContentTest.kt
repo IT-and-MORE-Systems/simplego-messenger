@@ -83,7 +83,9 @@ class VaultContentTest {
   fun aPictureOrVideoSentAsAFileGoesToPhotosOrVideosAndAVoiceMessageStaysOne() {
     assertEquals(VaultSection.PHOTOS to VaultItemType.PICTURE, VaultFiling.place(AttachmentKind.FILE, jpeg, "scan.bin"))
     assertEquals(VaultSection.VIDEOS to VaultItemType.VIDEO, VaultFiling.place(AttachmentKind.FILE, mp4, "clip.dat"))
-    assertEquals(VaultSection.VOICE to VaultItemType.VOICE, VaultFiling.place(AttachmentKind.FILE, ogg, "sound.bin"))
+    // Music and recordings sent as files go to Audio (Sascha 2026-12-10 20:50), each audio type
+    for (h in listOf(ogg, mp3, m4a, wav)) assertEquals(VaultSection.AUDIO to VaultItemType.AUDIO, VaultFiling.place(AttachmentKind.FILE, h, "sound.bin"))
+    assertEquals(VaultSection.AUDIO to VaultItemType.AUDIO, VaultFiling.place(AttachmentKind.FILE, ByteArray(0), "song.mp3"))
     assertEquals(VaultSection.FILES to VaultItemType.FILE, VaultFiling.place(AttachmentKind.FILE, ByteArray(64) { 0x11 }, "data.bin"))
     // What was sent as a picture or video but is something else goes by its content
     assertEquals(VaultSection.VIDEOS to VaultItemType.VIDEO, VaultFiling.place(AttachmentKind.PICTURE, mp4, "x"))

@@ -6,13 +6,18 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 
-/** The five sections of the Vault (security concept 12.1), each with its own folder tree. */
+/**
+ * The six sections of the Vault (security concept 12.1, Audio added by Sascha 2026-12-10 20:50), each
+ * with its own folder tree. Voice messages hold only real voice messages; music and recordings sent as
+ * files go to Audio.
+ */
 enum class VaultSection(val code: Int, val label: String) {
   PHOTOS(0, "Photos"),
   VIDEOS(1, "Videos"),
   NOTES(2, "Notes"),
   FILES(3, "Files"),
-  VOICE(4, "Voice messages");
+  VOICE(4, "Voice messages"),
+  AUDIO(5, "Audio");
 
   companion object {
     fun of(code: Int): VaultSection? = values().firstOrNull { it.code == code }
@@ -25,7 +30,7 @@ enum class VaultSection(val code: Int, val label: String) {
 
 /** What an item holds. */
 enum class VaultItemType(val code: Int) {
-  PICTURE(0), VIDEO(1), VOICE(2), FILE(3), NOTE(4);
+  PICTURE(0), VIDEO(1), VOICE(2), FILE(3), NOTE(4), AUDIO(5);
 
   companion object {
     fun of(code: Int): VaultItemType? = values().firstOrNull { it.code == code }
