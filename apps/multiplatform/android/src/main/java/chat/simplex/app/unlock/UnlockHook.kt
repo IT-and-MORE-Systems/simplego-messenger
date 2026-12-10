@@ -36,9 +36,15 @@ import java.util.concurrent.Future
  *   "=" goes to the code change and never shows a result; no unlock check runs then.
  *
  * Argon2id takes a noticeable time, so the check starts on one worker thread as soon as the
- * formula has the form of a code. Nothing waits on the main thread: "=" uses the result if it
- * is ready, otherwise it leaves the formula on screen and the result decides when it arrives.
- * Only the latest formula counts; results of older formulas are ignored.
+ * formula has the form of a code. Nothing waits on the main thread: "=" leaves the formula on
+ * screen and the result decides when it arrives. Only the latest formula counts; results of older
+ * formulas are ignored.
+ *
+ * A candidate for the unlock store (the unlock or the emergency calculation, B29 by Sascha
+ * 2026-12-10 20:50) shows no instant result while it is typed ([holdsInstantResult]), and its "="
+ * is decided by [ResultHold]: the messenger opens, or the result of a wrong candidate appears, after
+ * the same hold for both, with no result frame and no other sign before it. Every other formula
+ * shows its result at once, as before.
  * All methods except the worker task run on the main thread.
  */
 class UnlockHook(
@@ -63,6 +69,8 @@ class UnlockHook(
   private var running: Future<*>? = null
   private var result: Boolean? = null
   private var pending: Pending? = null
+  private val hold = ResultHold()
+  private val decide = Runnable { decideHeld() }
 
   private class Pending(val activity: WeakReference<Activity>, val callback: FormulaHook.EqualsCallback)
 
@@ -85,6 +93,12 @@ class UnlockHook(
     } else if (code != candidate || target !== candidateStore) {
       check(code, target)
     }
+  }
+
+  /** No instant result below a formula that could be the unlock or the emergency calculation. */
+  override fun holdsInstantResult(formula: String, groupingSeparator: Char, decimalSeparator: Char): Boolean {
+    val code = CalculatorCode.normalize(formula, groupingSeparator, decimalSeparator)
+    return target(code) === store
   }
 
   override fun onEquals(
@@ -113,6 +127,13 @@ class UnlockHook(
     val target = target(code) ?: return FormulaHook.EVALUATE
     if (target === store) Roots.equalsAt = android.os.SystemClock.elapsedRealtime()
     if (code != candidate || target !== candidateStore) check(code, target)
+    if (target === store) {
+      // Held: the decision comes after the same hold for a right and a wrong candidate
+      hold.equalsPressed(android.os.SystemClock.uptimeMillis())
+      pending = Pending(WeakReference(activity), callback)
+      scheduleHeld()
+      return FormulaHook.PENDING
+    }
     return when (result) {
       true -> {
         clear()
@@ -153,6 +174,8 @@ class UnlockHook(
   /** Drops a check in progress and a pending "=", for example when the messenger is locked. */
   fun clear() {
     generation++
+    main.removeCallbacks(decide)
+    hold.reset()
     running?.cancel(false)
     running = null
     candidate = null
@@ -184,6 +207,11 @@ class UnlockHook(
     if (gen != generation) return
     running = null
     result = ok
+    if (target === store) {
+      hold.checkDone(android.os.SystemClock.uptimeMillis())
+      scheduleHeld()
+      return
+    }
     val p = pending ?: return
     pending = null
     val activity = p.activity.get()
@@ -194,6 +222,31 @@ class UnlockHook(
       clear()
       p.callback.consume()
       onMatch(activity, target)
+    } else {
+      p.callback.evaluate()
+    }
+  }
+
+  /** Posts the decision of a held "=" for its time, once "=" was pressed and the check ended. */
+  private fun scheduleHeld() {
+    if (pending == null) return
+    val at = hold.decisionAt() ?: return
+    main.removeCallbacks(decide)
+    main.postAtTime(decide, at)
+  }
+
+  private fun decideHeld() {
+    val p = pending ?: return
+    val ok = result ?: return
+    pending = null
+    val activity = p.activity.get()
+    if (Roots.equalsAt != 0L) LockLog.i("calculator: decision ${android.os.SystemClock.elapsedRealtime() - Roots.equalsAt} ms after =")
+    val inFront = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    if (activity == null || activity.isFinishing || activity.isDestroyed || !inFront) return
+    if (ok) {
+      clear()
+      p.callback.consume()
+      onMatch(activity, store)
     } else {
       p.callback.evaluate()
     }
