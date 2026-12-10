@@ -108,4 +108,18 @@ class VaultContentTest {
     assertEquals("Anna", store.folder(item.folder!!)!!.name)
     assertEquals(0, store.stats().items[VaultSection.FILES])
   }
+
+  @Test
+  fun anMp3SentAsAFileLandsInAudioAndAVoiceMessageInVoiceMessages() {
+    val core = FakeCore()
+    val store = VaultStore.open(File(tmp.root, "vault"), VaultCrypto.vaultKey(fixtureKey("root-zero-key-for-the-tests")), SecureRandom(), core.crypto)
+    val song = mp3 + ByteArray(3000)
+    val (a, _) = VaultFiling.file(store, ReceivedAttachment(1L, 3L, "Anna", false, AttachmentKind.FILE, "song.bin", 1L, false), true, core.received(song))
+    assertEquals(VaultSection.AUDIO, a!!.section)
+    val voice = m4a + ByteArray(3000)
+    val (v, _) = VaultFiling.file(store, ReceivedAttachment(2L, 3L, "Anna", false, AttachmentKind.VOICE, "voice.m4a", 1L, false), true, core.received(voice))
+    assertEquals(VaultSection.VOICE, v!!.section)
+    assertEquals(1, store.stats().items[VaultSection.AUDIO])
+    assertEquals(1, store.stats().items[VaultSection.VOICE])
+  }
 }
