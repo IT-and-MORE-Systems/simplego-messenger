@@ -461,6 +461,16 @@ object Vault {
     roots, session, { false }, { it.contactsByName }, { st, on -> st.copy(contactsByName = on) },
   )
 
+  /** "Don't ask again" before sharing a chat file (B32): on means the question is not asked in this root. */
+  fun shareNoAskSetting(roots: ProfileRoots, session: () -> OpenRoot?) = RootSwitch(
+    roots, session, { false }, { it.shareNoAsk }, { st, on -> st.copy(shareNoAsk = on) },
+  )
+
+  /** "Don't ask again" before saving a chat file (B32). */
+  fun saveNoAskSetting(roots: ProfileRoots, session: () -> OpenRoot?) = RootSwitch(
+    roots, session, { false }, { it.saveNoAsk }, { st, on -> st.copy(saveNoAsk = on) },
+  )
+
   /** The switch "Copy attachments to the vault" of the open root ([session] null while locked: on, not settable). */
   class CopySetting(private val roots: ProfileRoots, private val session: () -> OpenRoot?) {
     fun isOn(): Boolean = synchronized(roots) {

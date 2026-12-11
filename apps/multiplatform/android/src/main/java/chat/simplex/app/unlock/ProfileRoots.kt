@@ -34,6 +34,8 @@ interface RootDatabases {
  *   record written before B30 reads as off).
  * - [contactsByName]: the chat list sorts contacts by name instead of by the last message (B30; off by
  *   default, so a record written before B30 sorts by the last message).
+ * - [shareNoAsk], [saveNoAsk]: the user ticked "Don't ask again" in the question before sharing or
+ *   saving a chat file (B32; off by default, so a record written before B32 asks).
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -43,6 +45,8 @@ data class RootState(
   val vaultCopyOff: Boolean = false,
   val metaCleanOn: Boolean = false,
   val contactsByName: Boolean = false,
+  val shareNoAsk: Boolean = false,
+  val saveNoAsk: Boolean = false,
 )
 
 /**
@@ -174,7 +178,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -190,6 +194,8 @@ class ProfileRoots(
     plain[5] = if (state.vaultCopyOff) 1 else 0
     plain[6] = if (state.metaCleanOn) 1 else 0
     plain[7] = if (state.contactsByName) 1 else 0
+    plain[8] = if (state.shareNoAsk) 1 else 0
+    plain[9] = if (state.saveNoAsk) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }

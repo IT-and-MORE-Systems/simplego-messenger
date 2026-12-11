@@ -279,6 +279,16 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoRootSwitches.readContactsByName = { Vault.contactsByNameSetting(Roots.layout, openRoot).isOn() }
     SimpleGoRootSwitches.writeContactsByName = { Vault.contactsByNameSetting(Roots.layout, openRoot).set(it) }
     SimpleGoRootSwitches.enabled = true
+    // SimpleGo (B32): the question before Share and Save, asked until "Don't ask again" in the open root
+    chat.simplex.common.simplego.SimpleGoFileExit.readAsk = { kind ->
+      val switch = if (kind == chat.simplex.common.simplego.SimpleGoFileExit.Kind.SHARE) Vault.shareNoAskSetting(Roots.layout, openRoot) else Vault.saveNoAskSetting(Roots.layout, openRoot)
+      !switch.isOn()
+    }
+    chat.simplex.common.simplego.SimpleGoFileExit.writeDontAsk = { kind ->
+      val switch = if (kind == chat.simplex.common.simplego.SimpleGoFileExit.Kind.SHARE) Vault.shareNoAskSetting(Roots.layout, openRoot) else Vault.saveNoAskSetting(Roots.layout, openRoot)
+      switch.set(true)
+    }
+    chat.simplex.common.simplego.SimpleGoFileExit.enabled = true
     Vault.onChanged = { SimpleGoVault.changed() }
     Vault.onClosed = {
       SimpleGoVault.closed()
@@ -286,6 +296,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
     }
     // SimpleGo (B30): the videos of a conversation play from their encrypted files, decrypted by ranges in memory
     chat.simplex.common.simplego.SimpleGoCryptoStreams.enabled = true
+    // SimpleGo (B32): the sender is told when a contact may not be able to fetch a file from our onion-only file servers
+    chat.simplex.common.simplego.SimpleGoFileReach.enabled = true
     SimpleGoVault.backend = VaultBackend
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
