@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,20 @@ import kotlin.math.roundToInt
 
 /** The boards that open over the main screen; the menu board is separate, it can stay open below them. */
 enum class GoBoard { NONE, SEARCH, SCAN, LINK, SECURITY, SETTINGS }
+
+/**
+ * B32: what a screen above hides from TalkBack. A covered screen stays composed (it is under the open
+ * conversation, under a Vault page, under a board that opens as a circle), but it is not in the
+ * accessibility tree: TalkBack reads the visible page only.
+ */
+object SimpleGoCovered {
+  /** True if the chat list, with the Vault home in its tab, lies under something. */
+  fun chatList(conversationOpen: Boolean, board: GoBoard, vaultPagesOpen: Boolean): Boolean =
+    conversationOpen || vaultPagesOpen || board == GoBoard.SEARCH || board == GoBoard.SCAN || board == GoBoard.LINK
+}
+
+/** Takes this content out of the accessibility tree while [covered]. */
+fun Modifier.simpleGoCovered(covered: Boolean): Modifier = if (covered) clearAndSetSemantics { } else this
 
 /**
  * SimpleGo: the main screen of the approved design (Main.dc.html) on Android. The chat list with
@@ -124,7 +139,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     // The chat list, and the pages of the Vault above its tab (B30)
     Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { listY.roundToPx() }) }) {
       if (listY > -height) {
-        SimpleGoChatList(listState, bottomInset)
+        val listCovered = SimpleGoCovered.chatList(conversationOpen, board.value, VaultNav.open.isNotEmpty())
+        Box(Modifier.fillMaxSize().simpleGoCovered(listCovered)) { SimpleGoChatList(listState, bottomInset) }
         SimpleGoVaultPages(bottomInset, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
       }
     }

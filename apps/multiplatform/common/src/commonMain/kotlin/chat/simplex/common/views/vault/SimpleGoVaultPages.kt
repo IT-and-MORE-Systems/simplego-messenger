@@ -47,6 +47,7 @@ import chat.simplex.common.simplego.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_HEIGHT
 import chat.simplex.common.views.chatlist.simpleGoBelowStatusBar
+import chat.simplex.common.views.chatlist.simpleGoCovered
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -151,10 +152,12 @@ fun SimpleGoVaultPages(bottomInset: Dp, enabled: Boolean) {
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
     val entries = VaultNav.entries.toList()
+    // A question over the pages covers them too
+    val questionOpen = VaultNav.dialog.value != null
     entries.forEachIndexed { i, e ->
       key(e.key) {
         val coveredBy = entries.drop(i + 1).any { !it.leaving.value }
-        VaultPushLayer(e, coveredBy, width) {
+        VaultPushLayer(e, coveredBy, coveredBy || questionOpen, width) {
           VaultPageContent(e.page, bottomInset)
         }
       }
@@ -171,7 +174,7 @@ fun SimpleGoVaultOverlays(bottomInset: Dp) {
 }
 
 @Composable
-private fun VaultPushLayer(e: VaultNav.Entry, covered: Boolean, width: Dp, content: @Composable () -> Unit) {
+private fun VaultPushLayer(e: VaultNav.Entry, covered: Boolean, hiddenFromReaders: Boolean, width: Dp, content: @Composable () -> Unit) {
   val enter = remember { Animatable(0f) }
   val cover = remember { Animatable(0f) }
   val leaving = e.leaving.value
@@ -195,7 +198,8 @@ private fun VaultPushLayer(e: VaultNav.Entry, covered: Boolean, width: Dp, conte
       // A page takes every touch: nothing below it reacts
       .pointerInput(Unit) { detectTapGestures { } }
   ) {
-    content()
+    // B32: a page with another page above it is not read by TalkBack
+    Box(Modifier.fillMaxSize().simpleGoCovered(hiddenFromReaders)) { content() }
     if (cover.value > 0f) Box(Modifier.matchParentSize().background(SimpleGo.Background.copy(alpha = 0.92f * cover.value)))
   }
 }
