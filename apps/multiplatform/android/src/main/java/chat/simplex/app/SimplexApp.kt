@@ -34,9 +34,12 @@ import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.app.unlock.UnlockState
 import chat.simplex.app.vault.Vault
+import chat.simplex.app.vault.VaultBackend
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
 import chat.simplex.common.simplego.SimpleGoCoreEvents
+import chat.simplex.common.simplego.SimpleGoRootSwitches
+import chat.simplex.common.simplego.SimpleGoVault
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
@@ -265,6 +268,20 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoVaultSetting.read = { vaultSetting().isOn() }
     SimpleGoVaultSetting.write = { vaultSetting().set(it) }
     SimpleGoVaultSetting.enabled = true
+    // SimpleGo: the Vault's screens (B30) and the two switches of the open root
+    val openRoot = {
+      val root = Unlock.store.sessionRoot()
+      val key = Unlock.store.sessionKey()
+      if (UnlockState.isUnlocked && root != null && key != null) OpenRoot(root, key) else null
+    }
+    SimpleGoRootSwitches.readMetaClean = { Vault.metaCleanSetting(Roots.layout, openRoot).isOn() }
+    SimpleGoRootSwitches.writeMetaClean = { Vault.metaCleanSetting(Roots.layout, openRoot).set(it) }
+    SimpleGoRootSwitches.readContactsByName = { Vault.contactsByNameSetting(Roots.layout, openRoot).isOn() }
+    SimpleGoRootSwitches.writeContactsByName = { Vault.contactsByNameSetting(Roots.layout, openRoot).set(it) }
+    SimpleGoRootSwitches.enabled = true
+    Vault.onChanged = { SimpleGoVault.changed() }
+    Vault.onClosed = { SimpleGoVault.closed() }
+    SimpleGoVault.backend = VaultBackend
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {
         SimplexService.start()
