@@ -70,6 +70,131 @@ class VaultStore private constructor(
 
   fun isAutoFiled(chatItemId: Long): Boolean = synchronized(this) { check(); chatItemId in index.autoFiled }
 
+  /** Every item (B30: the counts, the location card and "Recently added" of the Vault home). */
+  fun items(): List<VaultItem> = synchronized(this) { check(); index.items.toList() }
+
+  /** Every folder of [section] (B30: the folder picker). */
+  fun folders(section: VaultSection): List<VaultFolder> = synchronized(this) { check(); index.folders.filter { it.section == section } }
+
+  /** The items that are copies of chat item [chatItemId] (filed automatically or saved by hand), newest first. */
+  fun byChatItem(chatItemId: Long): List<VaultItem> = synchronized(this) {
+    check()
+    index.items.filter { it.chatItemId == chatItemId }.sortedByDescending { it.id }
+  }
+
+  /** The items in [folder] and every folder below it. */
+  fun countInside(folder: Long): Int = synchronized(this) {
+    check()
+    val ids = HashSet<Long>()
+    fun collectIds(id: Long) {
+      ids += id
+      index.folders.filter { it.parent == id }.forEach { collectIds(it.id) }
+    }
+    collectIds(folder)
+    index.items.count { it.folder in ids }
+  }
+
+  /** The view chosen for [section] ([VaultIndex.VIEW_GRID], [VaultIndex.VIEW_LIST]), or null for the section's default. */
+  fun view(section: VaultSection): Int? = synchronized(this) { check(); index.views[section] }
+
+  fun setView(section: VaultSection, view: Int) = synchronized(this) {
+    check()
+    val before = index.views[section]
+    if (before == view) return@synchronized
+    index.views[section] = view
+    commit { if (before == null) index.views.remove(section) else index.views[section] = before }
+  }
+
+  fun hasFlag(flag: Int): Boolean = synchronized(this) { check(); index.flags and flag != 0 }
+
+  fun setFlag(flag: Int) = synchronized(this) {
+    check()
+    val before = index.flags
+    if (before and flag != 0) return@synchronized
+    index.flags = before or flag
+    commit { index.flags = before }
+  }
+
+  /** Stores the metadata mark and the kinds found for item [id] (never the values). */
+  fun setMeta(id: Long, mark: Int, kinds: Int) = synchronized(this) {
+    check()
+    val i = index.item(id) ?: throw VaultException("no such item")
+    if (i.metaMark == mark && i.metaKinds == kinds) return@synchronized
+    val at = index.items.indexOf(i)
+    index.items[at] = i.copy(metaMark = mark, metaKinds = kinds)
+    commit { index.items[at] = i }
+  }
+
+  /**
+   * Moves item [id] into another section (the one-time move of documents, B30): into [folder] of
+   * [section] (null: its top), with [type]. Only for that step; the screens move within a section.
+   */
+  fun reassign(id: Long, section: VaultSection, folder: Long?, type: VaultItemType) = synchronized(this) {
+    check()
+    val i = index.item(id) ?: throw VaultException("no such item")
+    if (folder != null && index.folder(folder)?.section != section) throw VaultException("the folder is in another section")
+    val at = index.items.indexOf(i)
+    index.items[at] = VaultItem(
+      i.id, section, folder, i.name, type, i.size, i.receivedAt, i.contactId, i.chatItemId, i.disappearing, i.auto, i.blob,
+      i.fileKey, i.noncePrefix, i.format, i.dataLength, i.coreKey, i.coreNonce, i.metaMark, i.metaKinds,
+    )
+    commit { index.items[at] = i }
+  }
+
+  /**
+   * Replaces the content of item [id] with [content] (B30: a cleaned file): a new blob of the Vault's own
+   * format is written and synced, read back and compared, then the index takes it with [mark] and [kinds];
+   * the old blob is deleted afterwards. On any failure the item stays as it was.
+   */
+  fun replaceContent(id: Long, content: ByteArray, mark: Int, kinds: Int) = synchronized(this) {
+    check()
+    val old = index.item(id) ?: throw VaultException("no such item")
+    val (blob, key, prefix) = writeBlob(content.size.toLong(), ByteArrayInputStream(content))
+    val fresh = old.copy(size = content.size.toLong(), blob = blob, fileKey = key, noncePrefix = prefix, format = VaultBlobFormat.SEALED, metaMark = mark, metaKinds = kinds)
+    // Read back before the old one goes
+    val same = try {
+      openItemLocked(fresh).use { s ->
+        val buf = ByteArray(64 * 1024)
+        var pos = 0
+        var ok = true
+        while (ok) {
+          val n = s.read(buf)
+          if (n < 0) break
+          if (pos + n > content.size) ok = false
+          else for (k in 0 until n) if (buf[k] != content[pos + k]) { ok = false; break }
+          pos += n
+        }
+        buf.fill(0)
+        ok && pos == content.size
+      }
+    } catch (e: Exception) {
+      false
+    }
+    if (!same) {
+      File(blobs, blob).delete()
+      fresh.wipe()
+      throw VaultException("the new content could not be read back")
+    }
+    val at = index.items.indexOf(old)
+    index.items[at] = fresh
+    commit {
+      index.items[at] = old
+      File(blobs, blob).delete()
+    }
+    File(blobs, old.blob).delete()
+    old.wipe()
+  }
+
+  /** A seekable reader of an item in the Vault's own format (B30: a player reads it chunk by chunk); null for a core-encrypted item. */
+  fun sealedReader(id: Long): VaultCrypto.BlobReader? = synchronized(this) {
+    check()
+    val i = index.item(id) ?: throw VaultException("no such item")
+    if (i.format != VaultBlobFormat.SEALED) return@synchronized null
+    val f = File(blobs, i.blob)
+    if (!f.isFile) throw VaultException("the blob is missing")
+    VaultCrypto.BlobReader(f, i.fileKey, i.noncePrefix, i.size)
+  }
+
   fun stats(): VaultStats = synchronized(this) {
     check()
     VaultStats(
@@ -271,6 +396,8 @@ class VaultStore private constructor(
     disappearing: Boolean,
     source: InputStream,
     autoChatItemId: Long? = null,
+    metaMark: Int = VaultMark.UNKNOWN,
+    metaKinds: Int = 0,
   ): VaultItem? = synchronized(this) {
     check()
     if (autoChatItemId != null && autoChatItemId in index.autoFiled) return@synchronized null
@@ -279,7 +406,7 @@ class VaultStore private constructor(
       if (f.section != section) throw VaultException("the folder is in another section")
     }
     val (blob, key, prefix) = writeBlob(size, source)
-    val item = VaultItem(index.newId(), section, folder, cleanName(name), type, size, receivedAt, contactId, chatItemId, disappearing, autoChatItemId != null, blob, key, prefix)
+    val item = VaultItem(index.newId(), section, folder, cleanName(name), type, size, receivedAt, contactId, chatItemId, disappearing, autoChatItemId != null, blob, key, prefix, metaMark = metaMark, metaKinds = metaKinds)
     index.items += item
     if (autoChatItemId != null) index.autoFiled += autoChatItemId
     commit {
@@ -311,6 +438,8 @@ class VaultStore private constructor(
     coreKey: ByteArray,
     coreNonce: ByteArray,
     autoChatItemId: Long? = null,
+    metaMark: Int = VaultMark.UNKNOWN,
+    metaKinds: Int = 0,
   ): VaultItem? = synchronized(this) {
     check()
     if (autoChatItemId != null && autoChatItemId in index.autoFiled) return@synchronized null
@@ -350,7 +479,7 @@ class VaultStore private constructor(
     val item = VaultItem(
       index.newId(), section, folder, cleanName(name), type, size, receivedAt, contactId, chatItemId, disappearing,
       autoChatItemId != null, blob, ByteArray(VaultCrypto.KEY_BYTES), ByteArray(VaultCrypto.PREFIX_BYTES),
-      VaultBlobFormat.CORE, dataLength, coreKey.copyOf(), coreNonce.copyOf(),
+      VaultBlobFormat.CORE, dataLength, coreKey.copyOf(), coreNonce.copyOf(), metaMark, metaKinds,
     )
     index.items += item
     if (autoChatItemId != null) index.autoFiled += autoChatItemId

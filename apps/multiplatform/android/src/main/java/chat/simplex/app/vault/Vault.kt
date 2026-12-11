@@ -45,6 +45,24 @@ object Vault {
   var autoFileOn: Boolean = true
     private set
 
+  /** "Remove metadata from received files" of the open root (B30, off by default), read when the Vault opened. */
+  @Volatile
+  var metaCleanOn: Boolean = false
+    private set
+
+  /** The result of the one-time move of documents from Files to Documents, once it ran for the open root. */
+  @Volatile
+  var lastDocumentsMove: DocumentsMove? = null
+    private set
+
+  /** Called when the content of the open Vault changed (filed, cleaned, moved), for the screens. */
+  @Volatile
+  var onChanged: (() -> Unit)? = null
+
+  /** Called when the Vault closed (hard lock, erase, a change of root): the screens forget where they were. */
+  @Volatile
+  var onClosed: (() -> Unit)? = null
+
   private val filing = Executors.newSingleThreadExecutor { r -> Thread(r, "vault").apply { isDaemon = true } }
   private val random = SecureRandom()
 
@@ -73,7 +91,13 @@ object Vault {
       try {
         store = VaultStore.open(roots.vaultDir(root), key, random) { path, k, n -> readCryptoFile(path, CryptoFileArgs(k, n)) }
         openRoot = root
-        autoFileOn = roots.readState(root, databaseKey)?.vaultCopyOff != true
+        val state = roots.readState(root, databaseKey)
+        autoFileOn = state?.vaultCopyOff != true
+        metaCleanOn = state?.metaCleanOn == true
+        lastDocumentsMove = null
+        // The one-time move of documents (B30) runs on the filing thread, before anything filed after it
+        store?.let { s -> filing.execute { moveDocuments(s) } }
+        onChanged?.invoke()
       } catch (e: Exception) {
         LockLog.i("vault: it could not be opened: ${e.javaClass.simpleName}")
       } finally {
@@ -92,6 +116,7 @@ object Vault {
       s
     }
     s?.close()
+    if (s != null) onClosed?.invoke()
   }
 
   /** The database key of the open root changed: the index is sealed under the new vault key. */
@@ -130,8 +155,11 @@ object Vault {
       return
     }
     try {
-      val (item, decision) = withReceivedFile(f) { VaultFiling.file(s, a, autoFileOn, it) }
-      if (item != null) LockLog.i("vault: filed ${a.kind.name.lowercase()} as item ${item.id}") else LockLog.i("vault: not filed: ${decision.name.lowercase()}")
+      val (item, decision) = withReceivedFile(f, clean = metaCleanOn) { VaultFiling.file(s, a, autoFileOn, it) }
+      if (item != null) {
+        LockLog.i("vault: filed ${a.kind.name.lowercase()} as item ${item.id}")
+        onChanged?.invoke()
+      } else LockLog.i("vault: not filed: ${decision.name.lowercase()}")
     } catch (e: Exception) {
       LockLog.i("vault: filing failed: ${e.javaClass.simpleName}")
     }
@@ -196,16 +224,26 @@ object Vault {
    * decryption of the first bytes alone) and only its first bytes are kept, the rest wiped at once; a
    * larger file goes by its extension, then by how it was sent. A file stored plain is marked so and not
    * filed. [block] gets the file; its key, nonce and first bytes are wiped afterwards.
+   *
+   * B30: the content in memory is also read for metadata (only the mark and the kinds are kept), and with
+   * [clean] the metadata is removed in memory; the cleaned content is then filed in the Vault's own format.
    */
-  private fun <T> withReceivedFile(f: AttachmentFile, block: (ReceivedFile) -> T): T {
+  private fun <T> withReceivedFile(f: AttachmentFile, clean: Boolean = false, block: (ReceivedFile) -> T): T {
     val file = File(f.path)
     if (!file.isFile) throw VaultException("the received file is missing")
     val args = f.cryptoArgs
     if (args == null) return block(ReceivedFile(false, file.length(), file.length(), ByteArray(0), ByteArray(0), ByteArray(0)) { FileInputStream(file) })
     val length = file.length()
+    var mark = VaultMark.UNKNOWN
+    var kinds = 0
+    var cleaned: ByteArray? = null
     val head = if (length <= SNIFF_LIMIT) {
       val bytes = readCryptoFile(f.path, args)
       try {
+        val report = VaultMeta.read(bytes)
+        mark = report.mark
+        kinds = report.kinds
+        if (clean && report.fields.isNotEmpty()) (VaultMeta.clean(bytes) as? CleanResult.Cleaned)?.let { cleaned = it.bytes }
         bytes.copyOf(minOf(bytes.size, VaultContent.HEAD_BYTES))
       } finally {
         bytes.fill(0)
@@ -215,11 +253,12 @@ object Vault {
     val nonce = args.fileNonce.toByteArray(Charsets.UTF_8)
     try {
       // The core's local encryption appends its 16-byte authentication tag
-      return block(ReceivedFile(true, maxOf(0L, length - CORE_TAG_BYTES), length, key, nonce, head) { FileInputStream(file) })
+      return block(ReceivedFile(true, maxOf(0L, length - CORE_TAG_BYTES), length, key, nonce, head, mark, kinds, cleaned) { FileInputStream(file) })
     } finally {
       head.fill(0)
       key.fill(0)
       nonce.fill(0)
+      cleaned?.fill(0)
     }
   }
 
@@ -266,8 +305,155 @@ object Vault {
   fun save(chat: ChatInfo, item: ChatItem, section: VaultSection?, folder: Long?): VaultItem {
     val s = open()
     val (a, f) = attachmentOf(chat, item, receivedOnly = false) ?: throw VaultException("the attachment is not on this device")
-    return withReceivedFile(f) { VaultFiling.save(s, a, section ?: folder?.let { id -> s.folder(id)?.section }, folder, it) }
+    val received = item.chatDir is CIDirection.DirectRcv || item.chatDir is CIDirection.GroupRcv
+    return withReceivedFile(f, clean = metaCleanOn && received) { VaultFiling.save(s, a, section ?: folder?.let { id -> s.folder(id)?.section }, folder, it) }
+      .also { onChanged?.invoke() }
   }
+
+  // B30: the screens
+
+  fun items(): List<VaultItem> = open().items()
+
+  fun folders(section: VaultSection): List<VaultFolder> = open().folders(section)
+
+  fun byChatItem(chatItemId: Long): List<VaultItem> = open().byChatItem(chatItemId)
+
+  fun countInside(folder: Long): Int = open().countInside(folder)
+
+  fun view(section: VaultSection): Int? = open().view(section)
+
+  fun setView(section: VaultSection, view: Int) = open().setView(section, view)
+
+  /** A seekable reader of an item in the Vault's own format (null for a core-encrypted one); close it when done. */
+  fun sealedReader(id: Long): VaultCrypto.BlobReader? = open().sealedReader(id)
+
+  /**
+   * The content of item [id] in memory (for a picture, a player, text, the metadata), up to
+   * [VaultMeta.LIMIT]; null if larger. The caller wipes it.
+   */
+  fun bytes(id: Long): ByteArray? {
+    val i = item(id) ?: throw VaultException("no such item")
+    if (i.size > VaultMeta.LIMIT) return null
+    return read(id).use { s ->
+      val out = ByteArray(i.size.toInt())
+      var pos = 0
+      while (pos < out.size) {
+        val n = s.read(out, pos, out.size - pos)
+        if (n < 0) break
+        pos += n
+      }
+      if (pos != out.size) {
+        out.fill(0)
+        throw VaultException("the item is shorter than its size")
+      }
+      out
+    }
+  }
+
+  /**
+   * The metadata of item [id], read in memory (B30): its mark and kinds are stored in the index, the
+   * values are returned for the screen only. Null if the item is too large to read in memory.
+   */
+  fun metadata(id: Long): MetaReport? {
+    val b = bytes(id) ?: return null
+    try {
+      val report = VaultMeta.read(b)
+      open().setMeta(id, report.mark, report.kinds)
+      return report
+    } finally {
+      b.fill(0)
+    }
+  }
+
+  enum class CleanOutcome { CLEANED, NOTHING, NOT_POSSIBLE }
+
+  /**
+   * Removes the metadata of item [id] (B30): in memory, the content unchanged byte for byte; the cleaned
+   * file replaces the item's blob (written in the Vault's own format, read back, then the old blob is
+   * deleted). A type that cannot be cleaned, or a file too large for memory, stays as it is.
+   */
+  fun clean(id: Long): CleanOutcome {
+    val b = bytes(id) ?: return CleanOutcome.NOT_POSSIBLE
+    try {
+      return when (val r = VaultMeta.clean(b)) {
+        is CleanResult.Cleaned -> try {
+          val after = VaultMeta.read(r.bytes)
+          open().replaceContent(id, r.bytes, after.mark, after.kinds)
+          CleanOutcome.CLEANED
+        } finally {
+          r.bytes.fill(0)
+        }
+        is CleanResult.NothingFound -> {
+          open().setMeta(id, VaultMark.CLEAN, 0)
+          CleanOutcome.NOTHING
+        }
+        is CleanResult.NotPossible -> {
+          val report = VaultMeta.read(b)
+          open().setMeta(id, report.mark, report.kinds)
+          CleanOutcome.NOT_POSSIBLE
+        }
+      }
+    } finally {
+      b.fill(0)
+      onChanged?.invoke()
+    }
+  }
+
+  /** The one-time move of documents (B30), on the filing thread; see [VaultFiling.moveDocuments]. */
+  private fun moveDocuments(s: VaultStore) {
+    try {
+      val m = VaultFiling.moveDocuments(s, SNIFF_LIMIT) ?: return
+      lastDocumentsMove = m
+      LockLog.i("vault: documents moved from Files: ${m.moved} of ${m.checked} checked, ${m.byName} by name")
+      if (m.moved > 0) onChanged?.invoke()
+    } catch (e: Exception) {
+      LockLog.i("vault: the move of documents failed: ${e.javaClass.simpleName}")
+    }
+  }
+
+  /** Waits for the filing thread and reports the move of documents of the open root (test entry). */
+  fun documentsMove(): DocumentsMove? {
+    awaitFiling()
+    return lastDocumentsMove
+  }
+
+  /**
+   * A switch kept in the open root's sealed record (B30: "Remove metadata from received files", "Contacts
+   * sorted by"). [session] null while locked: [locked] is returned and nothing can be set.
+   */
+  class RootSwitch(
+    private val roots: ProfileRoots,
+    private val session: () -> OpenRoot?,
+    private val locked: () -> Boolean,
+    private val get: (RootState) -> Boolean,
+    private val put: (RootState, Boolean) -> RootState,
+    private val applied: (Int, Boolean) -> Unit = { _, _ -> },
+  ) {
+    fun isOn(): Boolean = synchronized(roots) {
+      val s = session() ?: return locked()
+      get(roots.readState(s.index, s.databaseKey) ?: RootState())
+    }
+
+    /** True if the value was stored in the open root's record. */
+    fun set(on: Boolean): Boolean = synchronized(roots) {
+      val s = session() ?: return false
+      val state = roots.readState(s.index, s.databaseKey) ?: RootState()
+      roots.writeState(s.index, s.databaseKey, put(state, on))
+      applied(s.index, on)
+      true
+    }
+  }
+
+  /** "Remove metadata from received files" of the open root (B30, off by default). */
+  fun metaCleanSetting(roots: ProfileRoots, session: () -> OpenRoot?) = RootSwitch(
+    roots, session, { metaCleanOn }, { it.metaCleanOn }, { st, on -> st.copy(metaCleanOn = on) },
+    { root, on -> synchronized(lock) { if (openRoot == root) metaCleanOn = on } },
+  )
+
+  /** "Contacts sorted by": on is by name (B30, by the last message by default). */
+  fun contactsByNameSetting(roots: ProfileRoots, session: () -> OpenRoot?) = RootSwitch(
+    roots, session, { false }, { it.contactsByName }, { st, on -> st.copy(contactsByName = on) },
+  )
 
   /** The switch "Copy attachments to the vault" of the open root ([session] null while locked: on, not settable). */
   class CopySetting(private val roots: ProfileRoots, private val session: () -> OpenRoot?) {

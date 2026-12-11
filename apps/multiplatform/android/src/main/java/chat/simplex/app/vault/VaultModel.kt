@@ -7,9 +7,10 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /**
- * The six sections of the Vault (security concept 12.1, Audio added by Sascha 2026-12-10 20:50), each
- * with its own folder tree. Voice messages hold only real voice messages; music and recordings sent as
- * files go to Audio.
+ * The seven sections of the Vault (security concept 12.1, Audio added by Sascha 2026-12-10 20:50,
+ * Documents by Sascha 2026-12-11 00:14), each with its own folder tree. Voice messages hold only real
+ * voice messages; music and recordings sent as files go to Audio; PDF, Office, OpenDocument, EPUB, RTF
+ * and plain text go to Documents, everything else that is not a picture, video or sound to Files.
  */
 enum class VaultSection(val code: Int, val label: String) {
   PHOTOS(0, "Photos"),
@@ -17,7 +18,8 @@ enum class VaultSection(val code: Int, val label: String) {
   NOTES(2, "Notes"),
   FILES(3, "Files"),
   VOICE(4, "Voice messages"),
-  AUDIO(5, "Audio");
+  AUDIO(5, "Audio"),
+  DOCUMENTS(6, "Documents");
 
   companion object {
     fun of(code: Int): VaultSection? = values().firstOrNull { it.code == code }
@@ -30,7 +32,7 @@ enum class VaultSection(val code: Int, val label: String) {
 
 /** What an item holds. */
 enum class VaultItemType(val code: Int) {
-  PICTURE(0), VIDEO(1), VOICE(2), FILE(3), NOTE(4), AUDIO(5);
+  PICTURE(0), VIDEO(1), VOICE(2), FILE(3), NOTE(4), AUDIO(5), DOCUMENT(6);
 
   companion object {
     fun of(code: Int): VaultItemType? = values().firstOrNull { it.code == code }
@@ -73,7 +75,8 @@ object VaultBlobFormat {
  * An item: its metadata and the name of its blob with the blob's keys (which live only here, in the
  * encrypted index). [folder] null is the top of its section. [size] is the content's length; for a
  * [VaultBlobFormat.CORE] blob [dataLength] is the length of the core's encrypted file at the start of
- * the blob and [coreKey], [coreNonce] are its local encryption arguments (UTF-8).
+ * the blob and [coreKey], [coreNonce] are its local encryption arguments (UTF-8). [metaMark] is the
+ * metadata mark ([VaultMark]) and [metaKinds] the kinds found ([MetaKind] bits), never their values (B30).
  */
 class VaultItem(
   val id: Long,
@@ -96,6 +99,8 @@ class VaultItem(
   val dataLength: Long = size,
   val coreKey: ByteArray = ByteArray(0),
   val coreNonce: ByteArray = ByteArray(0),
+  val metaMark: Int = VaultMark.UNKNOWN,
+  val metaKinds: Int = 0,
 ) {
   fun copy(
     folder: Long? = this.folder,
@@ -110,7 +115,10 @@ class VaultItem(
     dataLength: Long = if (format == VaultBlobFormat.SEALED) size else this.dataLength,
     coreKey: ByteArray = if (format == VaultBlobFormat.SEALED) ByteArray(0) else this.coreKey.copyOf(),
     coreNonce: ByteArray = if (format == VaultBlobFormat.SEALED) ByteArray(0) else this.coreNonce.copyOf(),
-  ) = VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, disappearing, auto, blob, fileKey, noncePrefix, format, dataLength, coreKey, coreNonce)
+    section: VaultSection = this.section,
+    metaMark: Int = this.metaMark,
+    metaKinds: Int = this.metaKinds,
+  ) = VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, disappearing, auto, blob, fileKey, noncePrefix, format, dataLength, coreKey, coreNonce, metaMark, metaKinds)
 
   /** The length of the blob on disk. */
   val blobLength: Long
@@ -127,13 +135,17 @@ class VaultItem(
 /**
  * The content of the index: the sections, folders, items, the chat items that were filed
  * automatically (so a second event files nothing, also after the user deleted the item), and the next id.
- * Ids are shared by folders and items. Not thread-safe; the store keeps it under its lock.
+ * Ids are shared by folders and items. Since version 3 (B30) also [flags] (one-time steps done) and the
+ * view chosen per section ([views]: [VIEW_GRID] or [VIEW_LIST]; missing is the section's default). Not
+ * thread-safe; the store keeps it under its lock.
  */
 class VaultIndex(
   var nextId: Long = 1,
   val folders: MutableList<VaultFolder> = mutableListOf(),
   val items: MutableList<VaultItem> = mutableListOf(),
   val autoFiled: MutableSet<Long> = linkedSetOf(),
+  var flags: Int = 0,
+  val views: MutableMap<VaultSection, Int> = linkedMapOf(),
 ) {
   fun newId(): Long = nextId++
 
@@ -182,22 +194,39 @@ class VaultIndex(
         o.write(i.coreKey)
         o.writeShort(i.coreNonce.size)
         o.write(i.coreNonce)
+        o.writeByte(i.metaMark)
+        o.writeInt(i.metaKinds)
       }
       o.writeInt(autoFiled.size)
       autoFiled.forEach { o.writeLong(it) }
+      o.writeInt(flags)
+      o.writeByte(views.size)
+      views.forEach { (section, view) ->
+        o.writeByte(section.code)
+        o.writeByte(view)
+      }
     }
     return bytes.toByteArray()
   }
 
   companion object {
-    /** Version 2 (B29, 20:50) adds the blob format and the core's arguments; version 1 is still read. */
-    const val VERSION = 2
+    /**
+     * Version 2 (B29, 20:50) adds the blob format and the core's arguments; version 3 (B30) the metadata
+     * mark and kinds of each item, the flags and the views. Versions 1 and 2 are still read.
+     */
+    const val VERSION = 3
     private const val NONE = -1L
+
+    /** [flags]: the one-time move of documents from Files to Documents is done. */
+    const val FLAG_DOCUMENTS_MOVED = 1
+
+    const val VIEW_GRID = 1
+    const val VIEW_LIST = 2
 
     fun decode(bytes: ByteArray): VaultIndex {
       val i = DataInputStream(ByteArrayInputStream(bytes))
       val version = i.readUnsignedByte()
-      if (version != 1 && version != VERSION) throw IOException("unknown index version")
+      if (version !in 1..VERSION) throw IOException("unknown index version")
       val sections = i.readUnsignedByte()
       repeat(sections) { i.readUnsignedByte() }
       val index = VaultIndex(nextId = i.readLong())
@@ -231,10 +260,20 @@ class VaultIndex(
           val dataLength = i.readLong()
           val coreKey = ByteArray(i.readUnsignedShort()).also { i.readFully(it) }
           val coreNonce = ByteArray(i.readUnsignedShort()).also { i.readFully(it) }
-          index.items += VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, flags and 1 != 0, flags and 2 != 0, blob, key, prefix, format, dataLength, coreKey, coreNonce)
+          val mark = if (version >= 3) i.readUnsignedByte() else VaultMark.UNKNOWN
+          val kinds = if (version >= 3) i.readInt() else 0
+          index.items += VaultItem(id, section, folder, name, type, size, receivedAt, contactId, chatItemId, flags and 1 != 0, flags and 2 != 0, blob, key, prefix, format, dataLength, coreKey, coreNonce, mark, kinds)
         }
       }
       repeat(i.readInt()) { index.autoFiled += i.readLong() }
+      if (version >= 3) {
+        index.flags = i.readInt()
+        repeat(i.readUnsignedByte()) {
+          val section = VaultSection.of(i.readUnsignedByte())
+          val view = i.readUnsignedByte()
+          if (section != null) index.views[section] = view
+        }
+      }
       return index
     }
   }

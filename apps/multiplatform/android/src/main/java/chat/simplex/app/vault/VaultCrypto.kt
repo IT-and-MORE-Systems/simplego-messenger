@@ -1,10 +1,13 @@
 package chat.simplex.app.vault
 
 import chat.simplex.app.unlock.Hkdf
+import java.io.Closeable
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -233,6 +236,67 @@ object VaultCrypto {
       key.fill(0)
       prefix.fill(0)
       source.close()
+    }
+  }
+
+  /**
+   * Random access to the content of a blob (B30: a player seeks in a video or a sound): [readAt] decrypts
+   * only the chunk that holds a position, checks its tag (which binds its index and the last-chunk flag)
+   * and keeps that one chunk in memory. The blob's length is checked when it opens, so a cut blob is
+   * refused. Nothing is written anywhere.
+   */
+  class BlobReader(file: File, key: ByteArray, prefix: ByteArray, val size: Long) : Closeable {
+    private val raf = RandomAccessFile(file, "r")
+    private val key = key.copyOf()
+    private val prefix = prefix.copyOf()
+    private val chunks = paddedChunks(size)
+    private val cipher = Cipher.getInstance(TRANSFORMATION)
+    private val sealed = ByteArray(CHUNK_BYTES)
+    private val plain = ByteArray(CHUNK_PLAIN)
+    private var loaded = -1L
+
+    init {
+      if (raf.length() != chunks * CHUNK_BYTES) {
+        raf.close()
+        throw IOException("the blob has the wrong length")
+      }
+    }
+
+    private fun load(c: Long) {
+      raf.seek(c * CHUNK_BYTES)
+      raf.readFully(sealed)
+      try {
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BYTES * 8, chunkNonce(prefix, c, c == chunks - 1)))
+        cipher.updateAAD(BLOB_AD)
+        cipher.doFinal(sealed, 0, CHUNK_BYTES, plain, 0)
+      } catch (e: Exception) {
+        loaded = -1
+        plain.fill(0)
+        throw IOException("a chunk of the blob does not open")
+      }
+      loaded = c
+    }
+
+    /** Up to [len] bytes of the content from [position] into [buf]; -1 at the end. */
+    @Synchronized
+    fun readAt(position: Long, buf: ByteArray, off: Int, len: Int): Int {
+      if (position < 0 || position >= size) return -1
+      if (len == 0) return 0
+      val c = position / CHUNK_PLAIN
+      if (c != loaded) load(c)
+      val inChunk = (position % CHUNK_PLAIN).toInt()
+      val n = minOf(len.toLong(), (CHUNK_PLAIN - inChunk).toLong(), size - position).toInt()
+      System.arraycopy(plain, inChunk, buf, off, n)
+      return n
+    }
+
+    @Synchronized
+    override fun close() {
+      plain.fill(0)
+      key.fill(0)
+      prefix.fill(0)
+      loaded = -1
+      raf.close()
     }
   }
 }

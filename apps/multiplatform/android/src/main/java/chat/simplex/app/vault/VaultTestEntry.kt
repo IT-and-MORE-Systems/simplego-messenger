@@ -15,7 +15,12 @@ package chat.simplex.app.vault
  * - `vault_autofile on|off` (the switch of the open root, only while unlocked; without an argument it is read);
  * - `vault_save` (extras `contact`, `item`, `to`): saves the attachment of chat item `item` of the
  *   conversation with contact `contact` by hand into `to`;
- * - `vault_read <id>`: reads the item through the viewer's stream and reports the byte count.
+ * - `vault_read <id>`: reads the item through the viewer's stream and reports the byte count;
+ * - B30: `vault_meta <id>` reads the metadata in memory and reports the mark and the kinds (never a value);
+ *   `vault_clean <id>` removes it; `vault_hash <id>` reports the first 8 bytes of the SHA-256 of the
+ *   content parts and, for a picture, of the decoded pixels; `vault_docs` the one-time move of documents;
+ *   `vault_find <chat item id>` the items that are copies of that chat item; `vault_note <name>` (extra
+ *   `text`) writes a text note.
  *
  * Output: ids, sections, counts, sizes and the disappearing mark, and folder names (on the test phones
  * those of the lab contacts and the test's own folders); never the content, a key or a blob name.
@@ -75,6 +80,42 @@ class VaultTestEntry(
           val to = extras["to"]?.let { resolve(it) }
           "ok item ${save(contact, item, to?.first, to?.second).id}"
         }
+        "vault_meta" -> {
+          val id = arg?.toLongOrNull() ?: return "error: vault_meta needs an id"
+          val r = Vault.metadata(id) ?: return "error: too large"
+          "ok mark=${markName(r.mark)} kinds=${MetaKind.of(r.kinds).joinToString(",") { it.name.lowercase() }.ifEmpty { "none" }} " +
+            "fields=${r.fields.size} readable=${r.readable} cleanable=${r.cleanable} format=${r.format}"
+        }
+        "vault_clean" -> {
+          val id = arg?.toLongOrNull() ?: return "error: vault_clean needs an id"
+          val outcome = Vault.clean(id)
+          val i = Vault.item(id)
+          "ok ${outcome.name.lowercase()} mark=${markName(i?.metaMark ?: VaultMark.UNKNOWN)} size=${i?.size} format=${if (i?.format == VaultBlobFormat.CORE) "core" else "sealed"}"
+        }
+        "vault_hash" -> {
+          val id = arg?.toLongOrNull() ?: return "error: vault_hash needs an id"
+          val b = Vault.bytes(id) ?: return "error: too large"
+          try {
+            val content = VaultMeta.contentHash(b).copyOf(8).joinToString("") { "%02x".format(it) }
+            val pixels = pixelHash(b)
+            "ok content=$content" + (pixels?.let { " pixels=$it" } ?: "")
+          } finally {
+            b.fill(0)
+          }
+        }
+        "vault_docs" -> {
+          val m = Vault.documentsMove() ?: return "documents move: not run for this root (done before or the vault is closed)"
+          "documents move: checked=${m.checked} moved=${m.moved} by_name=${m.byName}"
+        }
+        "vault_find" -> {
+          val chatItem = arg?.toLongOrNull() ?: return "error: vault_find needs a chat item id"
+          val found = Vault.byChatItem(chatItem)
+          if (found.isEmpty()) "none" else found.joinToString("\n") { "item ${it.id} ${it.section.label} folder=${it.folder ?: "-"}" }
+        }
+        "vault_note" -> {
+          val name = arg ?: return "error: vault_note needs a name"
+          "ok note ${Vault.createNote(null, name, extras["text"] ?: "").id}"
+        }
         "vault_read" -> {
           val id = arg?.toLongOrNull() ?: return "error: vault_read needs an id"
           var n = 0L
@@ -117,7 +158,8 @@ class VaultTestEntry(
     }
     l.items.forEach { i ->
       lines += "item ${i.id} ${i.type.name.lowercase()} size=${i.size} blob_bytes=${i.blobLength} format=${if (i.format == VaultBlobFormat.CORE) "core" else "sealed"} " +
-        "contact=${i.contactId ?: "-"} chat_item=${i.chatItemId ?: "-"} auto=${if (i.auto) "yes" else "no"} disappearing=${if (i.disappearing) "yes" else "no"}"
+        "contact=${i.contactId ?: "-"} chat_item=${i.chatItemId ?: "-"} auto=${if (i.auto) "yes" else "no"} disappearing=${if (i.disappearing) "yes" else "no"} " +
+        "mark=${markName(i.metaMark)} kinds=${MetaKind.of(i.metaKinds).joinToString(",") { it.name.lowercase() }.ifEmpty { "-" }}"
     }
     return lines.joinToString("\n")
   }
@@ -128,6 +170,29 @@ class VaultTestEntry(
     lines += "content_bytes=${s.contentBytes} blob_bytes=${s.blobBytes} index_bytes=${s.indexBytes} disappearing=${s.disappearing}"
     lines += "autofile=" + if (copySetting().isOn()) "on" else "off"
     return lines.joinToString("\n")
+  }
+
+  private fun markName(m: Int) = when (m) {
+    VaultMark.CLEAN -> "clean"
+    VaultMark.META -> "metadata"
+    VaultMark.LOCATION -> "location"
+    else -> "unknown"
+  }
+
+  /** The first 8 bytes of the SHA-256 of a picture's decoded pixels (in memory), or null if it is not a picture. */
+  private fun pixelHash(b: ByteArray): String? {
+    val bitmap = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null
+    try {
+      val px = IntArray(bitmap.width * bitmap.height)
+      bitmap.getPixels(px, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+      val md = java.security.MessageDigest.getInstance("SHA-256")
+      val buf = java.nio.ByteBuffer.allocate(px.size * 4)
+      buf.asIntBuffer().put(px)
+      md.update(buf.array())
+      return md.digest().copyOf(8).joinToString("") { "%02x".format(it) }
+    } finally {
+      bitmap.recycle()
+    }
   }
 
   /** A path to its section and folder (null: the top of the section). */

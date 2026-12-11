@@ -30,6 +30,10 @@ interface RootDatabases {
  *   record written before B28 reads as on).
  * - [vaultCopyOff]: received attachments are not copied into the Vault of this root (B29; on by default,
  *   so a record written before B29 reads as on).
+ * - [metaCleanOn]: metadata is removed from received files as they are filed (B30; off by default, so a
+ *   record written before B30 reads as off).
+ * - [contactsByName]: the chat list sorts contacts by name instead of by the last message (B30; off by
+ *   default, so a record written before B30 sorts by the last message).
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -37,6 +41,8 @@ data class RootState(
   val eraseOther: Boolean = false,
   val statusBarOff: Boolean = false,
   val vaultCopyOff: Boolean = false,
+  val metaCleanOn: Boolean = false,
+  val contactsByName: Boolean = false,
 )
 
 /**
@@ -168,7 +174,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -182,6 +188,8 @@ class ProfileRoots(
     plain[3] = if (state.eraseOther) 1 else 0
     plain[4] = if (state.statusBarOff) 1 else 0
     plain[5] = if (state.vaultCopyOff) 1 else 0
+    plain[6] = if (state.metaCleanOn) 1 else 0
+    plain[7] = if (state.contactsByName) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
