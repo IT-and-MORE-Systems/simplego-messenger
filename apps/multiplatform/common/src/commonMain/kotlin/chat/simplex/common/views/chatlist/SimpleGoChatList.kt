@@ -34,12 +34,18 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.chatModel
+import chat.simplex.common.simplego.SimpleGoRootSwitches
+import chat.simplex.common.simplego.SimpleGoVault
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.ConnectOnboardingView
 import chat.simplex.common.views.newchat.shouldShowOnboarding
 import chat.simplex.common.views.usersettings.SimpleGoSettingsBoard
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
+import chat.simplex.common.views.vault.SimpleGoVaultHome
+import chat.simplex.common.views.vault.SimpleGoVaultPages
+import chat.simplex.common.views.vault.VaultNav
+import chat.simplex.common.views.vault.VaultPage
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
@@ -80,6 +86,23 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   }
   // The setting of the status bar belongs to the open profile root
   LaunchedEffect(Unit) { SimpleGoConnectionStatus.refreshSetting() }
+  // B30: the sorting of the contacts belongs to the open profile root too
+  LaunchedEffect(Unit) { SimpleGoRootSwitches.refresh() }
+  // B30: "Show in the vault" from a conversation opens the Vault tab at the item
+  val openRequest = SimpleGoVault.openRequest.value
+  LaunchedEffect(openRequest) {
+    val r = openRequest ?: return@LaunchedEffect
+    SimpleGoVault.openRequest.value = null
+    menuOpen.value = false
+    board.value = GoBoard.NONE
+    SimpleGoChatTab.select(SimpleGoChatTab.Tab.VAULT)
+    VaultNav.reset()
+    when {
+      r.itemId != null -> VaultNav.push(VaultPage.Item(r.itemId))
+      r.folder != null && r.area != null -> VaultNav.push(VaultPage.Folder(r.area, r.folder))
+      r.area != null -> VaultNav.push(VaultPage.Area(r.area))
+    }
+  }
 
   BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
     val height = maxHeight
@@ -98,9 +121,12 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     val settingsY by animateDpAsState(if (settings) 0.dp else height, SimpleGo.stage(), label = "settingsY")
     val density = LocalDensity.current
 
-    // The chat list
+    // The chat list, and the pages of the Vault above its tab (B30)
     Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { listY.roundToPx() }) }) {
-      if (listY > -height) SimpleGoChatList(listState, bottomInset)
+      if (listY > -height) {
+        SimpleGoChatList(listState, bottomInset)
+        SimpleGoVaultPages(bottomInset, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
+      }
     }
     // The menu board
     Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { menuY.roundToPx() }) }) {
@@ -205,49 +231,76 @@ fun SimpleGoHeader(title: String, titleSize: Float = 22f) {
   )
 }
 
-/** The three filters of the segmented control and the upstream filter each one sets. */
-enum class SimpleGoChatFilterKind(val filter: ActiveFilter?) {
-  ALL(null),
-  CONTACTS(ActiveFilter.PresetTag(PresetTagKind.CONTACTS)),
-  DATA(ActiveFilter.PresetTag(PresetTagKind.NOTES));
-
-  companion object {
-    /** The segment shown as selected for [filter]; none for a list of the user or another upstream filter. */
-    fun of(filter: ActiveFilter?): SimpleGoChatFilterKind? = entries.firstOrNull { it.filter == filter }
+/**
+ * The three segments of the chat list (B30, Phone handover 14.5): Contacts · Unread · Vault. Contacts and
+ * Unread set upstream's filter; Vault shows the Vault home in place of the list. "All" and the row of the
+ * private notes conversation are gone from the list.
+ */
+object SimpleGoChatTab {
+  enum class Tab(val filter: ActiveFilter?) {
+    CONTACTS(ActiveFilter.PresetTag(PresetTagKind.CONTACTS)),
+    UNREAD(ActiveFilter.Unread),
+    VAULT(null);
   }
+
+  val tab = mutableStateOf(Tab.CONTACTS)
+
+  fun select(t: Tab) {
+    if (t != Tab.VAULT) VaultNav.reset()
+    tab.value = t
+    if (t.filter != null) chatModel.activeChatTagFilter.value = t.filter
+  }
+
+  /** Contacts sorted by name (A-Z, case ignored) or, by default, by the last message (the order of the list). */
+  fun <T> sorted(items: List<T>, byName: Boolean, name: (T) -> String): List<T> =
+    if (byName) items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, name)) else items
 }
 
 @Composable
 private fun SimpleGoChatList(listState: LazyListState, bottomInset: Dp) {
+  // The list starts on Contacts; another filter of upstream (a list of the user) is not shown here
+  LaunchedEffect(Unit) {
+    val t = SimpleGoChatTab.tab.value
+    if (t.filter != null && chatModel.activeChatTagFilter.value != t.filter) chatModel.activeChatTagFilter.value = t.filter
+  }
+  val vault = SimpleGoChatTab.tab.value == SimpleGoChatTab.Tab.VAULT && SimpleGoVault.enabled
   Column(
     Modifier
       .fillMaxSize()
-      .padding(top = simpleGoTopPadding(), start = 20.dp, end = 20.dp),
+      .padding(top = simpleGoTopPadding()),
     verticalArrangement = Arrangement.spacedBy(20.dp)
   ) {
-    SimpleGoHeader(stringResource(MR.strings.sx_chats_title))
-    SimpleGoChatFilter()
-    // The list ends above the dock
-    Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)) {
-      SimpleGoChatListContent(listState)
+    Box(Modifier.padding(horizontal = 20.dp)) { SimpleGoHeader(stringResource(MR.strings.sx_chats_title)) }
+    Box(Modifier.padding(horizontal = 20.dp)) { SimpleGoChatFilter() }
+    if (vault) {
+      // The Vault home: 16 dp from the edges, its own space above the dock
+      Box(Modifier.weight(1f).fillMaxWidth()) { SimpleGoVaultHome(bottomInset) }
+    } else {
+      // The list ends above the dock
+      Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)) {
+        SimpleGoChatListContent(listState)
+      }
     }
   }
 }
 
 @Composable
 private fun SimpleGoChatFilter() {
-  val activeFilter = remember { chatModel.activeChatTagFilter }
-  val selected = SimpleGoChatFilterKind.of(activeFilter.value)
+  val tabs = SimpleGoChatTab.Tab.entries.filter { it != SimpleGoChatTab.Tab.VAULT || SimpleGoVault.enabled }
   SimpleGoSegmented(
-    options = listOf(
-      stringResource(MR.strings.sx_chats_filter_all),
-      stringResource(MR.strings.sx_chats_filter_contacts),
-      stringResource(MR.strings.sx_chats_filter_data)
-    ),
-    selected = selected?.ordinal,
+    options = tabs.map {
+      stringResource(
+        when (it) {
+          SimpleGoChatTab.Tab.CONTACTS -> MR.strings.sx_chats_filter_contacts
+          SimpleGoChatTab.Tab.UNREAD -> MR.strings.sx_chats_filter_unread
+          SimpleGoChatTab.Tab.VAULT -> MR.strings.sx_chats_filter_data
+        }
+      )
+    },
+    selected = tabs.indexOf(SimpleGoChatTab.tab.value).takeIf { it >= 0 },
     description = stringResource(MR.strings.sx_chats_filter)
   ) { i ->
-    chatModel.activeChatTagFilter.value = SimpleGoChatFilterKind.entries[i].filter
+    SimpleGoChatTab.select(tabs[i])
   }
 }
 
@@ -294,7 +347,9 @@ private fun BoxScope.SimpleGoChatListContent(listState: LazyListState) {
     else -> {
       val noLink = remember { mutableStateOf(false) }
       val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
-      val chats = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), activeFilter.value)
+      val filtered = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), activeFilter.value)
+      // B30: the private notes conversation is not a row of the list; it shows as "Earlier notes" in the Vault
+      val chats = SimpleGoChatTab.sorted(filtered.filter { it.chatInfo !is ChatInfo.Local }, SimpleGoRootSwitches.contactsByName.value) { it.chatInfo.chatViewName }
       CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
         LazyColumn(Modifier.fillMaxSize(), listState) {
           itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
@@ -308,6 +363,7 @@ private fun BoxScope.SimpleGoChatListContent(listState: LazyListState) {
       if (chats.isEmpty()) {
         val text = when (val f = activeFilter.value) {
           null -> stringResource(if (allChats.value.isEmpty()) MR.strings.you_have_no_chats else MR.strings.no_chats)
+          is ActiveFilter.Unread -> stringResource(MR.strings.sx_chats_no_unread)
           is ActiveFilter.UserTag -> String.format(stringResource(MR.strings.no_chats_in_list), f.tag.chatTagText)
           else -> stringResource(MR.strings.no_filtered_chats)
         }

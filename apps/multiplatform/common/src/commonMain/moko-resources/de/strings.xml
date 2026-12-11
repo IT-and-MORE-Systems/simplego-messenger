@@ -2957,6 +2957,8 @@
   <string name="sx_settings_section_storage">SPEICHER</string>
   <string name="sx_settings_vault_copy">Anhänge in den Tresor kopieren</string>
   <!-- B30: the Vault screens, the chat list segments and the settings rows -->
+  <string name="sx_chats_filter_unread">Ungelesen</string>
+  <string name="sx_chats_no_unread">Keine ungelesenen Nachrichten.</string>
   <string name="sx_vault_locale">de</string>
   <string name="sx_vault_area_photos">Fotos</string>
   <string name="sx_vault_area_videos">Videos</string>

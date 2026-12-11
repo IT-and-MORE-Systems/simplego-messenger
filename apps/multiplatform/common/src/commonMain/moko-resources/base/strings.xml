@@ -3186,6 +3186,8 @@
   <string name="sx_settings_section_storage">STORAGE</string>
   <string name="sx_settings_vault_copy">Copy attachments to the vault</string>
   <!-- B30: the Vault screens, the chat list segments and the settings rows -->
+  <string name="sx_chats_filter_unread">Unread</string>
+  <string name="sx_chats_no_unread">No unread messages.</string>
   <string name="sx_vault_locale">en</string>
   <string name="sx_vault_area_photos">Photos</string>
   <string name="sx_vault_area_videos">Videos</string>
