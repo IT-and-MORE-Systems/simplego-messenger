@@ -2959,6 +2959,11 @@
   <!-- B30: the Vault screens, the chat list segments and the settings rows -->
   <string name="sx_chats_filter_unread">Ungelesen</string>
   <string name="sx_chats_no_unread">Keine ungelesenen Nachrichten.</string>
+  <string name="sx_settings_contacts_sorted">Kontakte sortiert nach</string>
+  <string name="sx_settings_sort_last_message">Letzte Nachricht</string>
+  <string name="sx_settings_sort_name">Name (A-Z)</string>
+  <string name="sx_settings_meta_clean">Metadaten aus empfangenen Dateien entfernen</string>
+  <string name="sx_settings_meta_clean_subtitle">Ort, Kamera, Daten und Autoren gehen, bevor eine empfangene Datei in den Tresor kommt</string>
   <string name="sx_vault_locale">de</string>
   <string name="sx_vault_area_photos">Fotos</string>
   <string name="sx_vault_area_videos">Videos</string>

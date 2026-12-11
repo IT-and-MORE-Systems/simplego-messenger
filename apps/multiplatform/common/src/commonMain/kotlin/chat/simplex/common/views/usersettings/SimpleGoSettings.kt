@@ -35,6 +35,7 @@ import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoFeatures
+import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
@@ -52,7 +53,7 @@ import kotlin.math.max
 /** The pages of the SimpleGo settings; [MAIN] is always below the others. */
 enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE }
 
-enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE }
+enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 
 /**
  * Where the settings are: the stack of pages and an open sheet. In memory, reset whenever the
@@ -174,7 +175,13 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
   val theme = remember { ChatController.appPrefs.currentTheme.state }.value
   val language = remember { ChatController.appPrefs.appLanguage.state }.value
   // The Vault's switch is the open root's: read again each time the settings appear
-  LaunchedEffect(shown) { if (shown) SimpleGoVaultSetting.refresh() }
+  LaunchedEffect(shown) {
+    if (shown) {
+      SimpleGoVaultSetting.refresh()
+      // B30: "Remove metadata from received files" and "Contacts sorted by", the open root's too
+      SimpleGoRootSwitches.refresh()
+    }
+  }
   PageColumn(bottomInset, title = stringResource(MR.strings.sx_start_settings), back = null) {
     ProfileRow()
     Section(stringResource(MR.strings.sx_settings_section_connection)) {
@@ -217,11 +224,24 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(SimpleGoFeatures.appLanguage(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }
+      if (SimpleGoRootSwitches.enabled) {
+        SettingsDivider()
+        SettingsRow(SimpleGoDesignIcons.Lists, stringResource(MR.strings.sx_settings_contacts_sorted), contactSortLabel(SimpleGoRootSwitches.contactsByName.value), chevron = true) {
+          SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.CONTACT_SORT
+        }
+      }
     }
     if (SimpleGoVaultSetting.enabled) {
       Section(stringResource(MR.strings.sx_settings_section_storage)) {
         val copyOn = SimpleGoVaultSetting.on.value
         SwitchRow(SimpleGoIcons.ActSave, stringResource(MR.strings.sx_settings_vault_copy), copyOn) { SimpleGoVaultSetting.set(!copyOn) }
+        if (SimpleGoRootSwitches.enabled) {
+          SettingsDivider()
+          val cleanOn = SimpleGoRootSwitches.metaClean.value
+          SwitchRow(SimpleGoIcons.ShieldCheck, stringResource(MR.strings.sx_settings_meta_clean), cleanOn, subtitle = stringResource(MR.strings.sx_settings_meta_clean_subtitle)) {
+            SimpleGoRootSwitches.setMetaClean(!cleanOn)
+          }
+        }
       }
     }
     Section(stringResource(MR.strings.sx_settings_section_about)) {
@@ -579,7 +599,15 @@ private fun SheetLayer(bottomInset: Dp) {
     sheet == SimpleGoSettingsSheet.LANGUAGE, bottomInset, stringResource(MR.strings.sx_settings_language),
     listOf<String?>(null, "en", "de").map { it to languageLabel(it) }, SimpleGoFeatures.appLanguage(language)
   ) { if (it != SimpleGoFeatures.appLanguage(language)) setLanguage(it) }
+  ChoiceSheet(
+    sheet == SimpleGoSettingsSheet.CONTACT_SORT, bottomInset, stringResource(MR.strings.sx_settings_contacts_sorted),
+    listOf(false, true).map { it to contactSortLabel(it) }, SimpleGoRootSwitches.contactsByName.value
+  ) { if (it != SimpleGoRootSwitches.contactsByName.value) SimpleGoRootSwitches.setContactsByName(it) }
 }
+
+/** "Last message" (by default) or "Name (A-Z)". */
+@Composable
+private fun contactSortLabel(byName: Boolean): String = stringResource(if (byName) MR.strings.sx_settings_sort_name else MR.strings.sx_settings_sort_last_message)
 
 private class Picked<T>(val value: T)
 
