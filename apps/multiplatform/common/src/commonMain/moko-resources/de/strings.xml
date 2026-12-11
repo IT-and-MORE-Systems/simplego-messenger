@@ -3022,6 +3022,11 @@
   <string name="sx_vault_new_note">Neue Notiz</string>
   <string name="sx_vault_create">Anlegen</string>
   <string name="sx_vault_cancel">Abbrechen</string>
+  <string name="sx_reach_title">Dieser Kontakt kann Dateien eventuell nicht öffnen</string>
+  <string name="sx_reach_line_server">Unser Dateiserver ist nur über Tor erreichbar.</string>
+  <string name="sx_reach_line_contact">Dieser Kontakt nutzt SimpleX anscheinend ohne Tor.</string>
+  <string name="sx_reach_send_anyway">Trotzdem senden</string>
+  <string name="sx_reach_line">Erreicht diesen Kontakt eventuell nicht (kein Tor)</string>
   <string name="sx_vault_rename">Umbenennen</string>
   <string name="sx_vault_rename_folder">Ordner umbenennen</string>
   <string name="sx_vault_delete_folder">Ordner löschen</string>

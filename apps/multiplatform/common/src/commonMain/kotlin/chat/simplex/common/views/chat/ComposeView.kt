@@ -32,6 +32,7 @@ import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.model.ChatModel.filesToDelete
 import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.SimpleGoFeatures
+import chat.simplex.common.simplego.SimpleGoFileReach
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.group.hostFromRelayLink
 import chat.simplex.common.views.chat.group.relayConnStatus
@@ -1039,9 +1040,16 @@ fun ComposeView(
   // toChat and composed are for the chat switch, which hands the compose state over to the chat it opened; passing
   // toChat without doing that leaves the sent message in the input
   fun sendMessage(ttl: Int?, sign: Boolean = false, toChat: Chat = chat, composed: ComposeState? = null) {
-    withLongRunningApi(slow = 120_000) {
-      sendMessageAsync(null, false, ttl, sign, toChat, composed ?: composeState.value)
+    val cs = composed ?: composeState.value
+    val send = {
+      withLongRunningApi(slow = 120_000) {
+        sendMessageAsync(null, false, ttl, sign, toChat, cs)
+      }
+      Unit
     }
+    // B32: a file that the contact may not be able to fetch is asked about before it is sent
+    val hasFile = cs.preview is ComposePreview.MediaPreview || cs.preview is ComposePreview.FilePreview || cs.preview is ComposePreview.VoicePreview
+    SimpleGoFileReach.guard(toChat.chatInfo, hasFile, send)
   }
 
   fun onMessageChange(s: ComposeMessage) {

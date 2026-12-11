@@ -35,6 +35,7 @@ import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chatlist.openChat
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.vault.SimpleGoVaultChat
+import chat.simplex.common.views.vault.SimpleGoFileReachLine
 import chat.simplex.common.views.vault.SimpleGoVaultLine
 import chat.simplex.res.*
 import dev.icerock.moko.resources.ImageResource
@@ -935,6 +936,10 @@ fun ChatItemView(
           // B30: "In the vault: Photos / Anna" under a filed attachment (ConvFiles)
           if (simpleGo && cItem.file != null && !markedDeleted) {
             Box(Modifier.align(if (alignEnd) Alignment.End else Alignment.Start)) { SimpleGoVaultLine(cItem, alignEnd) }
+          }
+          // B32: "May not reach this contact (no Tor)" under a sent file the contact cannot fetch
+          if (simpleGo && cItem.file != null && cItem.chatDir.sent && !markedDeleted) {
+            Box(Modifier.align(if (alignEnd) Alignment.End else Alignment.Start)) { SimpleGoFileReachLine(cInfo, cItem, alignEnd) }
           }
         }
         if (!alignEnd && (!terminal || searchIsNotBlank.value || markedDeleted)) {

@@ -83,6 +83,22 @@ object SimpleGoApi {
     return false
   }
 
+  /** The queues of a contact's connection (their servers); null on any error. Nothing is logged but the response type. */
+  suspend fun contactInfo(contactId: Long): ConnectionStats? {
+    val r = send(CC.APIContactInfo(contactId))
+    if (r is API.Result && r.res is CR.ContactInfo) return r.res.connectionStats_
+    logBad("contactInfo", r)
+    return null
+  }
+
+  /** The details of a chat item of a direct chat (the XFTP servers of its file); null on any error. */
+  suspend fun chatItemInfo(contactId: Long, itemId: Long): ChatItemInfo? {
+    val r = send(CC.ApiGetChatItemInfo(ChatType.Direct, contactId, null, itemId))
+    if (r is API.Result && r.res is CR.ApiChatItemInfo) return r.res.chatItemInfo
+    logBad("chatItemInfo", r)
+    return null
+  }
+
   /** The existing server test: null if it passed; throws if the core sent no test result. */
   suspend fun testServer(userId: Long, server: String): ProtocolTestFailure? {
     val r = send(CC.APITestProtoServer(userId, server))

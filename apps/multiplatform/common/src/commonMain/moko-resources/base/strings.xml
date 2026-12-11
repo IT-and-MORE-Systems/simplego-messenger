@@ -3251,6 +3251,11 @@
   <string name="sx_vault_new_note">New note</string>
   <string name="sx_vault_create">Create</string>
   <string name="sx_vault_cancel">Cancel</string>
+  <string name="sx_reach_title">This contact may not be able to open files</string>
+  <string name="sx_reach_line_server">Our file server can only be reached through Tor.</string>
+  <string name="sx_reach_line_contact">This contact seems to use SimpleX without Tor.</string>
+  <string name="sx_reach_send_anyway">Send anyway</string>
+  <string name="sx_reach_line">May not reach this contact (no Tor)</string>
   <string name="sx_vault_rename">Rename</string>
   <string name="sx_vault_rename_folder">Rename folder</string>
   <string name="sx_vault_delete_folder">Delete folder</string>

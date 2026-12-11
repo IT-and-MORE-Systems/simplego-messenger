@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.views.vault.SimpleGoFileSheets
 import chat.simplex.common.views.vault.SimpleGoVaultFileSheet
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -1211,6 +1212,8 @@ fun ChatLayout(
           SimpleGoReactionEffectLayer()
           // B30: the sheet of a held attachment and the folder picker of "Save in the vault"
           SimpleGoVaultFileSheet()
+          // B32: the question before a file that the contact may not be able to fetch
+          SimpleGoFileSheets()
         }
       }
     }

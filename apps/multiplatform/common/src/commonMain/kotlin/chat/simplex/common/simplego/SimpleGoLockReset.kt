@@ -27,6 +27,7 @@ object SimpleGoLockReset {
     SimpleGoConversation.picker.value = null
     SimpleGoConversation.trayOpen.value = false
     SimpleGoVaultChat.reset()
+    SimpleGoFileReach.reset()
     SimpleGoSettingsNav.reset()
   }
 }
