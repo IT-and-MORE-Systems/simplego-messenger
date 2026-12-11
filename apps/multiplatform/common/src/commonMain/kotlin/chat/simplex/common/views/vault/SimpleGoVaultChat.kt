@@ -154,7 +154,7 @@ private fun FileSheet(s: SimpleGoVaultChat.Sheet) {
       Text(name, style = simpleGoTextStyle(18f, SimpleGo.Text, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
       val from = (s.chat as? ChatInfo.Direct)?.contact?.displayName
       val line = listOfNotNull(
-        name.substringAfterLast('.', "").uppercase().takeIf { it.isNotEmpty() && it.length <= 5 },
+        name.substringAfterLast('.', "").uppercase().takeIf { it.isNotEmpty() && it.length <= 5 }?.let { if (it == "JPG") "JPEG" else it },
         file?.fileSize?.let { vaultSize(it) },
         if (s.item.chatDir.sent || from == null) null else stringResource(MR.strings.sx_vault_from_name).format(from),
       ).joinToString(" · ")

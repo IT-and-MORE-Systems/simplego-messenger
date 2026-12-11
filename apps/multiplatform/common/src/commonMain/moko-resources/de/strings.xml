@@ -3096,7 +3096,7 @@
   <string name="sx_vault_from_name">von %s</string>
   <string name="sx_vault_show_in_vault">Im Tresor zeigen</string>
   <string name="sx_vault_save_in_vault">Im Tresor speichern</string>
-  <string name="sx_vault_save_other_folder">In einem anderen Ordner speichern</string>
+  <string name="sx_vault_save_other_folder">In anderen Ordner</string>
   <string name="sx_vault_pick_folder_in">Wähle einen Ordner in %s</string>
   <string name="sx_vault_details">Details</string>
   <string name="sx_vault_details_hint">Größe, Typ, empfangen</string>

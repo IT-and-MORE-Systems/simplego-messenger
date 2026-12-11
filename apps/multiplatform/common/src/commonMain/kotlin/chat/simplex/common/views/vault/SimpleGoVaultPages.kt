@@ -235,6 +235,8 @@ fun SimpleGoVaultHome(bottomInset: Dp) {
   if (!SimpleGoVault.enabled) return
   val home by vaultState { home() }
   val h = home
+  BoxWithConstraints(Modifier.fillMaxSize()) {
+  val nameSize = vaultTileNameSize(maxWidth)
   Column(
     Modifier
       .fillMaxSize()
@@ -248,7 +250,7 @@ fun SimpleGoVaultHome(bottomInset: Dp) {
       Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         row.forEachIndexed { c, a ->
           val m = Modifier.weight(1f).fillMaxHeight().vaultRowIn(r * 2 + c, "tile$r$c")
-          if (a == null) VaultFreeSlotTile(m) else VaultAreaTile(a, h?.counts?.get(a), m) { VaultNav.push(VaultPage.Area(a)) }
+          if (a == null) VaultFreeSlotTile(m, nameSize) else VaultAreaTile(a, h?.counts?.get(a), m, nameSize) { VaultNav.push(VaultPage.Area(a)) }
         }
       }
     }
@@ -273,11 +275,30 @@ fun SimpleGoVaultHome(bottomInset: Dp) {
       }
     }
   }
+  }
+}
+
+/**
+ * The size of the names on the tiles: 15 as on the Phone, one size for every tile. On a screen narrower
+ * than the Phone's 480 px the longest name ("Sprachnachrichten") would be cut at 15; then every name gets
+ * the largest size at which the longest one fits on one line (B30: px become dp, adapted).
+ */
+@Composable
+private fun vaultTileNameSize(width: Dp): Float {
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val density = LocalDensity.current
+  val names = VaultArea.entries.map { stringResource(areaName(it)) } + stringResource(MR.strings.sx_vault_free_slot)
+  return remember(width, names, density) {
+    // Tile: (width - 2 x 16 - 12) / 2; inside: border 2 x 2, padding 2 x 12, Leuchtring 40, gap 10
+    val available = with(density) { (((width - 44.dp) / 2) - 4.dp - 24.dp - 40.dp - 10.dp).toPx() }
+    val widest = names.maxOf { measurer.measure(it, simpleGoTextStyle(15f, SimpleGo.Text, FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width }
+    if (widest <= available) 15f else (kotlin.math.floor(15f * available / widest * 2f) / 2f).coerceAtLeast(11f)
+  }
 }
 
 /** A tile of the home: the Leuchtring 40, 10 dp, the name (15, 600, one line) and the count (13, #B4B4BB), centred on the tile's middle. */
 @Composable
-private fun VaultAreaTile(a: VaultArea, count: Int?, modifier: Modifier, onClick: () -> Unit) {
+private fun VaultAreaTile(a: VaultArea, count: Int?, modifier: Modifier, nameSize: Float, onClick: () -> Unit) {
   val name = stringResource(areaName(a))
   Row(
     modifier
@@ -291,14 +312,14 @@ private fun VaultAreaTile(a: VaultArea, count: Int?, modifier: Modifier, onClick
   ) {
     Leuchtring(VaultIcons.area(a), 40.dp, 18.dp)
     Column(verticalArrangement = Arrangement.Center) {
-      Text(name, style = simpleGoTextStyle(15f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / 15f), maxLines = 1, softWrap = false)
+      Text(name, style = simpleGoTextStyle(nameSize, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 20f / nameSize), maxLines = 1, softWrap = false)
       Text(if (count == null) " " else areaCount(a, count), style = simpleGoTextStyle(13f, VaultColors.Count, lineHeight = 17f / 13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
 
 @Composable
-private fun VaultFreeSlotTile(modifier: Modifier) {
+private fun VaultFreeSlotTile(modifier: Modifier, nameSize: Float) {
   Row(
     modifier
       .clip(RoundedCornerShape(22.dp))
@@ -309,7 +330,7 @@ private fun VaultFreeSlotTile(modifier: Modifier) {
     horizontalArrangement = Arrangement.spacedBy(10.dp)
   ) {
     VaultFreeSlotIcon(40.dp)
-    Text(stringResource(MR.strings.sx_vault_free_slot), style = simpleGoTextStyle(15f, VaultColors.FreeSlotText, FontWeight.SemiBold, lineHeight = 20f / 15f), maxLines = 1)
+    Text(stringResource(MR.strings.sx_vault_free_slot), style = simpleGoTextStyle(nameSize, VaultColors.FreeSlotText, FontWeight.SemiBold, lineHeight = 20f / nameSize), maxLines = 1)
   }
 }
 
@@ -403,7 +424,10 @@ private fun VaultListPage(area: VaultArea, folder: Long?, bottomInset: Dp) {
     val subtitle = if (folder == null) null else folderInfo?.let {
       stringResource(areaName(area)) + " · " + stringResource(if (it.fromContact) MR.strings.sx_vault_from_the_chat else MR.strings.sx_vault_my_folder)
     }
-    VaultHeader(title, back = { if (selection.on.value) selection.stop() else VaultNav.back() }, subtitle = subtitle) {
+    VaultHeader(
+      title, back = { if (selection.on.value) selection.stop() else VaultNav.back() }, subtitle = subtitle,
+      endButtons = (if (area != VaultArea.NOTES) 1 else 0) + (if (folder != null) 1 else 0),
+    ) {
       Row {
         if (area != VaultArea.NOTES) {
           VaultHeaderButton(
@@ -476,7 +500,18 @@ private fun VaultListPage(area: VaultArea, folder: Long?, bottomInset: Dp) {
               }
             }
           }
-          if (l.items.isEmpty() && l.folders.isEmpty() && !(area == VaultArea.NOTES && folder == null)) {
+          // Notes: "New folder" is a row of the list, the plate below is "New note"
+          if (area == VaultArea.NOTES && !selection.on.value) {
+            item(key = "newfolder") {
+              VaultCard(Modifier.padding(bottom = 16.dp)) {
+                VaultRow(
+                  stringResource(MR.strings.sx_vault_new_folder), null,
+                  leading = { Leuchtring(VaultIcons.Plus, 44.dp, 20.dp) }, chevron = false,
+                ) { newFolder(area, folder) }
+              }
+            }
+          }
+          if (l.items.isEmpty() && l.folders.isEmpty() && area != VaultArea.NOTES) {
             item(key = "empty") {
               Text(
                 stringResource(MR.strings.sx_vault_empty), Modifier.fillMaxWidth().padding(top = 48.dp),
@@ -495,8 +530,7 @@ private fun VaultListPage(area: VaultArea, folder: Long?, bottomInset: Dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           VaultPill(stringResource(MR.strings.sx_vault_select), filled = false, modifier = Modifier.weight(1f), enabled = all.isNotEmpty()) { selection.start(null) }
           if (area == VaultArea.NOTES) {
-            VaultPill(stringResource(MR.strings.sx_vault_new_folder), filled = false, modifier = Modifier.weight(1f), icon = VaultIcons.Plus) { newFolder(area, folder) }
-            VaultPill(stringResource(MR.strings.sx_vault_new_note), filled = true, modifier = Modifier.weight(1f), icon = VaultIcons.Plus) { VaultNav.push(VaultPage.Note(null, folder)) }
+            VaultPill(stringResource(MR.strings.sx_vault_new_note), filled = true, modifier = Modifier.weight(1.2f), icon = VaultIcons.Plus) { VaultNav.push(VaultPage.Note(null, folder)) }
           } else {
             VaultPill(stringResource(MR.strings.sx_vault_new_folder), filled = true, modifier = Modifier.weight(1.2f), icon = VaultIcons.Plus) { newFolder(area, folder) }
           }
@@ -788,19 +822,23 @@ private fun VaultItemPage(id: Long, bottomInset: Dp) {
         Text(stringResource(MR.strings.sx_vault_cannot_show), Modifier.fillMaxWidth(), style = simpleGoTextStyle(14f, VaultColors.Count, lineHeight = 20f / 14f, align = TextAlign.Center))
       }
     }
-    Row(
-      Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 8.dp),
-      horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-      VaultAction(VaultIcons.Move, stringResource(MR.strings.sx_vault_move), Modifier.weight(1f)) { VaultNav.push(VaultPage.Target(listOf(id), e.area, copy = false)) }
-      VaultAction(VaultIcons.Copy, stringResource(MR.strings.sx_vault_copy), Modifier.weight(1f)) { VaultNav.push(VaultPage.Target(listOf(id), e.area, copy = true)) }
-      VaultAction(VaultIcons.Rename, stringResource(MR.strings.sx_vault_rename), Modifier.weight(1f)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 8.dp)) {
+    val labels = listOfNotNull(
+      stringResource(MR.strings.sx_vault_move), stringResource(MR.strings.sx_vault_copy), stringResource(MR.strings.sx_vault_rename),
+      if (e.kind != VaultKind.NOTE) stringResource(MR.strings.sx_vault_clean) else null, stringResource(MR.strings.sx_vault_delete),
+    )
+    // Every label on one line, one size for all (German "Verschieben", "Umbenennen" in five columns)
+    val labelSize = vaultFitSize(labels, maxWidth / labels.size - 6.dp, 14f)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+      VaultAction(VaultIcons.Move, stringResource(MR.strings.sx_vault_move), Modifier.weight(1f), labelSize = labelSize) { VaultNav.push(VaultPage.Target(listOf(id), e.area, copy = false)) }
+      VaultAction(VaultIcons.Copy, stringResource(MR.strings.sx_vault_copy), Modifier.weight(1f), labelSize = labelSize) { VaultNav.push(VaultPage.Target(listOf(id), e.area, copy = true)) }
+      VaultAction(VaultIcons.Rename, stringResource(MR.strings.sx_vault_rename), Modifier.weight(1f), labelSize = labelSize) {
         VaultNav.dialog.value = VaultDialog(generalGetString(MR.strings.sx_vault_rename), input = e.name, confirm = generalGetString(MR.strings.sx_vault_rename)) { name ->
           if (name.isNotBlank() && name != e.name) vaultLaunch { SimpleGoVault.change { rename(id, name.trim()) }.onFailure { failed() } }
         }
       }
-      if (e.kind != VaultKind.NOTE) VaultAction(VaultIcons.Clean, stringResource(MR.strings.sx_vault_clean), Modifier.weight(1f)) { cleanAll(listOf(id)) {} }
-      VaultAction(VaultIcons.Delete, stringResource(MR.strings.sx_vault_delete), Modifier.weight(1f), red = true) {
+      if (e.kind != VaultKind.NOTE) VaultAction(VaultIcons.Clean, stringResource(MR.strings.sx_vault_clean), Modifier.weight(1f), labelSize = labelSize) { cleanAll(listOf(id)) {} }
+      VaultAction(VaultIcons.Delete, stringResource(MR.strings.sx_vault_delete), Modifier.weight(1f), red = true, labelSize = labelSize) {
         VaultNav.dialog.value = VaultDialog(
           generalGetString(MR.strings.sx_vault_delete_question).format(1), generalGetString(MR.strings.sx_vault_delete_hint),
           confirm = generalGetString(MR.strings.sx_vault_delete), destructive = true,
@@ -810,6 +848,7 @@ private fun VaultItemPage(id: Long, bottomInset: Dp) {
           }
         }
       }
+    }
     }
   }
 }

@@ -303,10 +303,12 @@ internal fun Modifier.vaultRowIn(index: Int, key: Any): Modifier {
 
 /** The header of a Vault page: the glowing back chevron at the left, the centred title (and a subtitle), [end] at the right. */
 @Composable
-internal fun VaultHeader(title: String, back: (() -> Unit)?, subtitle: String? = null, end: (@Composable () -> Unit)? = null) {
+internal fun VaultHeader(title: String, back: (() -> Unit)?, subtitle: String? = null, endButtons: Int = 1, end: (@Composable () -> Unit)? = null) {
   Column(Modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().padding(top = simpleGoTopPadding(40.dp)).height(56.dp)) {
-      Column(Modifier.align(Alignment.Center).padding(horizontal = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+      // The title stays centred and clear of the back chevron and of the buttons at the right (60 dp each)
+      val side = 8.dp + 60.dp * maxOf(1, endButtons) + 4.dp
+      Column(Modifier.align(Alignment.Center).padding(horizontal = side), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = simpleGoTextStyle(20f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 26f / 20f, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle != null) Text(subtitle, style = simpleGoTextStyle(13f, VaultColors.Header, lineHeight = 17f / 13f, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
@@ -553,14 +555,29 @@ internal fun VaultPill(text: String, filled: Boolean, modifier: Modifier = Modif
 
 /** An action of the file page and the selection bar: a Leuchtring with its label below. */
 @Composable
-internal fun VaultAction(icon: SimpleGoIcon, label: String, modifier: Modifier = Modifier, red: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun VaultAction(icon: SimpleGoIcon, label: String, modifier: Modifier = Modifier, red: Boolean = false, enabled: Boolean = true, labelSize: Float = 14f, onClick: () -> Unit) {
   Column(
     modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 8.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f },
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
     Leuchtring(icon, 46.dp, 22.dp)
-    Text(label, style = simpleGoTextStyle(14f, if (red) VaultColors.Location else SimpleGo.Text, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
+    Text(label, style = simpleGoTextStyle(labelSize, if (red) VaultColors.Location else SimpleGo.Text, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1, softWrap = false)
+  }
+}
+
+/**
+ * One size for a group of labels side by side: [base] where the longest fits into [width], else the
+ * largest size (in half steps, at least 11) at which it does. The same size for every label of the group.
+ */
+@Composable
+internal fun vaultFitSize(labels: List<String>, width: Dp, base: Float, weight: FontWeight = FontWeight.SemiBold): Float {
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val density = LocalDensity.current
+  return remember(labels, width, density, base) {
+    val available = with(density) { width.toPx() }
+    val widest = labels.maxOfOrNull { measurer.measure(it, simpleGoTextStyle(base, SimpleGo.Text, weight), maxLines = 1, softWrap = false).size.width } ?: 0
+    if (widest <= available || widest == 0) base else (kotlin.math.floor(base * available / widest * 2f) / 2f).coerceAtLeast(11f)
   }
 }
 
