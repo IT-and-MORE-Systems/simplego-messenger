@@ -358,7 +358,10 @@ object Vault {
     val b = bytes(id) ?: return null
     try {
       val report = VaultMeta.read(b)
+      val before = item(id)
       open().setMeta(id, report.mark, report.kinds)
+      // The screens show the new mark at once
+      if (before != null && (before.metaMark != report.mark || before.metaKinds != report.kinds)) onChanged?.invoke()
       return report
     } finally {
       b.fill(0)
