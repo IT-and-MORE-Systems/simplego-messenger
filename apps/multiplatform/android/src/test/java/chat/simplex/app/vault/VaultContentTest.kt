@@ -3,6 +3,7 @@ package chat.simplex.app.vault
 import chat.simplex.app.unlock.fixtureKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -121,5 +122,46 @@ class VaultContentTest {
     assertEquals(VaultSection.VOICE, v!!.section)
     assertEquals(1, store.stats().items[VaultSection.AUDIO])
     assertEquals(1, store.stats().items[VaultSection.VOICE])
+  }
+
+  // B30: Documents (Phone addendum 4, section 2)
+
+  private fun zipHead(firstName: String, content: String = ""): ByteArray {
+    val name = firstName.toByteArray(Charsets.ISO_8859_1)
+    val le16 = { n: Int -> byteArrayOf(n.toByte(), (n ushr 8).toByte()) }
+    // Local file header: signature, version, flags, method 0 (stored), time, date, crc, sizes, name length, extra length
+    return byteArrayOf(0x50, 0x4B, 0x03, 0x04) + le16(20) + le16(0) + le16(0) + ByteArray(4) + ByteArray(12) + le16(name.size) + le16(0) + name + content.toByteArray(Charsets.ISO_8859_1)
+  }
+
+  @Test
+  fun documentsAreRecognisedByTheirFirstBytes() {
+    val pdf = head("%PDF-1.7")
+    val docx = zipHead("[Content_Types].xml")
+    val odt = zipHead("mimetype", "application/vnd.oasis.opendocument.text")
+    val epub = zipHead("mimetype", "application/epub+zip")
+    val ole = head(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)
+    val rtf = head("{\\rtf1\\ansi")
+    for (h in listOf(pdf, docx, odt, epub, ole, rtf)) assertEquals(ContentKind.DOCUMENT, VaultContent.kind(h, "attachment.bin"))
+    // Plain text only with a text name and text content
+    val text = "Shopping list\nMilk, bread\n".toByteArray()
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(text, "list.txt"))
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(text, "notes.md"))
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(text, "table.csv"))
+    assertNull(VaultContent.kind(text, "list.bin"))
+    assertNull(VaultContent.kind(byteArrayOf(0, 1, 2, 3), "data.txt"))
+    // A character cut off at the end of the first bytes is still text
+    assertTrue(VaultContent.isText("Gr\u00fc\u00df".toByteArray(Charsets.UTF_8).let { it.copyOf(it.size - 1) }))
+    // Wrong names: the bytes decide
+    assertEquals(ContentKind.PICTURE, VaultContent.kind(jpeg, "scan.pdf"))
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(pdf, "photo.jpg"))
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(docx, "report.zip"))
+    // A plain archive and an installer stay in Files
+    assertNull(VaultContent.kind(zipHead("photos/a.jpg"), "photos.zip"))
+    assertNull(VaultContent.kind(ole, "setup.msi"))
+    // Without the bytes the name decides
+    assertEquals(ContentKind.DOCUMENT, VaultContent.kind(ByteArray(0), "contract.docx"))
+    assertEquals(VaultSection.DOCUMENTS to VaultItemType.DOCUMENT, VaultFiling.place(AttachmentKind.FILE, pdf, "x"))
+    // Something sent as a picture that is a document goes to Documents too
+    assertEquals(VaultSection.DOCUMENTS to VaultItemType.DOCUMENT, VaultFiling.place(AttachmentKind.PICTURE, pdf, "x"))
   }
 }

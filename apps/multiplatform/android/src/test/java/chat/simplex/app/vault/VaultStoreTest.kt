@@ -49,13 +49,13 @@ class VaultStoreTest {
   // Sections
 
   @Test
-  fun theVaultHasSixSections() {
-    assertEquals(listOf("Photos", "Videos", "Notes", "Files", "Voice messages", "Audio"), VaultSection.values().map { it.label })
+  fun theVaultHasSevenSections() {
+    assertEquals(listOf("Photos", "Videos", "Notes", "Files", "Voice messages", "Audio", "Documents"), VaultSection.values().map { it.label })
     assertEquals(VaultSection.VOICE, VaultSection.named("voice messages"))
     assertEquals(VaultSection.VOICE, VaultSection.named("VOICE"))
     val s = store()
     VaultSection.values().forEach { assertEquals(VaultListing(emptyList(), emptyList()), s.list(it, null)) }
-    assertEquals(6, s.stats().items.size)
+    assertEquals(7, s.stats().items.size)
   }
 
   // Index operations
