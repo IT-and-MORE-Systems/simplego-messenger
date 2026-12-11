@@ -2,6 +2,7 @@ package chat.simplex.app.vault
 
 import chat.simplex.app.unlock.fixtureKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -163,5 +164,19 @@ class VaultContentTest {
     assertEquals(VaultSection.DOCUMENTS to VaultItemType.DOCUMENT, VaultFiling.place(AttachmentKind.FILE, pdf, "x"))
     // Something sent as a picture that is a document goes to Documents too
     assertEquals(VaultSection.DOCUMENTS to VaultItemType.DOCUMENT, VaultFiling.place(AttachmentKind.PICTURE, pdf, "x"))
+  }
+
+  @Test
+  fun aDocumentWithAStructureIsNeverShownAsPlainText() {
+    // A PDF written in ASCII is text by its bytes, but it is a PDF
+    val pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n".toByteArray(Charsets.US_ASCII)
+    assertTrue(VaultContent.isText(pdf))
+    assertTrue(VaultContent.isFormattedDocument(pdf))
+    assertTrue(VaultContent.isFormattedDocument("{\\rtf1 x}".toByteArray(Charsets.US_ASCII)))
+    assertTrue(VaultContent.isFormattedDocument(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0)))
+    assertTrue(VaultContent.isFormattedDocument(byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())))
+    // Plain text stays text
+    assertFalse(VaultContent.isFormattedDocument("Notes for the lab\n".toByteArray(Charsets.UTF_8)))
+    assertFalse(VaultContent.isFormattedDocument(ByteArray(0)))
   }
 }
