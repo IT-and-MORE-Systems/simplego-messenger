@@ -93,6 +93,14 @@ object VaultContent {
     return null
   }
 
+  /**
+   * A document with a structure of its own by its first bytes (PDF, RTF, OLE, ZIP): never shown as plain
+   * text, even when all its bytes happen to be text (a PDF written in ASCII would show its source).
+   */
+  fun isFormattedDocument(h: ByteArray): Boolean =
+    ascii(h, 0, "%PDF") || ascii(h, 0, "{\\rtf") ||
+      bytes(h, 0, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1) || bytes(h, 0, 0x50, 0x4B, 0x03, 0x04)
+
   /** Valid UTF-8 without NUL; a character cut off at the end of the first bytes is allowed. */
   fun isText(h: ByteArray): Boolean {
     if (h.isEmpty()) return false

@@ -214,7 +214,7 @@ object VaultBackend : SimpleGoVaultBackend {
     if (i.size > TEXT_LIMIT) return null
     val b = Vault.bytes(id) ?: return null
     return try {
-      if (VaultContent.isText(b)) String(b, Charsets.UTF_8) else null
+      if (VaultContent.isText(b) && !VaultContent.isFormattedDocument(b)) String(b, Charsets.UTF_8) else null
     } finally {
       b.fill(0)
     }
