@@ -12,7 +12,9 @@ import java.util.zip.ZipInputStream
  */
 enum class MetaKind(val bit: Int) {
   LOCATION(0), DATE(1), CAMERA(2), SERIAL(3), SOFTWARE(4), AUTHOR(5), COPYRIGHT(6), COMMENT(7),
-  TITLE(8), THUMBNAIL(9), XMP(10), IPTC(11), MAKER_NOTES(12), PROPERTIES(13), TAGS(14);
+  TITLE(8), THUMBNAIL(9), XMP(10), IPTC(11), MAKER_NOTES(12), PROPERTIES(13), TAGS(14),
+  /** GPS fields that are present but all zero: Android blanks them when an app reads a photo without the location permission. Not a location. */
+  LOCATION_REMOVED(15);
 
   companion object {
     fun of(bits: Int): List<MetaKind> = entries.filter { bits and (1 shl it.bit) != 0 }
@@ -292,7 +294,9 @@ object VaultMeta {
       val latRef = entries.firstOrNull { it.tag == 1 }?.let { t.ascii(it) } ?: "N"
       val lonRef = entries.firstOrNull { it.tag == 3 }?.let { t.ascii(it) } ?: "E"
       if (lat != null && lon != null && lat.size >= 3 && lon.size >= 3) {
-        fields += MetaField(MetaKind.LOCATION, "${degrees(lat)}° ${latRef.take(1)}, ${degrees(lon)}° ${lonRef.take(1)}")
+        // Present but all zero: the system blanked them, there is no place in the file
+        if (blanked(lat, lon)) fields += MetaField(MetaKind.LOCATION_REMOVED, "removed")
+        else fields += MetaField(MetaKind.LOCATION, "${degrees(lat)}° ${latRef.take(1)}, ${degrees(lon)}° ${lonRef.take(1)}")
       } else if (entries.isNotEmpty()) {
         fields += MetaField(MetaKind.LOCATION, "GPS")
       }
@@ -303,6 +307,9 @@ object VaultMeta {
     }
     return fields.filter { it.value.isNotBlank() } to orientation
   }
+
+  /** True if every number of the latitude and the longitude is zero. */
+  internal fun blanked(lat: List<Double>, lon: List<Double>): Boolean = lat.all { it == 0.0 } && lon.all { it == 0.0 }
 
   private fun degrees(r: List<Double>): String = "%.4f".format(java.util.Locale.ROOT, r[0] + r[1] / 60 + r[2] / 3600)
 

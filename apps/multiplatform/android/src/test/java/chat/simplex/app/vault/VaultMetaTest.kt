@@ -27,7 +27,7 @@ class VaultMetaTest {
   private fun ascii(s: String) = s.toByteArray(Charsets.ISO_8859_1)
 
   /** A TIFF structure (big endian) with camera, date, orientation, a GPS position and an embedded thumbnail. */
-  private fun tiff(gps: Boolean = true, orientation: Int = 6): ByteArray {
+  private fun tiff(gps: Boolean = true, orientation: Int = 6, gpsZero: Boolean = false): ByteArray {
     class E(val tag: Int, val type: Int, val count: Int, val data: ByteArray)
     fun asciiE(tag: Int, s: String) = E(tag, 2, s.length + 1, ascii(s) + 0)
     fun shortE(tag: Int, v: Int) = E(tag, 3, 1, be16(v) + byteArrayOf(0, 0))
@@ -39,7 +39,12 @@ class VaultMetaTest {
     val ifd0 = mutableListOf(asciiE(0x010F, "LabCam"), asciiE(0x0110, "Test 1"), shortE(0x0112, orientation), asciiE(0x0132, "2026:12:11 10:00:00"), longE(0x8769, 0))
     if (gps) ifd0 += longE(0x8825, 0)
     val exif = listOf(asciiE(0x9003, "2026:12:11 10:00:00"), asciiE(0xA431, "SN-LAB-1"))
-    val gpsIfd = listOf(asciiE(1, "N"), rationals(2, 0 to 1, 30 to 1, 0 to 1), asciiE(3, "E"), rationals(4, 0 to 1, 15 to 1, 0 to 1))
+    val gpsIfd = if (gpsZero) {
+      // What Android leaves when an app reads a photo without the location permission: the tags, all zero
+      listOf(asciiE(1, "N"), rationals(2, 0 to 1, 0 to 1, 0 to 1), asciiE(3, "E"), rationals(4, 0 to 1, 0 to 1, 0 to 1))
+    } else {
+      listOf(asciiE(1, "N"), rationals(2, 0 to 1, 30 to 1, 0 to 1), asciiE(3, "E"), rationals(4, 0 to 1, 15 to 1, 0 to 1))
+    }
     val ifd1 = listOf(longE(0x0201, 0), longE(0x0202, 4))
     ifds += ifd0; ifds += exif; if (gps) ifds += gpsIfd; ifds += ifd1
     val sizes = ifds.map { 2 + it.size * 12 + 4 }
@@ -151,6 +156,34 @@ class VaultMetaTest {
     val clean = cleaned(withExif)
     assertEquals(null, VaultMeta.read(clean).orientation)
     assertArrayEquals(plain, clean)
+  }
+
+  @Test
+  fun gpsFieldsThatAreAllZeroAreNotALocationButAreMetadata() {
+    val plain = VaultMetaTestFiles.plainJpeg()
+    val zeroed = plain.copyOfRange(0, 2) + segment(0xE1, ascii("Exif\u0000\u0000") + tiff(gpsZero = true)) + plain.copyOfRange(2, plain.size)
+    val r = VaultMeta.read(zeroed)
+    assertTrue(r.readable)
+    // Amber (metadata), not red (location)
+    assertEquals(VaultMark.META, r.mark)
+    assertFalse(MetaKind.LOCATION in kinds(r))
+    assertTrue(MetaKind.LOCATION_REMOVED in kinds(r))
+    // No number that reads like a place is handed to the screen
+    assertTrue(r.fields.none { it.value.contains("°") })
+    assertEquals(MetaKind.LOCATION_REMOVED.bit, 15)
+    // The tags are still metadata: cleaning removes them
+    val clean = cleaned(zeroed)
+    assertEquals(VaultMark.CLEAN, VaultMeta.read(clean).mark)
+    // A real place next to it is still red
+    val real = plain.copyOfRange(0, 2) + segment(0xE1, ascii("Exif\u0000\u0000") + tiff()) + plain.copyOfRange(2, plain.size)
+    assertEquals(VaultMark.LOCATION, VaultMeta.read(real).mark)
+  }
+
+  @Test
+  fun onlyAPositionWithEveryNumberZeroCountsAsBlanked() {
+    assertTrue(VaultMeta.blanked(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 0.0)))
+    assertFalse(VaultMeta.blanked(listOf(0.0, 30.0, 0.0), listOf(0.0, 0.0, 0.0)))
+    assertFalse(VaultMeta.blanked(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 0.5)))
   }
 
   @Test
