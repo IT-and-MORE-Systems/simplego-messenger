@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.views.vault.SimpleGoVaultFileSheet
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.desktop.ui.tooling.preview.Preview
@@ -1208,6 +1209,8 @@ fun ChatLayout(
         if (LocalSimpleGoChat.current && chatInfo != null) {
           SimpleGoReactionPicker(chatInfo, setReaction)
           SimpleGoReactionEffectLayer()
+          // B30: the sheet of a held attachment and the folder picker of "Save in the vault"
+          SimpleGoVaultFileSheet()
         }
       }
     }

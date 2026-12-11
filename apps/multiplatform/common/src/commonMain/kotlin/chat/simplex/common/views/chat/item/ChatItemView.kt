@@ -34,6 +34,8 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chatlist.openChat
 import chat.simplex.common.views.helpers.*
+import chat.simplex.common.views.vault.SimpleGoVaultChat
+import chat.simplex.common.views.vault.SimpleGoVaultLine
 import chat.simplex.res.*
 import dev.icerock.moko.resources.ImageResource
 import dev.icerock.moko.resources.StringResource
@@ -137,9 +139,31 @@ fun ChatItemView(
       if (picked?.id != cItem.id && showMenu.value) showMenu.value = false
     }
     LaunchedEffect(showMenu.value) {
+      // B30: a hold on an attachment opens the Vault's sheet (ConvFileSheet); its "More" opens the action list once
+      if (showMenu.value && simpleGoPicker && SimpleGoVaultChat.handles(cItem)) {
+        showMenu.value = false
+        if (SimpleGoConversation.picker.value?.id == cItem.id) SimpleGoConversation.picker.value = null
+        SimpleGoVaultChat.sheet.value = SimpleGoVaultChat.Sheet(
+          cInfo, cItem,
+          delete = {
+            val question = if (!sent || fullDeleteAllowed || cInfo is ChatInfo.Local) generalGetString(MR.strings.delete_message_cannot_be_undone_warning)
+            else generalGetString(MR.strings.delete_message_mark_deleted_warning)
+            deleteItemWithAlert(chatsCtx, cInfo, cItem, revealed.value, question, deleteMessage, deleteMessages)
+          },
+          more = {
+            SimpleGoVaultChat.moreFor = cItem.id
+            SimpleGoConversation.picker.value = cItem
+            showMenu.value = true
+          },
+          details = { showItemDetails(cInfo, cItem) },
+        )
+      }
       // Every way into the menu opens the picker too: the bubble, and the long press on a quote, image, file or link
-      if (showMenu.value && simpleGoPicker) SimpleGoConversation.picker.value = cItem
-      else if (!showMenu.value && SimpleGoConversation.picker.value?.id == cItem.id) SimpleGoConversation.picker.value = null
+      else if (showMenu.value && simpleGoPicker) SimpleGoConversation.picker.value = cItem
+      else if (!showMenu.value && SimpleGoConversation.picker.value?.id == cItem.id) {
+        SimpleGoConversation.picker.value = null
+        if (SimpleGoVaultChat.moreFor == cItem.id) SimpleGoVaultChat.moreFor = null
+      }
     }
   }
 
@@ -347,7 +371,7 @@ fun ChatItemView(
               .hoverable(bubbleInteractionSource)
               .combinedClickable(
                 onLongClick = {
-                  if (simpleGoPicker) SimpleGoConversation.picker.value = cItem
+                  if (simpleGoPicker && !SimpleGoVaultChat.handles(cItem)) SimpleGoConversation.picker.value = cItem
                   showMenu.value = true
                 },
                 onClick = {
@@ -907,6 +931,10 @@ fun ChatItemView(
                 }
               }
             }
+          }
+          // B30: "In the vault: Photos / Anna" under a filed attachment (ConvFiles)
+          if (simpleGo && cItem.file != null && !markedDeleted) {
+            Box(Modifier.align(if (alignEnd) Alignment.End else Alignment.Start)) { SimpleGoVaultLine(cItem, alignEnd) }
           }
         }
         if (!alignEnd && (!terminal || searchIsNotBlank.value || markedDeleted)) {

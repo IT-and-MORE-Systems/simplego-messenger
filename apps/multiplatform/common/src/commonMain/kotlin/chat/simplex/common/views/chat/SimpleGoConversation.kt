@@ -70,6 +70,7 @@ object SimpleGoConversation {
 
   fun opened() {
     picker.value = null
+    chat.simplex.common.views.vault.SimpleGoVaultChat.reset()
     trayOpen.value = false
     openedAt = Clock.System.now()
     entered.clear()
