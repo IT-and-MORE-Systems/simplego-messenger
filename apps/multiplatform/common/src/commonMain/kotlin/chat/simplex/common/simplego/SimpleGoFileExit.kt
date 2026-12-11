@@ -35,6 +35,7 @@ object SimpleGoFileExit {
   val question = mutableStateOf<Question?>(null)
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   /** True if the user is asked before [kind]. */
   fun asks(kind: Kind): Boolean = enabled && readAsk(kind)
@@ -54,7 +55,7 @@ object SimpleGoFileExit {
   /** "Share" or "Save": with the box ticked the question is not asked again in this root. */
   fun confirm(q: Question, dontAskAgain: Boolean) {
     question.value = null
-    if (dontAskAgain) scope.launch { withContext(Dispatchers.IO) { runCatching { writeDontAsk(q.kind) } } }
+    if (dontAskAgain) writer.launch { runCatching { writeDontAsk(q.kind) } }
     q.proceed()
   }
 
