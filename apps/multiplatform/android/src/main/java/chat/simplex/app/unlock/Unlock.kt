@@ -25,9 +25,11 @@ import chat.simplex.app.setup.SetupSession.CalculatorStep
 import chat.simplex.app.vault.Vault
 import chat.simplex.common.model.ChatModel
 import chat.simplex.app.TAG
+import chat.simplex.common.platform.AudioPlayer
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoDatabaseKey
+import chat.simplex.common.simplego.SimpleGoLockReset
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.DatabaseUtils
 import chat.simplex.common.model.SimpleGoServerCheck
@@ -192,8 +194,13 @@ object Unlock {
   }
 
   // In-memory UI state that would otherwise be shown again after the next unlock.
-  // The open chat and its draft are kept, as when the activity is recreated.
+  // The messenger opens on its start page and the Vault at its home (B32): no open conversation,
+  // page or sheet survives a lock. A draft stays with its chat.
   private fun clearMessengerUi() {
+    SimpleGoLockReset.apply {
+      AudioPlayer.stop()
+      chatModel.chatId.value = null
+    }
     ModalManager.closeAllModalsEverywhere()
     AlertManager.shared.hideAllAlerts()
     // The failed server check message was among them: the next tap must show it again
