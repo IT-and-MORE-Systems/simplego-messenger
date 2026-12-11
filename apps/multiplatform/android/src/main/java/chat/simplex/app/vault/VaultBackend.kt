@@ -230,8 +230,17 @@ object VaultBackend : SimpleGoVaultBackend {
    */
   private fun mediaSource(id: Long): MediaDataSource? {
     Vault.sealedReader(id)?.let { return ReaderSource(it) }
+    // Over the read limit: the core's file by ranges, its tag checked in one pass first
+    val i = Vault.item(id) ?: return null
+    if (i.size > VaultMeta.LIMIT) return Vault.coreReader(id)?.let { CoreSource(it) }
     val b = Vault.bytes(id) ?: return null
     return MemorySource(b)
+  }
+
+  private class CoreSource(private val reader: chat.simplex.common.simplego.SimpleGoCryptoFileReader) : MediaDataSource() {
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int = reader.readAt(position, buffer, offset, size)
+    override fun getSize(): Long = reader.size
+    override fun close() = reader.close()
   }
 
   private class ReaderSource(private val reader: VaultCrypto.BlobReader) : MediaDataSource() {
@@ -262,7 +271,8 @@ object VaultBackend : SimpleGoVaultBackend {
   override fun playable(id: Long): Boolean {
     val i = Vault.item(id) ?: return false
     if (i.type != VaultItemType.VIDEO && i.type != VaultItemType.AUDIO && i.type != VaultItemType.VOICE) return false
-    return i.format == VaultBlobFormat.SEALED || i.size <= VaultMeta.LIMIT
+    // Every size: from memory, the Vault's chunk reader, or the core's file by ranges
+    return true
   }
 
   @Composable

@@ -324,6 +324,9 @@ object Vault {
 
   fun setView(section: VaultSection, view: Int) = open().setView(section, view)
 
+  /** A seekable reader of a core-encrypted item, its tag checked (null for one in the Vault's own format); close it when done. */
+  fun coreReader(id: Long): chat.simplex.common.simplego.SimpleGoCryptoFileReader? = open().coreReader(id)
+
   /** A seekable reader of an item in the Vault's own format (null for a core-encrypted one); close it when done. */
   fun sealedReader(id: Long): VaultCrypto.BlobReader? = open().sealedReader(id)
 

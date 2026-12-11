@@ -280,7 +280,12 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoRootSwitches.writeContactsByName = { Vault.contactsByNameSetting(Roots.layout, openRoot).set(it) }
     SimpleGoRootSwitches.enabled = true
     Vault.onChanged = { SimpleGoVault.changed() }
-    Vault.onClosed = { SimpleGoVault.closed() }
+    Vault.onClosed = {
+      SimpleGoVault.closed()
+      chat.simplex.common.simplego.SimpleGoCryptoStreams.clear()
+    }
+    // SimpleGo (B30): the videos of a conversation play from their encrypted files, decrypted by ranges in memory
+    chat.simplex.common.simplego.SimpleGoCryptoStreams.enabled = true
     SimpleGoVault.backend = VaultBackend
     platform = object : PlatformInterface {
       override suspend fun androidServiceStart() {

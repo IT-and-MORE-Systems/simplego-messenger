@@ -185,6 +185,33 @@ class VaultStore private constructor(
     old.wipe()
   }
 
+  /**
+   * A seekable reader of a core-encrypted item (B30: a player reads a received video over the read limit
+   * by ranges): the core's file at the start of the blob, its tag checked in one pass before the reader is
+   * returned; null for an item in the Vault's own format. Throws if the tag does not match.
+   */
+  fun coreReader(id: Long): chat.simplex.common.simplego.SimpleGoCryptoFileReader? = synchronized(this) {
+    check()
+    val i = index.item(id) ?: throw VaultException("no such item")
+    if (i.format != VaultBlobFormat.CORE) return@synchronized null
+    val f = File(blobs, i.blob)
+    if (!f.isFile || f.length() != i.blobLength) throw VaultException("the blob is missing")
+    val key = chat.simplex.common.simplego.SimpleGoCryptoFileReader.decodeArg(String(i.coreKey, Charsets.UTF_8))
+    val nonce = chat.simplex.common.simplego.SimpleGoCryptoFileReader.decodeArg(String(i.coreNonce, Charsets.UTF_8))
+    val r = try {
+      chat.simplex.common.simplego.SimpleGoCryptoFileReader(f, key, nonce, i.dataLength)
+    } finally {
+      key.fill(0)
+      nonce.fill(0)
+    }
+    r
+  }.also { r ->
+    if (r != null && !r.verify()) {
+      r.close()
+      throw IOException("the blob does not open")
+    }
+  }
+
   /** A seekable reader of an item in the Vault's own format (B30: a player reads it chunk by chunk); null for a core-encrypted item. */
   fun sealedReader(id: Long): VaultCrypto.BlobReader? = synchronized(this) {
     check()

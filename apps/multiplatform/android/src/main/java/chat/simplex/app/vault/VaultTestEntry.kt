@@ -20,7 +20,9 @@ package chat.simplex.app.vault
  *   `vault_clean <id>` removes it; `vault_hash <id>` reports the first 8 bytes of the SHA-256 of the
  *   content parts and, for a picture, of the decoded pixels; `vault_docs` the one-time move of documents;
  *   `vault_find <chat item id>` the items that are copies of that chat item; `vault_note <name>` (extra
- *   `text`) writes a text note.
+ *   `text`) writes a text note; `vault_stream <id>` reads a core-encrypted item through the range reader
+ *   of the player (tag checked, then ranges) and compares it with the core's own decryption (SHA-256, first
+ *   8 bytes; the core's only up to the read limit).
  *
  * Output: ids, sections, counts, sizes and the disappearing mark, and folder names (on the test phones
  * those of the lab contacts and the test's own folders); never the content, a key or a blob name.
@@ -111,6 +113,29 @@ class VaultTestEntry(
           val chatItem = arg?.toLongOrNull() ?: return "error: vault_find needs a chat item id"
           val found = Vault.byChatItem(chatItem)
           if (found.isEmpty()) "none" else found.joinToString("\n") { "item ${it.id} ${it.section.label} folder=${it.folder ?: "-"}" }
+        }
+        "vault_stream" -> {
+          val id = arg?.toLongOrNull() ?: return "error: vault_stream needs an id"
+          val t0 = System.currentTimeMillis()
+          val r = Vault.coreReader(id) ?: return "error: not a core-encrypted item"
+          val verifyMs = System.currentTimeMillis() - t0
+          val md = java.security.MessageDigest.getInstance("SHA-256")
+          r.use {
+            val buf = ByteArray(200_000)
+            var pos = 0L
+            while (true) {
+              val n = it.readAt(pos, buf, 0, buf.size)
+              if (n <= 0) break
+              md.update(buf, 0, n)
+              pos += n
+            }
+            buf.fill(0)
+          }
+          val stream = md.digest().copyOf(8).joinToString("") { "%02x".format(it) }
+          val core = Vault.bytes(id)?.let { b ->
+            try { java.security.MessageDigest.getInstance("SHA-256").digest(b).copyOf(8).joinToString("") { "%02x".format(it) } } finally { b.fill(0) }
+          }
+          "ok verify_ms=$verifyMs size=${Vault.item(id)?.size} stream=$stream core=${core ?: "over the read limit"}" + (core?.let { " same=${if (it == stream) "yes" else "NO"}" } ?: "")
         }
         "vault_note" -> {
           val name = arg ?: return "error: vault_note needs a name"
