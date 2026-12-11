@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.core.graphics.drawable.toBitmap
 import chat.simplex.common.helpers.*
 import chat.simplex.common.model.*
+import chat.simplex.common.simplego.SimpleGoShare
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
 import java.io.BufferedOutputStream
@@ -49,6 +50,12 @@ actual fun ClipboardManager.shareText(text: String) {
 }
 
 fun openOrShareFile(text: String, fileSource: CryptoFile, justOpen: Boolean, useChooser: Boolean = true) {
+  // B32: an encrypted file is shared through the app's own content provider, which decrypts what the other app
+  // reads in memory; no decrypted copy is written. Opening with an app keeps upstream's way.
+  if (fileSource.cryptoArgs != null && !justOpen) {
+    shareEncryptedFile(fileSource, fileSource.cryptoArgs, useChooser)
+    return
+  }
   val uri = if (fileSource.cryptoArgs != null) {
     val tmpFile = File(tmpDir, fileSource.filePath)
     tmpFile.deleteOnExit()
@@ -77,6 +84,29 @@ fun openOrShareFile(text: String, fileSource: CryptoFile, justOpen: Boolean, use
       putExtra(Intent.EXTRA_STREAM, uri.toUri())
       type = mimeType
     }
+  }
+  if (useChooser) {
+    val shareIntent = Intent.createChooser(sendIntent, null)
+    shareIntent.addFlags(FLAG_ACTIVITY_NEW_TASK)
+    androidAppContext.startActivity(shareIntent)
+  } else {
+    sendIntent.addFlags(FLAG_ACTIVITY_NEW_TASK)
+    androidAppContext.startActivity(sendIntent)
+  }
+}
+
+/** Hands the encrypted file to another app as an address of [SimpleGoShareProvider]; see [SimpleGoShare]. */
+private fun shareEncryptedFile(fileSource: CryptoFile, args: CryptoFileArgs, useChooser: Boolean) {
+  val name = File(fileSource.filePath).name
+  val ext = name.substringAfterLast(".", "")
+  val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+  val token = SimpleGoShare.register(getAppFilePath(fileSource.filePath), args, name, mimeType)
+  val uri = Uri.parse("content://$APPLICATION_ID.share/$token")
+  val sendIntent = Intent(Intent.ACTION_SEND).apply {
+    putExtra(Intent.EXTRA_STREAM, uri)
+    type = mimeType
+    clipData = ClipData.newRawUri(name, uri)
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
   }
   if (useChooser) {
     val shareIntent = Intent.createChooser(sendIntent, null)
