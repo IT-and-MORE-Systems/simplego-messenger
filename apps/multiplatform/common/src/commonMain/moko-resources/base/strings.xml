@@ -3285,7 +3285,6 @@
   <string name="sx_vault_disappearing">From a disappearing message</string>
   <string name="sx_vault_cannot_show">SimpleGo cannot show this type yet. The file stays encrypted in your vault.</string>
   <string name="sx_vault_cannot_open_document">Opening documents comes later. Plain text shows here; this document stays encrypted in your vault.</string>
-  <string name="sx_vault_cannot_play_large">This item is larger than 128 MB and is stored in the form of the chat. It cannot be played without writing it decrypted to storage, so it is not played. It stays encrypted in your vault.</string>
   <string name="sx_vault_cannot_play">This item cannot be played.</string>
   <string name="sx_vault_play">Play</string>
   <string name="sx_vault_pause">Pause</string>

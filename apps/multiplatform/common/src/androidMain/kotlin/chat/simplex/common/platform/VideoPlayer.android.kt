@@ -69,7 +69,8 @@ actual class VideoPlayer actual constructor(
   }
 
   private fun start(seek: Long? = null, onProgressUpdate: (position: Long?, state: TrackState) -> Unit): Boolean {
-    val filepath = if (uri.scheme == "file") uri.toFile().absolutePath else getAppFilePath(uri)
+    val filepath = if (chat.simplex.common.simplego.SimpleGoCryptoStreams.isStream(uri)) chat.simplex.common.simplego.SimpleGoCryptoStreams.path(uri)
+      else if (uri.scheme == "file") uri.toFile().absolutePath else getAppFilePath(uri)
     if (filepath == null || !File(filepath).exists()) {
       Log.e(TAG, "No such file: $filepath")
       brokenVideo.value = true
@@ -83,7 +84,8 @@ actual class VideoPlayer actual constructor(
     VideoPlayerHolder.stopAll()
     if (listener.value == null) {
       runCatching {
-        val dataSourceFactory = DefaultDataSource.Factory(androidAppContext, DefaultHttpDataSource.Factory())
+        // SimpleGo (B30): an encrypted video is read by ranges, decrypted in memory
+        val dataSourceFactory = SimpleGoCryptoDataSource.Factory(DefaultDataSource.Factory(androidAppContext, DefaultHttpDataSource.Factory()))
         val source = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(Uri.parse(uri.toString())))
         player.setMediaSource(source, seek ?: 0L)
       }.onFailure {

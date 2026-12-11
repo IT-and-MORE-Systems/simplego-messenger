@@ -4797,6 +4797,10 @@ data class CryptoFile(
   }
 
   fun decryptedGet(): URI? {
+    // SimpleGo (B30): the player reads the encrypted file by ranges; nothing is decrypted into a file
+    if (chat.simplex.common.simplego.SimpleGoCryptoStreams.enabled && cryptoArgs != null) {
+      return chat.simplex.common.simplego.SimpleGoCryptoStreams.uriFor(if (isAbsolutePath) filePath else getAppFilePath(filePath), cryptoArgs)
+    }
     val decrypted = decryptedUris[filePath]
     return if (decrypted != null && decrypted.toFile().exists()) {
       decrypted

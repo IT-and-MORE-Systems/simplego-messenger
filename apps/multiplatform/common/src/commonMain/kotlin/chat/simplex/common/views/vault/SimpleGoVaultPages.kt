@@ -922,7 +922,7 @@ private fun VaultViewerPage(id: Long) {
           Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             when (playable) {
               true -> SimpleGoVault.backend?.Player(id, video = e.kind == VaultKind.VIDEO, modifier = Modifier.fillMaxWidth())
-              false -> VaultHonestLine(stringResource(MR.strings.sx_vault_cannot_play_large))
+              false -> VaultHonestLine(stringResource(MR.strings.sx_vault_cannot_play))
               null -> {}
             }
           }

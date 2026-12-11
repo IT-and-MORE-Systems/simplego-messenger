@@ -3056,7 +3056,6 @@
   <string name="sx_vault_disappearing">Aus einer verschwindenden Nachricht</string>
   <string name="sx_vault_cannot_show">SimpleGo kann diesen Typ noch nicht zeigen. Die Datei bleibt verschlüsselt in deinem Tresor.</string>
   <string name="sx_vault_cannot_open_document">Dokumente öffnen kommt später. Reiner Text wird hier gezeigt; dieses Dokument bleibt verschlüsselt in deinem Tresor.</string>
-  <string name="sx_vault_cannot_play_large">Dieser Eintrag ist größer als 128 MB und liegt in der Form des Chats vor. Er lässt sich nicht abspielen, ohne ihn entschlüsselt auf den Speicher zu schreiben, deshalb wird er nicht abgespielt. Er bleibt verschlüsselt in deinem Tresor.</string>
   <string name="sx_vault_cannot_play">Dieser Eintrag kann nicht abgespielt werden.</string>
   <string name="sx_vault_play">Abspielen</string>
   <string name="sx_vault_pause">Pause</string>

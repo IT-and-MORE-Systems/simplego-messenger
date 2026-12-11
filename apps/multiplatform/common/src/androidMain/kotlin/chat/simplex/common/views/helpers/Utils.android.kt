@@ -344,7 +344,9 @@ actual suspend fun saveTempImageUncompressed(image: ImageBitmap, asPng: Boolean)
 actual suspend fun getBitmapFromVideo(uri: URI, timestamp: Long?, random: Boolean, withAlertOnException: Boolean): VideoPlayerInterface.PreviewAndDuration =
   try {
     val mmr = MediaMetadataRetriever()
-    mmr.setDataSource(androidAppContext, uri.toUri())
+    // SimpleGo (B30): an encrypted video is read by ranges, decrypted in memory
+    if (chat.simplex.common.simplego.SimpleGoCryptoStreams.isStream(uri)) mmr.setDataSource(chat.simplex.common.platform.SimpleGoCryptoMediaDataSource(chat.simplex.common.simplego.SimpleGoCryptoStreams.open(uri)))
+    else mmr.setDataSource(androidAppContext, uri.toUri())
     val durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
     val image = when {
       timestamp != null -> mmr.getFrameAtTime(timestamp * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
@@ -363,7 +365,8 @@ actual suspend fun getBitmapFromVideo(uri: URI, timestamp: Long?, random: Boolea
 actual suspend fun hasVideoTrack(uri: URI): Boolean {
   val mmr = MediaMetadataRetriever()
   return try {
-    mmr.setDataSource(androidAppContext, uri.toUri())
+    if (chat.simplex.common.simplego.SimpleGoCryptoStreams.isStream(uri)) mmr.setDataSource(chat.simplex.common.platform.SimpleGoCryptoMediaDataSource(chat.simplex.common.simplego.SimpleGoCryptoStreams.open(uri)))
+    else mmr.setDataSource(androidAppContext, uri.toUri())
     mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
   } catch (e: Exception) {
     Log.e(TAG, "Utils.android hasVideoTrack error: ${e.message}")
