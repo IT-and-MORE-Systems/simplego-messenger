@@ -34,6 +34,7 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chatlist.openChat
 import chat.simplex.common.views.helpers.*
+import chat.simplex.common.simplego.SimpleGoFileExit
 import chat.simplex.common.views.vault.SimpleGoVaultChat
 import chat.simplex.common.views.vault.SimpleGoFileReachLine
 import chat.simplex.common.views.vault.SimpleGoVaultLine
@@ -469,7 +470,8 @@ fun ChatItemView(
                     val shareIfExists = {
                       when (val f = fileSource) {
                         null -> clipboard.shareText(text)
-                        else -> shareFile(cItem.text, f)
+                        // B32: the first share per profile says that the file leaves the messenger's protection
+                        else -> SimpleGoFileExit.request(SimpleGoFileExit.Kind.SHARE) { shareFile(cItem.text, f) }
                       }
                     }
                     if (chatModel.connectedToRemote() && fileSource == null) {
@@ -558,7 +560,7 @@ fun ChatItemView(
                         val shareIfExists = {
                           when (val f = fileSource) {
                             null -> clipboard.shareText(cItem.content.text)
-                            else -> shareFile(cItem.text, f)
+                            else -> SimpleGoFileExit.request(SimpleGoFileExit.Kind.SHARE) { shareFile(cItem.text, f) }
                           }
                           showMenu.value = false
                         }

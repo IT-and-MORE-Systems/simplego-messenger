@@ -3027,6 +3027,14 @@
   <string name="sx_reach_line_contact">Dieser Kontakt nutzt SimpleX anscheinend ohne Tor.</string>
   <string name="sx_reach_send_anyway">Trotzdem senden</string>
   <string name="sx_reach_line">Erreicht diesen Kontakt eventuell nicht (kein Tor)</string>
+  <string name="sx_exit_title">Diese Datei verlässt den Messenger</string>
+  <string name="sx_exit_share_line_1">Beim Teilen geht die Datei an eine andere App. Der Messenger schützt sie dann nicht mehr.</string>
+  <string name="sx_exit_share_line_2">Die andere App kann sie lesen.</string>
+  <string name="sx_exit_save_line_1">Beim Speichern wird die Datei im Speicher des Telefons abgelegt. Der Messenger schützt sie dann nicht mehr.</string>
+  <string name="sx_exit_save_line_2">Apps mit Zugriff auf den Speicher können sie lesen.</string>
+  <string name="sx_exit_share">Teilen</string>
+  <string name="sx_exit_save">Speichern</string>
+  <string name="sx_exit_dont_ask">Nicht mehr fragen</string>
   <string name="sx_vault_rename">Umbenennen</string>
   <string name="sx_vault_rename_folder">Ordner umbenennen</string>
   <string name="sx_vault_delete_folder">Ordner löschen</string>

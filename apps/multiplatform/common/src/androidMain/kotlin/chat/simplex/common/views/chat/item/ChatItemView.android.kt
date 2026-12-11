@@ -13,6 +13,7 @@ import chat.simplex.common.model.ChatItem
 import chat.simplex.common.model.MsgContent
 import chat.simplex.common.platform.FileChooserLauncher
 import chat.simplex.common.platform.saveImage
+import chat.simplex.common.simplego.SimpleGoFileExit
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
 import com.google.accompanist.permissions.PermissionStatus
@@ -38,16 +39,19 @@ actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserL
 actual fun rememberSaveContentAction(cItem: ChatItem, saveFileLauncher: FileChooserLauncher): () -> Unit {
   val writePermissionState = rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
   return {
-    when (cItem.content.msgContent) {
-      is MsgContent.MCImage -> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || writePermissionState.status == PermissionStatus.Granted) {
-          saveImage(cItem.file)
-        } else {
-          writePermissionState.launchPermissionRequest()
+    // B32: the first save per profile says that the file leaves the messenger's protection
+    SimpleGoFileExit.request(SimpleGoFileExit.Kind.SAVE) {
+      when (cItem.content.msgContent) {
+        is MsgContent.MCImage -> {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || writePermissionState.status == PermissionStatus.Granted) {
+            saveImage(cItem.file)
+          } else {
+            writePermissionState.launchPermissionRequest()
+          }
         }
+        is MsgContent.MCFile, is MsgContent.MCVoice, is MsgContent.MCVideo -> withLongRunningApi { saveFileLauncher.launch(cItem.file?.fileName ?: "") }
+        else -> {}
       }
-      is MsgContent.MCFile, is MsgContent.MCVoice, is MsgContent.MCVideo -> withLongRunningApi { saveFileLauncher.launch(cItem.file?.fileName ?: "") }
-      else -> {}
     }
   }
 }

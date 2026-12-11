@@ -24,6 +24,7 @@ import chat.simplex.common.model.CIFileStatus
 import chat.simplex.common.model.ChatInfo
 import chat.simplex.common.model.ChatItem
 import chat.simplex.common.platform.BackHandler
+import chat.simplex.common.simplego.SimpleGoFileExit
 import chat.simplex.common.simplego.SimpleGoFileReach
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.simpleGoBottomInset
@@ -32,9 +33,9 @@ import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.compose.stringResource
 
 /**
- * B32: the sheets of the conversation that ask before something leaves the messenger's reach: a file
- * that the contact may not be able to fetch (the first time in a conversation), and, in the same shape,
- * the question before Share and Save. Mounted in the conversation next to the sheet of a held attachment.
+ * B32: the sheets of the conversation that ask before a file goes: a file that the contact may not be
+ * able to fetch (the first time in a conversation), and, in the same shape, the question before Share
+ * and Save (the file leaves the messenger's protection). Mounted in the conversation next to the sheet of a held attachment.
  */
 @Composable
 fun SimpleGoFileSheets() {
@@ -48,6 +49,19 @@ fun SimpleGoFileSheets() {
       checkbox = null,
       onConfirm = { SimpleGoFileReach.send(reach) },
       onCancel = { SimpleGoFileReach.cancel() },
+    )
+  }
+  val exit = SimpleGoFileExit.question.value
+  if (exit != null) {
+    val share = exit.kind == SimpleGoFileExit.Kind.SHARE
+    ChoiceSheet(
+      key = exit,
+      title = MR.strings.sx_exit_title,
+      lines = if (share) listOf(MR.strings.sx_exit_share_line_1, MR.strings.sx_exit_share_line_2) else listOf(MR.strings.sx_exit_save_line_1, MR.strings.sx_exit_save_line_2),
+      confirm = if (share) MR.strings.sx_exit_share else MR.strings.sx_exit_save,
+      checkbox = MR.strings.sx_exit_dont_ask,
+      onConfirm = { dontAskAgain -> SimpleGoFileExit.confirm(exit, dontAskAgain) },
+      onCancel = { SimpleGoFileExit.cancel() },
     )
   }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.*
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import chat.simplex.common.model.*
+import chat.simplex.common.simplego.SimpleGoFileExit
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
@@ -120,8 +121,11 @@ fun CIFileView(
               filePath = getLoadedFilePath(file)
             }
             if (filePath != null) {
-              withLongRunningApi {
-                saveFileLauncher.launch(file.fileName)
+              // B32: the first save per profile says that the file leaves the messenger's protection
+              SimpleGoFileExit.request(SimpleGoFileExit.Kind.SAVE) {
+                withLongRunningApi {
+                  saveFileLauncher.launch(file.fileName)
+                }
               }
             } else {
               showToast(generalGetString(MR.strings.file_not_found))

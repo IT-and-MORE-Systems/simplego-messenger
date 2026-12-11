@@ -22,6 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
+import chat.simplex.common.simplego.SimpleGoFileExit
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.DEFAULT_PADDING
@@ -150,7 +151,7 @@ private fun MarkdownFileSaveButton(file: CIFile, bytes: ByteArray) {
   val saveFileLauncher = rememberFileChooserLauncher(false, bytes) { to: URI? ->
     if (to != null) copyBytesToFile(ByteArrayInputStream(bytes), to) {}
   }
-  IconButton({ withLongRunningApi { saveFileLauncher.launch(file.fileName) } }) {
+  IconButton({ SimpleGoFileExit.request(SimpleGoFileExit.Kind.SAVE) { withLongRunningApi { saveFileLauncher.launch(file.fileName) } } }) {
     Icon(painterResource(MR.images.ic_download), stringResource(MR.strings.save_verb), tint = MaterialTheme.colors.primary)
   }
 }
