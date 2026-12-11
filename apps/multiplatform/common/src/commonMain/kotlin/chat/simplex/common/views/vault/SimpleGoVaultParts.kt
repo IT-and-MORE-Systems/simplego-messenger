@@ -157,6 +157,7 @@ internal fun areaCount(a: VaultArea, n: Int): String {
 
 internal fun metaKindName(k: VaultMetaKind): StringResource = when (k) {
   VaultMetaKind.LOCATION -> MR.strings.sx_vault_meta_location
+  VaultMetaKind.LOCATION_REMOVED -> MR.strings.sx_vault_meta_location
   VaultMetaKind.DATE -> MR.strings.sx_vault_meta_date
   VaultMetaKind.CAMERA -> MR.strings.sx_vault_meta_camera
   VaultMetaKind.SERIAL -> MR.strings.sx_vault_meta_serial

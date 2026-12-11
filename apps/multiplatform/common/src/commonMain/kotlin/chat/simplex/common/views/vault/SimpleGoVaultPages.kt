@@ -885,7 +885,12 @@ private fun VaultMetadataSection(e: VaultEntry, meta: VaultMetadata?, read: Bool
         VaultCard {
           meta.fields.forEachIndexed { i, f ->
             if (i > 0) VaultRowDivider()
-            VaultDetailRow(stringResource(metaKindName(f.kind)), f.value, if (f.kind == VaultMetaKind.LOCATION) VaultColors.Location else SimpleGo.Text)
+            // B32: GPS fields that are all zero were blanked by the system; no number is shown as a place
+            VaultDetailRow(
+              stringResource(metaKindName(f.kind)),
+              if (f.kind == VaultMetaKind.LOCATION_REMOVED) stringResource(MR.strings.sx_vault_location_removed) else f.value,
+              if (f.kind == VaultMetaKind.LOCATION) VaultColors.Location else SimpleGo.Text
+            )
           }
           val o = meta.orientation
           if (o != null && o != 1) {

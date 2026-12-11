@@ -45,7 +45,9 @@ enum class VaultMarkKind { UNKNOWN, CLEAN, META, LOCATION;
 /** The kinds of details a file can carry; [bit] as stored by the Vault. The values are never stored. */
 enum class VaultMetaKind(val bit: Int) {
   LOCATION(0), DATE(1), CAMERA(2), SERIAL(3), SOFTWARE(4), AUTHOR(5), COPYRIGHT(6), COMMENT(7),
-  TITLE(8), THUMBNAIL(9), XMP(10), IPTC(11), MAKER_NOTES(12), PROPERTIES(13), TAGS(14);
+  TITLE(8), THUMBNAIL(9), XMP(10), IPTC(11), MAKER_NOTES(12), PROPERTIES(13), TAGS(14),
+  /** GPS fields present but all zero (blanked by the system): metadata, not a location. */
+  LOCATION_REMOVED(15);
 
   companion object {
     fun of(bits: Int): List<VaultMetaKind> = entries.filter { bits and (1 shl it.bit) != 0 }

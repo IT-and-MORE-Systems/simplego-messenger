@@ -3300,6 +3300,7 @@
   <string name="sx_vault_located_title">Location in files</string>
   <string name="sx_vault_located_none">No file shows a location.</string>
   <string name="sx_vault_meta_location">Location</string>
+  <string name="sx_vault_location_removed">Location removed by the system</string>
   <string name="sx_vault_meta_date">Date</string>
   <string name="sx_vault_meta_camera">Camera</string>
   <string name="sx_vault_meta_serial">Serial number</string>
