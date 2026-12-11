@@ -19,6 +19,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1231,9 +1233,12 @@ private fun VaultDialogLayer() {
       Text(d.title, style = simpleGoTextStyle(18f, SimpleGo.Text, FontWeight.SemiBold, lineHeight = 24f / 18f))
       if (d.message != null) Text(d.message, style = simpleGoTextStyle(14f, VaultColors.Count, lineHeight = 20f / 14f))
       if (d.input != null) {
+        // The field takes the focus at once, so the keyboard opens with the dialog.
+        val focus = remember(d) { FocusRequester() }
+        LaunchedEffect(d) { focus.requestFocus() }
         BasicTextField(
           input.value, { input.value = it },
-          Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SimpleGo.Background).padding(14.dp),
+          Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SimpleGo.Background).padding(14.dp).focusRequester(focus),
           textStyle = simpleGoTextStyle(16f, SimpleGo.Text),
           cursorBrush = SolidColor(SimpleGo.Gold),
           singleLine = true

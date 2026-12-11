@@ -3255,7 +3255,7 @@
   <string name="sx_vault_rename_folder">Rename folder</string>
   <string name="sx_vault_delete_folder">Delete folder</string>
   <string name="sx_vault_delete_folder_question">Delete the folder %s?</string>
-  <string name="sx_vault_delete_folder_hint">Everything in it goes too (%d items). This cannot be undone.</string>
+  <string name="sx_vault_delete_folder_hint">Everything in it goes too (items: %d). This cannot be undone.</string>
   <string name="sx_vault_folder_actions">Folder actions</string>
   <string name="sx_vault_show_grid">Show as grid</string>
   <string name="sx_vault_show_list">Show as list</string>

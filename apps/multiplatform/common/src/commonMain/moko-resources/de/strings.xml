@@ -3026,7 +3026,7 @@
   <string name="sx_vault_rename_folder">Ordner umbenennen</string>
   <string name="sx_vault_delete_folder">Ordner löschen</string>
   <string name="sx_vault_delete_folder_question">Den Ordner %s löschen?</string>
-  <string name="sx_vault_delete_folder_hint">Alles darin geht mit (%d Einträge). Das kann nicht rückgängig gemacht werden.</string>
+  <string name="sx_vault_delete_folder_hint">Alles darin geht mit (Einträge: %d). Das kann nicht rückgängig gemacht werden.</string>
   <string name="sx_vault_folder_actions">Ordner-Aktionen</string>
   <string name="sx_vault_show_grid">Als Raster zeigen</string>
   <string name="sx_vault_show_list">Als Liste zeigen</string>
