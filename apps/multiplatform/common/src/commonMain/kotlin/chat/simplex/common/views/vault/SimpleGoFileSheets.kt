@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.model.CIFileStatus
 import chat.simplex.common.model.ChatInfo
@@ -150,10 +149,10 @@ fun SimpleGoFileReachLine(chat: ChatInfo, item: ChatItem, alignEnd: Boolean) {
     horizontalArrangement = Arrangement.spacedBy(6.dp)
   ) {
     SimpleGoIconView(VaultIcons.Info, 15.dp, VaultColors.Meta)
+    // Wraps: under a picture the line has the picture's width only, and no word of it may be cut off
     Text(
       stringResource(MR.strings.sx_reach_line),
-      style = simpleGoTextStyle(13f, VaultColors.Meta, FontWeight.Medium, lineHeight = 17f / 13f),
-      maxLines = 1, overflow = TextOverflow.Ellipsis
+      style = simpleGoTextStyle(13f, VaultColors.Meta, FontWeight.Medium, lineHeight = 17f / 13f, align = if (alignEnd) TextAlign.End else TextAlign.Start)
     )
   }
 }
