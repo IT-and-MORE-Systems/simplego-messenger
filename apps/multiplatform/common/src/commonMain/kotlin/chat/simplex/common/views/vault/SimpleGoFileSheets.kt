@@ -152,7 +152,7 @@ fun SimpleGoFileReachLine(chat: ChatInfo, item: ChatItem, alignEnd: Boolean) {
     // Wraps: under a picture the line has the picture's width only, and no word of it may be cut off
     Text(
       stringResource(MR.strings.sx_reach_line),
-      style = simpleGoTextStyle(13f, VaultColors.Meta, FontWeight.Medium, lineHeight = 17f / 13f, align = if (alignEnd) TextAlign.End else TextAlign.Start)
+      style = simpleGoTextStyle(13f, VaultColors.Meta, FontWeight.Medium, lineHeight = 17f / 13f)
     )
   }
 }
