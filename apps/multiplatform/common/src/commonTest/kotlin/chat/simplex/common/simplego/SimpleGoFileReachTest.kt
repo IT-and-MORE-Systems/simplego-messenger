@@ -36,12 +36,10 @@ class SimpleGoFileReachTest {
     assertFalse(SimpleGoFileReach.onionOnly(server("xftp", onionA, publicHost)))
     assertFalse(SimpleGoFileReach.onionOnly(server("xftp", publicHost)))
     assertFalse(SimpleGoFileReach.onionOnly("garbage"))
-    assertTrue(SimpleGoFileReach.hasOnion(server("smp", publicHost, onionA)))
-    assertFalse(SimpleGoFileReach.hasOnion(server("smp", publicHost)))
   }
 
   @Test
-  fun aFileOnAnOnionOnlyServerForAContactWithoutOnionIsPossiblyNotFetchable() {
+  fun aFileOnAnOnionOnlyServerForAContactOnAPublicServerIsPossiblyNotFetchable() {
     val ours = listOf(server("xftp", onionA))
     val theirs = listOf(server("smp", publicHost))
     assertTrue(SimpleGoFileReach.notFetchable(ours, theirs))
@@ -58,14 +56,19 @@ class SimpleGoFileReachTest {
   }
 
   @Test
-  fun nothingShowsForAContactWhoseServerHasAnOnionHost() {
+  fun nothingShowsForAContactWithAnOnionOnlyServer() {
     val ours = listOf(server("xftp", onionA))
     // Between our two phones: the contact's queue is on our onion relay
     assertFalse(SimpleGoFileReach.notFetchable(ours, listOf(server("smp", onionB))))
-    // A contact on a server with both hosts can use Tor
-    assertFalse(SimpleGoFileReach.notFetchable(ours, listOf(server("smp", publicHost, onionB))))
-    // One queue with an onion host is enough to say that the contact can use Tor
+    // One onion-only queue is enough to say that the contact uses Tor
     assertFalse(SimpleGoFileReach.notFetchable(ours, listOf(server("smp", publicHost), server("smp", onionB))))
+  }
+
+  @Test
+  fun anOnionHostNextToAPublicOneDoesNotShowThatTheContactUsesTor() {
+    // A preset server as a SimpleX app stores it, with or without Tor
+    val preset = listOf(server("smp", publicHost, onionB))
+    assertTrue(SimpleGoFileReach.notFetchable(listOf(server("xftp", onionA)), preset))
   }
 
   @Test

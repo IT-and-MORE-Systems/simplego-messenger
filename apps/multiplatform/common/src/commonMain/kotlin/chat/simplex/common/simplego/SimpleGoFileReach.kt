@@ -18,9 +18,11 @@ import java.util.concurrent.ConcurrentHashMap
  * such file of a conversation and a line under each such file.
  *
  * The rule ([notFetchable]) is plain logic: a file is "possibly not fetchable" when every host of the XFTP
- * server it was uploaded to is an onion host, and the contact's own queue server (from the contact's
- * connection) has no onion host. When the XFTP server has a public host as well, nothing shows. The
- * Android app switches this on ([enabled]); the desktop shows nothing of it.
+ * server it was uploaded to is an onion host, and no queue server of the contact (from the contact's
+ * connection) is onion only. An onion-only queue server shows that the contact uses Tor. An onion host
+ * next to a public one shows nothing: SimpleX apps know both hosts of their preset servers and keep
+ * both, with or without Tor. When the XFTP server has a public host as well, nothing shows. The Android
+ * app switches this on ([enabled]); the desktop shows nothing of it.
  */
 object SimpleGoFileReach {
   @Volatile
@@ -44,16 +46,13 @@ object SimpleGoFileReach {
   /** True if the server has at least one host and every host is an onion host. */
   fun onionOnly(server: String): Boolean = hosts(server).let { h -> h.isNotEmpty() && h.all(::isOnion) }
 
-  /** True if the server has an onion host (a client with Tor can reach it by onion). */
-  fun hasOnion(server: String): Boolean = hosts(server).any(::isOnion)
-
   /**
    * [uploadServers]: the XFTP server(s) the file went to (before sending: every server it may go to).
    * [contactServers]: the servers of the contact's queues. Unknown facts (an empty list) never warn.
    */
   fun notFetchable(uploadServers: List<String>, contactServers: List<String>): Boolean =
     uploadServers.isNotEmpty() && uploadServers.all(::onionOnly) &&
-      contactServers.isNotEmpty() && contactServers.none(::hasOnion)
+      contactServers.isNotEmpty() && contactServers.none(::onionOnly)
 
   /** The XFTP servers a profile uploads to: the servers of its enabled operators with the storage role, and its own servers. */
   fun uploadServersOf(groups: List<UserOperatorServers>): List<String> =
