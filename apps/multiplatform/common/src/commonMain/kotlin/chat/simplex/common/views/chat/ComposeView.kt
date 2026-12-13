@@ -153,6 +153,10 @@ data class ComposeState(
       is ComposeContextItem.ForwardingItems -> true
       else -> false
     }
+  // B32: a file goes out with this message, attached here or forwarded from another conversation
+  val sendsFile: Boolean
+    get() = preview is ComposePreview.MediaPreview || preview is ComposePreview.FilePreview || preview is ComposePreview.VoicePreview ||
+      (contextItem as? ComposeContextItem.ForwardingItems)?.chatItems?.any { it.file != null } == true
   val reporting: Boolean
     get() = when (contextItem) {
       is ComposeContextItem.ReportedItem -> true
@@ -1048,8 +1052,7 @@ fun ComposeView(
       Unit
     }
     // B32: a file that the contact may not be able to fetch is asked about before it is sent
-    val hasFile = cs.preview is ComposePreview.MediaPreview || cs.preview is ComposePreview.FilePreview || cs.preview is ComposePreview.VoicePreview
-    SimpleGoFileReach.guard(toChat.chatInfo, hasFile, send)
+    SimpleGoFileReach.guard(toChat.chatInfo, cs.sendsFile, send)
   }
 
   fun onMessageChange(s: ComposeMessage) {
