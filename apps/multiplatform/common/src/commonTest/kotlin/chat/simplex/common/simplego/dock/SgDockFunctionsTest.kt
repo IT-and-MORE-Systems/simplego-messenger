@@ -23,6 +23,18 @@ class SgDockFunctionsTest {
     val ids = QuickFunctions.all.map { it.id }
     assertEquals(listOf(STANDBY, DEACTIVATED, MUTE, HINT_MEMORY, HINT_COUNT, PROFILE_B, ERASE_ALL), ids)
     assertEquals(ids.size, ids.toSet().size, "every id once")
+    // The tokens of the activation format (14.15, 14.16 point 17)
+    assertEquals(
+      listOf(
+        "simplego.incognito/standby", "simplego.incognito/deactivated", "host/mute", "simplego.incognito/hint_memory",
+        "simplego.incognito/hint_count", "simplego.incognito/profile_b", "host/erase_all",
+      ),
+      ids,
+    )
+    assertEquals("free", QuickFunctions.FREE)
+    assertTrue(ids.all { QuickFunctions.TOKEN.matches(it) }, "every id is a token")
+    assertFalse(QuickFunctions.TOKEN.matches(QuickFunctions.FREE), "free is no function")
+    assertEquals(listOf(PROFILE_B, ERASE_ALL), QuickFunctions.all.filter { !it.offered }.map { it.id }, "reserved, not offered")
     assertEquals(QuickFunctions.APP_INCOGNITO, QuickFunctions.byId(STANDBY)!!.appId)
     assertEquals(QuickFunctions.APP_INCOGNITO, QuickFunctions.byId(HINT_COUNT)!!.appId)
     assertNull(QuickFunctions.byId(MUTE)!!.appId, "Mute belongs to no App")
@@ -125,7 +137,29 @@ class SgDockFunctionsTest {
     val a = DockAssignment(listOf(null, HINT_COUNT, MUTE, null), listOf(DEACTIVATED, null, null, STANDBY), null, 2, 3, CalcHint.MEMORY)
     assertEquals(a, DockAssignment.decode(a.encode()))
     assertEquals(DockPackages.PRIVACY, DockAssignment.decode(DockPackages.PRIVACY.encode()))
-    assertEquals("v=1;r=lock.standby,lock.deactivated,,;l=net.mute,calc.hint_memory,calc.hint_count,;d=lock.standby;rs=0;ls=0;h=none", DockPackages.PRIVACY.encode())
+    assertEquals(
+      listOf(
+        "dock.package=privacy",
+        "dock.right.slot1=simplego.incognito/standby",
+        "dock.right.slot2=simplego.incognito/deactivated",
+        "dock.right.slot3=free",
+        "dock.right.slot4=free",
+        "dock.left.slot1=host/mute",
+        "dock.left.slot2=simplego.incognito/hint_memory",
+        "dock.left.slot3=simplego.incognito/hint_count",
+        "dock.left.slot4=free",
+        "dock.double_tap=simplego.incognito/standby",
+        "dock.right.shown=1",
+        "dock.left.shown=1",
+        "calc.hint=none",
+      ).joinToString("\n"),
+      DockPackages.PRIVACY.encode(),
+    )
+    // The keys in another order read the same
+    assertEquals(DockPackages.PRIVACY, DockAssignment.decode(DockPackages.PRIVACY.encode().split('\n').reversed().joinToString("\n")))
+    // A token of a function this build does not have is kept (it shows as a free slot)
+    val unknown = DockPackages.PRIVACY.copy(right = listOf("simplego.other/thing", null, null, null))
+    assertEquals(unknown, DockAssignment.decode(unknown.encode()))
   }
 
   @Test
@@ -133,13 +167,39 @@ class SgDockFunctionsTest {
     val good = DockPackages.PRIVACY.encode()
     assertNull(DockAssignment.decode(null))
     assertNull(DockAssignment.decode(""))
-    assertNull(DockAssignment.decode(good.replace("v=1", "v=2")))
-    assertNull(DockAssignment.decode(good.replace("r=lock.standby,lock.deactivated,,", "r=lock.standby,,")), "three slots")
-    assertNull(DockAssignment.decode(good.replace("rs=0", "rs=4")))
-    assertNull(DockAssignment.decode(good.replace("h=none", "h=loud")))
-    assertNull(DockAssignment.decode(good.replace("d=lock.standby", "d=Lock Standby")))
-    assertNull(DockAssignment.decode(good.replace("l=net.mute", "l=net/mute")))
+    assertNull(DockAssignment.decode(good.replace("dock.package=privacy", "dock.package=loud")), "unknown package")
+    assertNull(DockAssignment.decode(good.replace("dock.right.slot4=free\n", "")), "three slots")
+    assertNull(DockAssignment.decode(good + "\ndock.right.slot5=free"), "a fifth slot")
+    assertNull(DockAssignment.decode(good + "\ndock.left.slot1=free"), "a key twice")
+    assertNull(DockAssignment.decode(good.replace("dock.right.shown=1", "dock.right.shown=0")), "slots count from 1")
+    assertNull(DockAssignment.decode(good.replace("dock.left.shown=1", "dock.left.shown=5")))
+    assertNull(DockAssignment.decode(good.replace("calc.hint=none", "calc.hint=loud")))
+    assertNull(DockAssignment.decode(good.replace("dock.double_tap=simplego.incognito/standby", "dock.double_tap=Standby")))
+    assertNull(DockAssignment.decode(good.replace("dock.left.slot1=host/mute", "dock.left.slot1=net.mute")), "an old token is no token")
+    assertNull(DockAssignment.decode(good.replace("dock.left.slot1=host/mute", "dock.left.slot1=")), "an empty slot is free, not empty")
+    assertNull(DockAssignment.decode(good + "\n"))
     assertNull(DockAssignment.decode("garbage"))
+  }
+
+  @Test
+  fun anAssignmentStoredBeforeTheTokensIsMigrated() {
+    val old = "v=1;r=lock.standby,lock.deactivated,,;l=net.mute,calc.hint_memory,calc.hint_count,;d=lock.standby;rs=0;ls=0;h=none"
+    assertTrue(DockAssignment.isLegacy(old))
+    assertEquals(DockPackages.PRIVACY, DockAssignment.decode(old))
+    assertFalse(DockAssignment.isLegacy(DockPackages.PRIVACY.encode()))
+    val moved = "v=1;r=,calc.hint_count,net.mute,;l=lock.deactivated,,,lock.standby;d=lock.deactivated;rs=2;ls=3;h=count"
+    assertEquals(
+      DockAssignment(listOf(null, HINT_COUNT, MUTE, null), listOf(DEACTIVATED, null, null, STANDBY), DEACTIVATED, 2, 3, CalcHint.COUNT),
+      DockAssignment.decode(moved),
+    )
+    // An old token this build does not know becomes a free slot, the reserved ones their new tokens
+    val other = DockAssignment.decode("v=1;r=lock.other,profile.b,,;l=erase.all,,,;d=lock.other;rs=0;ls=0;h=memory")!!
+    assertEquals(listOf(null, PROFILE_B, null, null), other.right)
+    assertEquals(listOf(ERASE_ALL, null, null, null), other.left)
+    assertNull(other.doubleTap)
+    assertNull(DockAssignment.decode(old.replace("rs=0", "rs=4")))
+    assertNull(DockAssignment.decode(old.replace("h=none", "h=loud")))
+    assertNull(DockAssignment.decode("v=2;" + old.removePrefix("v=1;")), "only version 1 is migrated")
   }
 
   @Test

@@ -17,7 +17,8 @@ enum class QuickTap { RUN, TOGGLE }
  * are data: the Dock draws and runs whatever the assignment ([DockAssignment]) names, through the
  * handler the app registers for the id ([SgDock.handlers]); nothing in the Dock names a function.
  *
- * - [id]: stable, as in an app manifest later.
+ * - [id]: stable, the token of the activation format (14.15, 14.16): "<app>/<name>" for a function of an
+ *   App, "host/<name>" for one of the messenger itself; a free slot is "free".
  * - [appId]: the App of the activation format (14.13) the function belongs to, or null for one of the
  *   messenger itself; the function is offered only while that App is present and enabled.
  * - [icon], [iconOn]: the glyph, and for a switch the glyph while it is on.
@@ -50,16 +51,36 @@ interface QuickEnvironment {
 
 /** The registry of the quick functions (16.10). */
 object QuickFunctions {
-  const val STANDBY = "lock.standby"
-  const val DEACTIVATED = "lock.deactivated"
-  const val MUTE = "net.mute"
-  const val HINT_MEMORY = "calc.hint_memory"
-  const val HINT_COUNT = "calc.hint_count"
-  const val PROFILE_B = "profile.b"
-  const val ERASE_ALL = "erase.all"
-
   /** The App of the calculator disguise (activation format 14.13). */
   const val APP_INCOGNITO = "simplego.incognito"
+
+  /** The owner of the functions of the messenger itself in the tokens. */
+  const val HOST = "host"
+
+  const val STANDBY = "$APP_INCOGNITO/standby"
+  const val DEACTIVATED = "$APP_INCOGNITO/deactivated"
+  const val MUTE = "$HOST/mute"
+  const val HINT_MEMORY = "$APP_INCOGNITO/hint_memory"
+  const val HINT_COUNT = "$APP_INCOGNITO/hint_count"
+  const val PROFILE_B = "$APP_INCOGNITO/profile_b"
+  const val ERASE_ALL = "$HOST/erase_all"
+
+  /** The token of a free slot (and of no double tap); never the id of a function. */
+  const val FREE = "free"
+
+  /** The form of a function's token: "<owner>/<name>", lower case. */
+  val TOKEN = Regex("[a-z0-9][a-z0-9.-]{0,31}/[a-z0-9][a-z0-9_]{0,31}")
+
+  /** The tokens before format 14.15 (B34 before the push), for the migration of a stored assignment. */
+  val LEGACY: Map<String, String> = mapOf(
+    "lock.standby" to STANDBY,
+    "lock.deactivated" to DEACTIVATED,
+    "net.mute" to MUTE,
+    "calc.hint_memory" to HINT_MEMORY,
+    "calc.hint_count" to HINT_COUNT,
+    "profile.b" to PROFILE_B,
+    "erase.all" to ERASE_ALL,
+  )
 
   val all: List<QuickFunction> = listOf(
     QuickFunction(
@@ -108,10 +129,11 @@ enum class CalcHint(val key: String) {
 }
 
 /**
- * What the Dock of one profile root holds (16.10), stored in the root's sealed settings: the function
- * ids of the four slots of each side (null: a free slot), the function of GO's double tap (null: none),
- * which slot each handle shows, and the hint the calculator shows on standby. Data only: another
- * assignment moves every function to another slot without a change of code.
+ * What the Dock of one profile root holds (16.10), stored in the root's sealed settings: the package it
+ * comes from, the function tokens of the four slots of each side (null: a free slot), the function of GO's
+ * double tap (null: none), which slot each handle shows (0 to 3 here, slot1 to slot4 in the stored keys),
+ * and the hint the calculator shows on standby. Data only: another assignment moves every function to
+ * another slot without a change of code.
  */
 data class DockAssignment(
   val right: List<String?>,
@@ -120,6 +142,7 @@ data class DockAssignment(
   val rightShown: Int,
   val leftShown: Int,
   val hint: CalcHint,
+  val packageId: String = DockPackages.PRIVACY_ID,
 ) {
   init {
     require(right.size == SLOTS && left.size == SLOTS)
@@ -134,45 +157,108 @@ data class DockAssignment(
     if (side == DockSide.RIGHT) copy(rightShown = slot) else copy(leftShown = slot)
 
   /**
-   * One line of text: `v=1;r=a,b,,;l=c,,,;d=a;rs=0;ls=0;h=none`. Ids hold only the characters of
-   * [ID_CHARS], so the separators never occur in them.
+   * The stored keys, one `key=value` per line (B22a): dock.package, dock.right.slot1 to dock.right.slot4,
+   * dock.left.slot1 to dock.left.slot4 (a token or "free"), dock.double_tap (a token or "free"),
+   * dock.right.shown and dock.left.shown (1 to 4), calc.hint (none, memory or count).
    */
-  fun encode(): String =
-    "v=$VERSION;r=${right.joinToString(",") { it ?: "" }};l=${left.joinToString(",") { it ?: "" }};d=${doubleTap ?: ""};rs=$rightShown;ls=$leftShown;h=${hint.key}"
+  fun encode(): String {
+    val lines = mutableListOf("$KEY_PACKAGE=$packageId")
+    right.forEachIndexed { i, id -> lines += "${slotKey(DockSide.RIGHT, i)}=${id ?: QuickFunctions.FREE}" }
+    left.forEachIndexed { i, id -> lines += "${slotKey(DockSide.LEFT, i)}=${id ?: QuickFunctions.FREE}" }
+    lines += "$KEY_DOUBLE_TAP=${doubleTap ?: QuickFunctions.FREE}"
+    lines += "$KEY_RIGHT_SHOWN=${rightShown + 1}"
+    lines += "$KEY_LEFT_SHOWN=${leftShown + 1}"
+    lines += "$KEY_HINT=${hint.key}"
+    return lines.joinToString("\n")
+  }
 
   companion object {
     const val SLOTS = 4
-    private const val VERSION = 1
-    private val ID_CHARS = Regex("[a-z0-9._-]{1,48}")
+    const val KEY_PACKAGE = "dock.package"
+    const val KEY_DOUBLE_TAP = "dock.double_tap"
+    const val KEY_RIGHT_SHOWN = "dock.right.shown"
+    const val KEY_LEFT_SHOWN = "dock.left.shown"
+    const val KEY_HINT = "calc.hint"
+
+    /** dock.right.slot1 to dock.right.slot4, dock.left.slot1 to dock.left.slot4. */
+    fun slotKey(side: DockSide, slot: Int): String = "dock.${if (side == DockSide.RIGHT) "right" else "left"}.slot${slot + 1}"
+
+    private val KEYS: Set<String> =
+      setOf(KEY_PACKAGE, KEY_DOUBLE_TAP, KEY_RIGHT_SHOWN, KEY_LEFT_SHOWN, KEY_HINT) +
+        DockSide.entries.flatMap { side -> (0 until SLOTS).map { slotKey(side, it) } }
+
+    /** True if [text] is in the form before format 14.15; [decode] reads it, the caller stores it again. */
+    fun isLegacy(text: String?): Boolean = text != null && text.startsWith(LEGACY_PREFIX)
 
     /** The assignment in [text], or null if it is not one (the caller then takes the default package). */
     fun decode(text: String?): DockAssignment? {
       if (text.isNullOrEmpty()) return null
+      if (isLegacy(text)) return decodeLegacy(text)
+      val fields = mutableMapOf<String, String>()
+      for (line in text.split('\n')) {
+        val eq = line.indexOf('=')
+        if (eq <= 0) return null
+        val key = line.substring(0, eq)
+        if (key !in KEYS || fields.put(key, line.substring(eq + 1)) != null) return null
+      }
+      if (fields.keys != KEYS) return null
+      val pkg = fields.getValue(KEY_PACKAGE).takeIf { it in DockPackages.IDS } ?: return null
+      val right = (0 until SLOTS).map { slot(fields.getValue(slotKey(DockSide.RIGHT, it))) ?: return null }
+      val left = (0 until SLOTS).map { slot(fields.getValue(slotKey(DockSide.LEFT, it))) ?: return null }
+      val doubleTap = slot(fields.getValue(KEY_DOUBLE_TAP)) ?: return null
+      val rs = shown(fields.getValue(KEY_RIGHT_SHOWN)) ?: return null
+      val ls = shown(fields.getValue(KEY_LEFT_SHOWN)) ?: return null
+      val hint = CalcHint.of(fields.getValue(KEY_HINT)) ?: return null
+      return DockAssignment(right.map { it.id }, left.map { it.id }, doubleTap.id, rs, ls, hint, pkg)
+    }
+
+    // A slot's token: Slot(null) for "free", null for a value that is not a token
+    private class Slot(val id: String?)
+
+    private fun slot(value: String): Slot? = when {
+      value == QuickFunctions.FREE -> Slot(null)
+      QuickFunctions.TOKEN.matches(value) -> Slot(value)
+      else -> null
+    }
+
+    private fun shown(value: String): Int? = value.toIntOrNull()?.takeIf { it in 1..SLOTS }?.minus(1)
+
+    // The form before format 14.15: `v=1;r=a,b,,;l=c,,,;d=a;rs=0;ls=0;h=none` with the old tokens
+    private const val LEGACY_PREFIX = "v=1;"
+    private val LEGACY_ID = Regex("[a-z0-9._-]{1,48}")
+
+    private fun decodeLegacy(text: String): DockAssignment? {
       val fields = text.split(';').mapNotNull { part ->
         val eq = part.indexOf('=')
         if (eq <= 0) null else part.substring(0, eq) to part.substring(eq + 1)
       }.toMap()
-      if (fields["v"] != VERSION.toString()) return null
-      val right = slots(fields["r"]) ?: return null
-      val left = slots(fields["l"]) ?: return null
+      val right = legacySlots(fields["r"]) ?: return null
+      val left = legacySlots(fields["l"]) ?: return null
       val d = fields["d"] ?: return null
-      val doubleTap = if (d.isEmpty()) null else d.takeIf { ID_CHARS.matches(it) } ?: return null
+      val doubleTap = if (d.isEmpty()) null else (legacyId(d) ?: return null).takeIf { it != QuickFunctions.FREE }
       val rs = fields["rs"]?.toIntOrNull()?.takeIf { it in 0 until SLOTS } ?: return null
       val ls = fields["ls"]?.toIntOrNull()?.takeIf { it in 0 until SLOTS } ?: return null
       val hint = CalcHint.of(fields["h"]) ?: return null
-      return DockAssignment(right, left, doubleTap, rs, ls, hint)
+      return DockAssignment(right, left, doubleTap, rs, ls, hint, DockPackages.PRIVACY_ID)
     }
 
-    private fun slots(text: String?): List<String?>? {
+    // An old token as its new one; an old token this build does not know stays a free slot
+    private fun legacyId(id: String): String? = if (LEGACY_ID.matches(id)) QuickFunctions.LEGACY[id] ?: QuickFunctions.FREE else null
+
+    private fun legacySlots(text: String?): List<String?>? {
       val parts = text?.split(',') ?: return null
       if (parts.size != SLOTS) return null
-      return parts.map { id -> if (id.isEmpty()) null else id.takeIf { ID_CHARS.matches(it) } ?: return null }
+      return parts.map { id -> if (id.isEmpty()) null else (legacyId(id) ?: return null).takeIf { it != QuickFunctions.FREE } }
     }
   }
 }
 
 /** The ready-made packages of 16.10; "Privacy" is the default assignment. */
 object DockPackages {
+  /** The values of dock.package; "privacy" is the only package today. */
+  const val PRIVACY_ID = "privacy"
+  val IDS: Set<String> = setOf(PRIVACY_ID)
+
   val PRIVACY = DockAssignment(
     right = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATED, null, null),
     left = listOf(QuickFunctions.MUTE, QuickFunctions.HINT_MEMORY, QuickFunctions.HINT_COUNT, null),
@@ -180,6 +266,7 @@ object DockPackages {
     rightShown = 0,
     leftShown = 0,
     hint = CalcHint.NONE,
+    packageId = PRIVACY_ID,
   )
 
   val default: DockAssignment get() = PRIVACY
