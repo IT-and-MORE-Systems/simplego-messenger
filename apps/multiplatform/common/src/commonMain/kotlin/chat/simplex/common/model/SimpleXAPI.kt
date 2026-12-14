@@ -591,11 +591,12 @@ object ChatController {
         }
         Log.d(TAG, "startChat: running")
       }
-      // SimpleGo (B34): a muted profile root does not connect. The agent is stopped (whether it ran or
-      // not), so that nothing connects until Mute is switched off (resumeAfterMute).
-      if (SimpleGoMute.atChatStart()) {
+      // SimpleGo (B34): a muted profile root does not connect: the core gets the offline network before
+      // its agent starts (SimpleGoMute) and keeps it until Mute is switched off (resumeAfterMute). If it
+      // cannot be set, the agent is stopped, so that a muted phone is never online.
+      if (SimpleGoMute.atChatStart() && !apiSetNetworkConfig(SimpleGoMute.offline(getNetCfg()), showAlertOnError = false)) {
         apiStopChat()
-        Log.d(TAG, "startChat: muted, the core stays offline")
+        Log.e(TAG, "startChat: muted, the offline network could not be set, the agent is stopped")
         return
       }
       apiStartChat()
@@ -623,10 +624,13 @@ object ChatController {
   }
 
   /**
-   * SimpleGo (B34): Mute was switched off. The agent starts again, reconnects and fetches what waited; the
-   * configured servers are checked first, as at every start ([startChat]).
+   * SimpleGo (B34): Mute was switched off. The agent starts once more with the app's network, so that it
+   * subscribes every connection and sends every waiting message at once (after the offline network they
+   * wait in their retry intervals); the configured servers and the network mode are checked as at every
+   * start ([startChat]).
    */
   suspend fun resumeAfterMute() {
+    apiStopChat()
     apiSetNetworkConfig(getNetCfg())
     apiStartChat()
     val serversInUse = SimpleGoChatStart.serversInUse()
