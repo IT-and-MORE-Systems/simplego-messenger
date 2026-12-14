@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +39,7 @@ import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
+import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -47,11 +50,12 @@ import chat.simplex.common.views.helpers.openUriCatching
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.max
 
 /** The pages of the SimpleGo settings; [MAIN] is always below the others. */
-enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE }
+enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE, TYPING }
 
 enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 
@@ -128,6 +132,7 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
           SimpleGoSettingsPage.ABOUT -> AboutPage(bottomInset)
           SimpleGoSettingsPage.CODE_HINT -> CodeHintPage(bottomInset)
           SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset)
+          SimpleGoSettingsPage.TYPING -> TypingPage(pageShown, bottomInset)
         }
       }
     }
@@ -230,6 +235,11 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
           SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.CONTACT_SORT
         }
       }
+      // B33: the own keyboard (Android only)
+      if (SgTyping.enabled) {
+        SettingsDivider()
+        SettingsRow(TypingIcon, stringResource(MR.strings.sx_settings_typing), "", chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.TYPING) }
+      }
     }
     if (SimpleGoVaultSetting.enabled) {
       Section(stringResource(MR.strings.sx_settings_section_storage)) {
@@ -251,6 +261,96 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
 }
 
 private class TorStatus(val text: String, val color: Color)
+
+// The Typing page (B33)
+
+/** A keyboard: the key outline with keys and a space bar. */
+private val TypingIcon = SimpleGoIcon(1.8f, listOf("M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z", "M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 13.5h.01M17 13.5h.01M9.5 14h5"))
+
+/** The nine rows of "Gestures and shortcuts" (Phone handover 15.6, the ninth with the Android line). */
+private val TYPING_ROWS = listOf(
+  MR.strings.sx_typing_tap_title to MR.strings.sx_typing_tap_line,
+  MR.strings.sx_typing_up_title to MR.strings.sx_typing_up_line,
+  MR.strings.sx_typing_down_title to MR.strings.sx_typing_down_line,
+  MR.strings.sx_typing_hold_title to MR.strings.sx_typing_hold_line,
+  MR.strings.sx_typing_space_title to MR.strings.sx_typing_space_line,
+  MR.strings.sx_typing_delete_title to MR.strings.sx_typing_delete_line,
+  MR.strings.sx_typing_shift_title to MR.strings.sx_typing_shift_line,
+  MR.strings.sx_typing_stop_title to MR.strings.sx_typing_stop_line,
+  MR.strings.sx_typing_smiley_title to MR.strings.sx_typing_smiley_line,
+)
+
+/**
+ * Settings > Typing: the guide to the keyboard's gestures and shortcuts, and the switch "Vibrate on key
+ * press" of the open profile root. The rows come in one by one (Phone handover 9.3).
+ */
+@Composable
+private fun TypingPage(shown: Boolean, bottomInset: Dp) {
+  LaunchedEffect(shown) { if (shown) SgTyping.refresh() }
+  // A tap ends the rows' movement at once (and still works)
+  var settled by remember { mutableStateOf(false) }
+  Box(
+    Modifier.fillMaxSize().pointerInput(Unit) {
+      awaitPointerEventScope {
+        while (true) {
+          awaitPointerEvent(PointerEventPass.Initial)
+          settled = true
+        }
+      }
+    }
+  ) {
+    PageColumn(bottomInset, title = stringResource(MR.strings.sx_typing_title), back = { SimpleGoSettingsNav.back() }) {
+      Section(stringResource(MR.strings.sx_typing_section_gestures)) {
+        TYPING_ROWS.forEachIndexed { i, (title, line) ->
+          if (i > 0) SettingsDivider(start = 14.dp)
+          Column(
+            Modifier.fillMaxWidth().rowIn(i, shown, settled).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+          ) {
+            Text(stringResource(title), style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+            Text(stringResource(line), style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+          }
+        }
+      }
+      Section(stringResource(MR.strings.sx_typing_section_keyboard)) {
+        val on = SgTyping.haptics.value
+        Box(Modifier.rowIn(TYPING_ROWS.size, shown, settled)) {
+          SwitchRow(TypingIcon, stringResource(MR.strings.sx_typing_haptics), on) { SgTyping.setHaptics(!on) }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * A row comes in as every list of the Phone (handover 9.3): alternating from the left and the right by
+ * 60 dp, 40 ms apart, fading in 200 ms, at most 400 ms each, on the spring 150 / 0.86. [settled] ends it at once.
+ */
+@Composable
+private fun Modifier.rowIn(index: Int, shown: Boolean, settled: Boolean): Modifier {
+  val p = remember { Animatable(0f) }
+  val alpha = remember { Animatable(0f) }
+  LaunchedEffect(shown, settled) {
+    if (!shown) return@LaunchedEffect
+    if (settled) {
+      p.snapTo(1f)
+      alpha.snapTo(1f)
+      return@LaunchedEffect
+    }
+    delay(40L * index)
+    kotlinx.coroutines.coroutineScope {
+      launch { alpha.animateTo(1f, tween(200)) }
+      kotlinx.coroutines.withTimeoutOrNull(400) { p.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 150f)) }
+      p.snapTo(1f)
+    }
+  }
+  val density = LocalDensity.current
+  val side = if (index % 2 == 0) 1f else -1f
+  return graphicsLayer {
+    translationX = (1f - p.value) * side * with(density) { 60.dp.toPx() }
+    this.alpha = alpha.value
+  }
+}
 
 /** "Wird geprüft …" while checks 1 and 2 run, else the last result of check 1. */
 @Composable
