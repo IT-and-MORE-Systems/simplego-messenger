@@ -38,6 +38,8 @@ interface RootDatabases {
  *   saving a chat file (B32; off by default, so a record written before B32 asks).
  * - [typingHapticsOff]: the own keyboard does not vibrate on a key press (B33; on by default, so a record
  *   written before B33 vibrates).
+ * - [muted]: Mute is on for this root (B34): the core does not connect to a relay until it is switched off
+ *   (off by default, so a record written before B34 is not muted).
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -50,6 +52,7 @@ data class RootState(
   val shareNoAsk: Boolean = false,
   val saveNoAsk: Boolean = false,
   val typingHapticsOff: Boolean = false,
+  val muted: Boolean = false,
 )
 
 /**
@@ -59,6 +62,7 @@ data class RootState(
  * - `N_chat.db`, `N_agent.db`: the core's encrypted database set (with `-wal`, `-shm`, `-journal` while open),
  * - `N_settings.bin`: the sealed [RootState],
  * - `N_typing.bin`: the sealed Recent emojis of the own keyboard (B33), a fixed size whatever it holds,
+ * - `N_dock.bin`: the sealed assignment of the Dock (B34), a fixed size whatever it holds,
  * - `N/app_files`, `N/temp_files`: the core's files directories,
  * - `N/vault`: the root's Vault ([VaultStore]), the same shape in every root, used or unused.
  *
@@ -81,6 +85,9 @@ class ProfileRoots(
   /** The root's sealed Recent emojis (B33). */
   fun typingFile(index: Int): File = File(dataDir, NAMES[index] + TYPING_SUFFIX)
 
+  /** The root's sealed Dock assignment (B34). */
+  fun dockFile(index: Int): File = File(dataDir, NAMES[index] + DOCK_SUFFIX)
+
   fun directories(index: Int): List<File> = DIRS.map { File(File(dataDir, NAMES[index]), it) }
 
   /** The root's Vault folder (B29). */
@@ -95,7 +102,8 @@ class ProfileRoots(
   /** Every file of the root that can exist: the databases with their journals and backups, the records. */
   fun allFiles(index: Int): List<File> =
     databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } } + recordFile(index) +
-      File(recordFile(index).path + ".tmp") + typingFile(index) + File(typingFile(index).path + ".tmp")
+      File(recordFile(index).path + ".tmp") + typingFile(index) + File(typingFile(index).path + ".tmp") +
+      dockFile(index) + File(dockFile(index).path + ".tmp")
 
   /** The database set, the record and the directories exist. */
   fun isComplete(index: Int): Boolean =
@@ -118,6 +126,7 @@ class ProfileRoots(
     val f = recordFile(index)
     if (!f.isFile || f.length() != RECORD_BYTES.toLong()) writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
     randomTypingIfMissing(index)
+    randomDockIfMissing(index)
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -138,6 +147,7 @@ class ProfileRoots(
     val ok = databases.create(prefix(index), databases.randomKey(), null)
     writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
     writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
+    writeRawTo(dockFile(index), ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
     ensureDirectories(index)
     return ok && isComplete(index)
   }
@@ -151,6 +161,7 @@ class ProfileRoots(
     }
     writeState(index, key, RootState())
     writeRecent(index, key, emptyList())
+    writeDock(index, key, null)
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -168,7 +179,8 @@ class ProfileRoots(
    * Upstream's delete of the database, for root [index] (the root in use, its store closed): the
    * database files with their journals and backups go and the root's directories are emptied. The
    * Vault goes with the profile (its key came from the deleted database's key) and an empty shape takes
-   * its place, and so do the Recent emojis (random bytes until the next database writes its own). The
+   * its place, and so do the Recent emojis and the Dock assignment (random bytes until the next database
+   * writes its own). The
    * root's record (the lock's state of the root, which follows the key of the next database) and every
    * file of the other root and of upstream's shared directories stay.
    */
@@ -181,6 +193,7 @@ class ProfileRoots(
     vaultDir(index).deleteRecursively()
     VaultStore.ensureShape(vaultDir(index), random)
     writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
+    writeRawTo(dockFile(index), ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
   }
 
   /** The state of the root, or null if [key] does not open its record. */
@@ -190,7 +203,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1, plain[11].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -209,6 +222,7 @@ class ProfileRoots(
     plain[8] = if (state.shareNoAsk) 1 else 0
     plain[9] = if (state.saveNoAsk) 1 else 0
     plain[10] = if (state.typingHapticsOff) 1 else 0
+    plain[11] = if (state.muted) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
@@ -268,6 +282,52 @@ class ProfileRoots(
     if (!f.isFile || f.length() != TYPING_BYTES.toLong()) writeRecent(index, key, emptyList())
   }
 
+  /**
+   * The Dock assignment of the open root [index] (B34) as its text, or null if there is none (a new root)
+   * or [key] does not open the file (random bytes).
+   */
+  fun readDock(index: Int, key: String): String? {
+    val f = dockFile(index)
+    if (!f.isFile || f.length() != DOCK_BYTES.toLong()) return null
+    val plain = RootRecordCipher.open(key, f.readBytes(), DOCK_INFO) ?: return null
+    try {
+      if (plain[0] != DOCK_VERSION) return null
+      val len = ((plain[1].toInt() and 0xff) shl 8) or (plain[2].toInt() and 0xff)
+      if (len == 0 || 3 + len > plain.size) return null
+      return String(plain, 3, len, Charsets.UTF_8)
+    } finally {
+      plain.fill(0)
+    }
+  }
+
+  /** Stores [text] (null: none, the default) for the open root [index]; a text too long for the fixed size is refused. */
+  fun writeDock(index: Int, key: String, text: String?) {
+    val bytes = text?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+    require(3 + bytes.size <= DOCK_PLAIN_BYTES)
+    val plain = ByteArray(DOCK_PLAIN_BYTES)
+    plain[0] = DOCK_VERSION
+    plain[1] = (bytes.size shr 8).toByte()
+    plain[2] = bytes.size.toByte()
+    bytes.copyInto(plain, 3)
+    val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
+    try {
+      writeRawTo(dockFile(index), RootRecordCipher.seal(key, nonce, plain, DOCK_INFO))
+    } finally {
+      plain.fill(0)
+    }
+  }
+
+  /** The open root [index] gets a Dock file of its own (the default) if it has none of the right size. */
+  fun ensureDock(index: Int, key: String) {
+    val f = dockFile(index)
+    if (!f.isFile || f.length() != DOCK_BYTES.toLong() || RootRecordCipher.open(key, f.readBytes(), DOCK_INFO) == null) writeDock(index, key, null)
+  }
+
+  private fun randomDockIfMissing(index: Int) {
+    val f = dockFile(index)
+    if (!f.isFile || f.length() != DOCK_BYTES.toLong()) writeRawTo(f, ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
+  }
+
   private fun randomTypingIfMissing(index: Int) {
     val f = typingFile(index)
     if (!f.isFile || f.length() != TYPING_BYTES.toLong()) writeRawTo(f, ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
@@ -311,12 +371,20 @@ class ProfileRoots(
     const val TYPING_PLAIN_BYTES = 1536
     const val TYPING_BYTES = RootRecordCipher.NONCE_BYTES + TYPING_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
     private val TYPING_INFO = "simplego-root-typing-v1".toByteArray(Charsets.US_ASCII)
+
+    const val DOCK_SUFFIX = "_dock.bin"
+    private const val DOCK_VERSION: Byte = 1
+    /** Room for an assignment of nine ids of up to 48 characters each, with room to spare. */
+    const val DOCK_PLAIN_BYTES = 1024
+    const val DOCK_BYTES = RootRecordCipher.NONCE_BYTES + DOCK_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
+    private val DOCK_INFO = "simplego-root-dock-v1".toByteArray(Charsets.US_ASCII)
   }
 }
 
 /**
  * AES-256-GCM of a root's record under HKDF-SHA256(database key, info "simplego-root-record-v1"); the
- * Recent emojis (B33) the same way with the info "simplego-root-typing-v1", so the two keys differ.
+ * Recent emojis (B33) the same way with the info "simplego-root-typing-v1" and the Dock assignment (B34)
+ * with "simplego-root-dock-v1", so the keys differ.
  */
 object RootRecordCipher {
   const val NONCE_BYTES = 12
@@ -392,6 +460,7 @@ class RootMaintenance(private val layout: ProfileRoots, private val slots: KeySl
     val other = 1 - root
     val state = layout.stateOrDefault(root, key)
     layout.ensureTyping(root, key)
+    layout.ensureDock(root, key)
     if (!state.eraseOther) {
       layout.ensurePresent(other)
       return Outcome.OTHER_PRESENT
