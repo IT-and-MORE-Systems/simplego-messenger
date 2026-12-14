@@ -38,10 +38,20 @@ import chat.simplex.common.model.SimpleGoSecurityCentre
 import chat.simplex.common.platform.ForResultLaunch
 import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.ModalManager
+import chat.simplex.common.simplego.dock.DockAssignment
+import chat.simplex.common.simplego.dock.QuickFunctions
 import com.android.calculator2.Calculator
 import com.android.calculator2.FormulaHook
 import java.io.File
 import java.lang.ref.WeakReference
+
+/**
+ * B34: what a lock is asked to be. [AUTO] (leaving the app, the screen turning off) follows GO's double
+ * tap of the open root: Deactivated if the double tap runs Deactivated, else Standby (Settings > GO:
+ * "Auto-lock does the same"). [STANDBY] and [DEACTIVATED] come from the Dock. In hard mode every lock is
+ * Deactivated, as before.
+ */
+enum class LockKind { AUTO, STANDBY, DEACTIVATED }
 
 /**
  * The app opens as the calculator, the root of the app task. The messenger ([MainActivity])
@@ -167,7 +177,7 @@ object Unlock {
    * Locks and finishes every messenger activity at once, so that the calculator, the task root,
    * is the next view. Nothing is started from the background.
    */
-  fun lock(hardIfHardMode: Boolean = true) {
+  fun lock(hardIfHardMode: Boolean = true, kind: LockKind = LockKind.AUTO) {
     main.removeCallbacks(exemptionEnded)
     ForResultLaunch.finished()
     // The calculator's history is cleared at every lock (B29)
@@ -181,16 +191,35 @@ object Unlock {
     // A code change in progress ends with nothing changed
     CodeChange.clear()
     val wasUnlocked = UnlockState.isUnlocked
+    // B34: the open root's Dock (double tap, hint, Mute), read while its session is still open
+    val dock = if (wasUnlocked) dockOfSession() else null
     UnlockState.lock()
     messengerActivities.toList().forEach { if (!it.isFinishing) it.finish() }
     if (wasUnlocked) clearMessengerUi()
     if (::store.isInitialized) {
-      // In hard mode every lock is a hard lock; it checks the session key, so that goes after it
-      if (hardIfHardMode) HardLock.requestIfHardMode(appContext)
+      val deactivate = kind == LockKind.DEACTIVATED ||
+        (kind == LockKind.AUTO && dock?.first?.doubleTap == QuickFunctions.DEACTIVATED)
+      // Deactivated, or in hard mode every lock; both check the session key, so that goes after them
+      if (deactivate) HardLock.request(appContext) else if (hardIfHardMode) HardLock.requestIfHardMode(appContext)
+      // The calculator's hint in Standby (B34); none after Deactivated
+      if (wasUnlocked) {
+        val hard = deactivate || HardLock.flags(appContext).mode == LockMode.HARD
+        StandbyHints.locked(dock?.first?.hint ?: chat.simplex.common.simplego.dock.CalcHint.NONE, dock?.second ?: false, hard)
+      }
       store.endSession()
     }
     // After an erase of the messenger the process ends as soon as the app is no longer in front
     MessengerErase.onBackground()
+  }
+
+  /** The open root's Dock assignment and Mute, or null without a session. */
+  private fun dockOfSession(): Pair<DockAssignment, Boolean>? = try {
+    val root = store.sessionRoot()
+    val key = store.sessionKey()
+    if (root == null || key == null) null else DockSettings.assignmentOf(Roots.layout, root, key) to DockSettings.mutedOf(Roots.layout, root, key)
+  } catch (e: Exception) {
+    LockLog.i("lock: the Dock of the session was not read: ${e.javaClass.simpleName}")
+    null
   }
 
   // In-memory UI state that would otherwise be shown again after the next unlock.
@@ -287,6 +316,8 @@ object Unlock {
     SetupCommit.completeIfCommitted(activity.applicationContext)
     if (!completeKeys(activity.applicationContext)) return
     UnlockState.unlock()
+    // The calculator's hint and its count go when the messenger is opened (B34)
+    StandbyHints.unlocked()
     // Right after the unlock the history is cleared, so the unlock calculation never stays in it (B29)
     CalculatorHistory.clear(activity)
     val pending = UnlockState.takeIntent()

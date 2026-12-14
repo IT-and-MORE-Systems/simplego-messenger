@@ -293,6 +293,8 @@ class SimplexService: Service() {
     fun scheduleStart(context: Context) {
       // Hard locked: nothing restarts the service, and nothing is shown
       if (HardLock.locked(context)) return
+      // Muted (B34): nothing arrives, so no service and no notification
+      if (chat.simplex.app.unlock.Roots.mutedNow()) return
       Log.d(TAG, "Enqueuing work to start subscriber service")
       val workManager = context.getWorkManagerInstance()
       val startServiceRequest = OneTimeWorkRequest.Builder(ServiceStartWorker::class.java).build()
@@ -315,6 +317,7 @@ class SimplexService: Service() {
 
     private suspend fun serviceAction(action: Action) {
       if (HardLock.locked(androidAppContext)) return
+      if (chat.simplex.app.unlock.Roots.mutedNow()) return
       if (!NtfManager.areNotificationsEnabledInSystem()) {
         Log.d(TAG, "SimplexService serviceAction: ${action.name}. Notifications are not enabled in OS yet, not starting service")
         return

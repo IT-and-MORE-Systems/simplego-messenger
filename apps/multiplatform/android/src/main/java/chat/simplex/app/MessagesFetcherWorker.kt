@@ -54,6 +54,8 @@ class MessagesFetcherWork(
   override suspend fun doWork(): Result {
     // Hard locked: nothing starts the core, nothing is shown
     if (HardLock.locked(SimplexApp.context)) return Result.success()
+    // Muted (B34): the core stays offline
+    if (chat.simplex.app.unlock.Roots.mutedNow()) return Result.success()
     // Skip when Simplex service is currently working
     if (SimplexService.getServiceState(SimplexApp.context) == SimplexService.ServiceState.STARTED) {
       reschedule()

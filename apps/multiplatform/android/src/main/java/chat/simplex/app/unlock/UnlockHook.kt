@@ -167,6 +167,12 @@ class UnlockHook(
     RecentsPreview.update(activity)
   }
 
+  /** B34: the memory indicator, with the hint of Standby ([StandbyHints]); none in setup mode. */
+  override fun showsMemory(stored: Boolean): Boolean = if (setupMode) stored else StandbyHints.showsMemory(stored)
+
+  /** B34: the open bracket count, with the count of Standby ([StandbyHints]); none in setup mode. */
+  override fun openBracketsShown(open: Int): Int = if (setupMode) open else StandbyHints.openBracketsShown(open)
+
   /** Not activated and not set up: an activation code opens the file mode of the setup. */
   private fun isFileSetupCode(code: String): Boolean =
     !store.hasCode() && !activation.hasCode() && CalculatorCode.isActivationCode(code)

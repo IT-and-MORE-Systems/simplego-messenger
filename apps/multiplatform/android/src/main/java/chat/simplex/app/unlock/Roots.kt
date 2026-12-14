@@ -174,8 +174,33 @@ object Roots {
         initChatController(useKey = key, startChat = startChat)
         if (chatModel.chatDbStatus.value == DBMigrationResult.OK) CopyTag.write(appContext, current)
       }
-      if (chatModel.chatDbStatus.value == DBMigrationResult.OK) afterOpen(current, key)
+      if (chatModel.chatDbStatus.value == DBMigrationResult.OK) {
+        afterOpen(current, key)
+        // A start in Standby: the calculator's hint of the root (B34)
+        try {
+          StandbyHints.started(DockSettings.assignmentOf(layout, current, key).hint, DockSettings.mutedOf(layout, current, key))
+        } catch (e: Exception) {
+          LockLog.i("roots: the hint was not read: ${e.javaClass.simpleName}")
+        }
+      }
     }
+  }
+
+  /**
+   * B34: Mute of the root the core runs on, read with the key it runs on: the open session's, or in
+   * Standby the Keystore copy's. False where no key is at hand (hard locked: nothing runs then).
+   */
+  fun coreMuted(): Boolean {
+    val sessionKey = if (Unlock.store.sessionRoot() == current) Unlock.store.sessionKey() else null
+    val key = sessionKey ?: DatabaseUtils.ksDatabasePassword.get() ?: return false
+    return DockSettings.mutedOf(layout, current, key)
+  }
+
+  /** [coreMuted] for the service and the workers, which ask it before they start anything. */
+  fun mutedNow(): Boolean = try {
+    isInstalled() && coreMuted()
+  } catch (e: Throwable) {
+    false
   }
 
   /**

@@ -29,6 +29,10 @@ import chat.simplex.app.servers.NetworkModeStore
 import chat.simplex.app.support.SupportContact
 import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.unlock.ConnectionStatusSetting
+import chat.simplex.app.unlock.LockKind
+import chat.simplex.app.unlock.StandbyHints
+import chat.simplex.common.simplego.dock.QuickFunctions
+import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
@@ -298,6 +302,27 @@ class SimplexApp: Application(), LifecycleEventObserver {
     chat.simplex.common.simplego.keyboard.SgTyping.openPalette = { focus -> chat.simplex.common.simplego.keyboard.SgKeyboard.openPalette(focus) }
     chat.simplex.common.simplego.keyboard.SgTyping.resetKeyboard = { chat.simplex.common.simplego.keyboard.SgKeyboard.reset() }
     chat.simplex.common.simplego.keyboard.SgTyping.enabled = true
+    // SimpleGo (B34): Mute and the Dock of the open root, with the backends of its quick functions
+    val dock = { chat.simplex.app.unlock.DockSettings(Roots.layout, openRoot) }
+    SimpleGoMute.readForCore = { Roots.coreMuted() }
+    SimpleGoMute.write = { dock().setMuted(it) }
+    // Muted: no service, no worker and so no notification; switched off, the start of the chat brings them back
+    SimpleGoMute.applied = { on -> if (on) platform.androidChatStopped() }
+    SimpleGoMute.enabled = true
+    SgDock.readAssignment = { dock().assignment() }
+    SgDock.writeAssignment = { dock().setAssignment(it) }
+    // The calculator disguise is part of every Android build
+    SgDock.appEnabled = { it == QuickFunctions.APP_INCOGNITO }
+    SgDock.registerMute()
+    SgDock.registerHints()
+    SgDock.registerLocks(
+      lockOn = { Unlock.store.hasCode() },
+      standby = { Unlock.lock(kind = LockKind.STANDBY) },
+      deactivate = { Unlock.lock(kind = LockKind.DEACTIVATED) },
+    )
+    SgDock.enabled = true
+    // The calculator's count in Standby: the fact that a message arrived, nothing of it
+    SimpleGoCoreEvents.onMessageReceived = { StandbyHints.messageReceived(locked = !UnlockState.isUnlocked) }
     Vault.onChanged = { SimpleGoVault.changed() }
     Vault.onClosed = {
       SimpleGoVault.closed()
