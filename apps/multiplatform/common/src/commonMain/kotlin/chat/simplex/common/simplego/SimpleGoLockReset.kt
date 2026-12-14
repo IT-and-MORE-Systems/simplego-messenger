@@ -1,5 +1,6 @@
 package chat.simplex.common.simplego
 
+import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.views.chat.SimpleGoConversation
 import chat.simplex.common.views.chatlist.SimpleGoChatTab
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
@@ -30,5 +31,7 @@ object SimpleGoLockReset {
     SimpleGoFileReach.reset()
     SimpleGoFileExit.reset()
     SimpleGoSettingsNav.reset()
+    // B33: the keyboard and the palette are gone, its layer, caps lock and the `ä ö ü` key start over
+    SgTyping.lockReset()
   }
 }

@@ -73,6 +73,8 @@ actual fun hideKeyboard(view: Any?, clearFocus: Boolean) {
     }
     (androidAppContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(view.windowToken, 0)
   }
+  // SimpleGo B33: the own keyboard goes as the system keyboard went
+  if (chat.simplex.common.simplego.keyboard.SgTyping.enabled) chat.simplex.common.simplego.keyboard.SgKeyboard.hide()
 }
 
 actual fun androidIsFinishingMainActivity(): Boolean = (mainActivity.get()?.isFinishing == true)

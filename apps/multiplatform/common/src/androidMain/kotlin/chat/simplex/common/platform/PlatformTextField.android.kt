@@ -36,6 +36,8 @@ import chat.simplex.common.R
 import chat.simplex.common.helpers.toURI
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.model.ChatModel
+import chat.simplex.common.simplego.keyboard.SgKeyboard
+import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.ui.theme.CurrentColors
 import chat.simplex.common.ui.theme.SimpleGo
 import chat.simplex.common.views.chat.*
@@ -110,21 +112,22 @@ actual fun PlatformTextField(
         super.setOnReceiveContentListener(mimeTypes, listener)
       }
 
-      override fun onCreateInputConnection(editorInfo: EditorInfo): InputConnection {
-        val connection = super.onCreateInputConnection(editorInfo)
-        // SimpleGo: the incognito keyboard
-        SimpleGoKeyboard.apply(editorInfo)
-        EditorInfoCompat.setContentMimeTypes(editorInfo, arrayOf("image/*"))
-        val onCommit = InputConnectionCompat.OnCommitContentListener { inputContentInfo, _, _ ->
-          try {
-            inputContentInfo.requestPermission()
-          } catch (e: Exception) {
-            return@OnCommitContentListener false
-          }
-          ChatModel.sharedContent.value = SharedContent.Media("", listOf(inputContentInfo.contentUri.toURI()))
-          true
-        }
-        return InputConnectionCompat.createWrapper(connection, editorInfo, onCommit)
+      // SimpleGo B33: the system's input method never gets a connection to this field and is never
+      // started for it; the own keyboard types through [keyboardConnection]. Pictures from a system
+      // keyboard (rich content) cannot arrive any more: there is no system keyboard.
+      override fun onCreateInputConnection(editorInfo: EditorInfo): InputConnection? = null
+
+      // True only while [keyboardConnection] builds the connection: TextView gives none to a view
+      // that is no text editor, and the system must never see this view as one
+      private var buildingOwnConnection = false
+
+      override fun onCheckIsTextEditor(): Boolean = buildingOwnConnection
+
+      /** The field's own connection, for the own keyboard only. */
+      fun keyboardConnection(editorInfo: EditorInfo): InputConnection? {
+        buildingOwnConnection = true
+        val ic = try { super.onCreateInputConnection(editorInfo) } finally { buildingOwnConnection = false }
+        return ic?.also { SimpleGoKeyboard.apply(editorInfo) }
       }
 
       override fun onSelectionChanged(selStart: Int, selEnd: Int) {
@@ -136,10 +139,12 @@ actual fun PlatformTextField(
     }
     editText.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     editText.maxLines = 16
-    editText.inputType = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or editText.inputType
+    // SimpleGo B33: no suggestions, so the system's spell checker never reads the field
+    editText.inputType = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or editText.inputType
+    editText.showSoftInputOnFocus = false
     if (simpleGoField) {
       // SimpleGo B17: the keyboard's action key sends, as GO does; the text still wraps over several lines
-      editText.setRawInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+      editText.setRawInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
       editText.imeOptions = EditorInfo.IME_ACTION_SEND
       editText.setHorizontallyScrolling(false)
       editText.maxLines = 6
@@ -176,13 +181,31 @@ actual fun PlatformTextField(
         Log.e(TAG, e.stackTraceToString())
       }
     }
+    // SimpleGo B33: the field types with the own keyboard while it has the focus
+    var keyboardTarget: SgKeyboard.Target? = null
     editText.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
       // shows keyboard when user had search field on ChatView focused before clicking on this text field
       // it still produce weird animation of closing/opening keyboard but the solution is to replace this Android EditText with Compose BasicTextField
       if (hasFocus) {
+        val info = EditorInfo()
+        editText.keyboardConnection(info)?.let { ic ->
+          SgKeyboard.Target(ic, info, conversation = simpleGoField).also {
+            keyboardTarget = it
+            SgKeyboard.attach(it)
+          }
+        }
         showKeyboard = true
+      } else {
+        keyboardTarget?.let { SgKeyboard.detach(it) }
+        keyboardTarget = null
       }
     }
+    // A tap on the focused field brings the keys back (after Back closed them, or from the palette)
+    editText.setOnTouchListener { v, ev ->
+      if (ev.actionMasked == MotionEvent.ACTION_UP && v.hasFocus()) SgKeyboard.show()
+      false
+    }
+    if (simpleGoField) SgTyping.focusComposer = { editText.requestFocus() }
     editText.doOnTextChanged { text, _, _, _ ->
       if (!composeState.value.inProgress) {
         onMessageChange(ComposeMessage(text.toString(), TextRange(minOf(editText.selectionStart, editText.selectionEnd), maxOf(editText.selectionStart, editText.selectionEnd))))
@@ -210,8 +233,8 @@ actual fun PlatformTextField(
     }
     if (showKeyboard) {
       it.requestFocus()
-      val imm: InputMethodManager = androidAppContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-      imm.showSoftInput(it, InputMethodManager.SHOW_IMPLICIT)
+      // SimpleGo B33: the own keyboard, never the system's
+      SgKeyboard.show()
       showKeyboard = false
     }
     if (freeFocus) {
