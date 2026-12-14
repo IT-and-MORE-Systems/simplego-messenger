@@ -12,7 +12,9 @@ import kotlinx.coroutines.sync.withLock
  * goes through Orbot's SOCKS proxy at 127.0.0.1:9050, only onion hosts are used, and private
  * routing is used only for servers that are not ours (upstream's mode "unknown"). An
  * activation file sets the mode at its import ([NetworkModeStore.set]); the phone takes only
- * files with this mode until the other modes have their backend.
+ * files with this mode until the other modes have their backend. While Mute is on
+ * ([SimpleGoMute.active]) the same mode goes through [SimpleGoMute.OFFLINE_PROXY] instead, so
+ * nothing connects.
  */
 enum class NetworkMode(val value: String) {
   TOR_REQUIRED("tor_required");
@@ -56,10 +58,10 @@ object NetworkModeStore {
 object NetworkModeApply {
   private val mutex = Mutex()
 
-  /** True if the stored mode is in force in the core now. Logs only the result. */
+  /** True if the stored mode is in force in the core now (offline while muted). Logs only the result. */
   suspend fun ensureApplied(): Boolean = mutex.withLock {
     val mode = NetworkModeStore.get()
-    val result = mode != null && apply(mode)
+    val result = mode != null && apply(mode, SimpleGoMute.active)
     android.util.Log.i(TAG, "NetworkMode: ${if (result) "ok" else "failed"}")
     result
   }
@@ -68,18 +70,19 @@ object NetworkModeApply {
   suspend fun isApplied(): Boolean {
     val mode = NetworkModeStore.get() ?: return false
     val cfg = SimpleGoApi.getNetworkConfig() ?: return false
-    return NetworkModeRules.isApplied(mode, cfg)
+    return NetworkModeRules.isApplied(mode, cfg, SimpleGoMute.active)
   }
 
-  private suspend fun apply(mode: NetworkMode): Boolean {
+  private suspend fun apply(mode: NetworkMode, muted: Boolean): Boolean {
     val current = SimpleGoApi.getNetworkConfig() ?: return false
-    if (!NetworkModeRules.isApplied(mode, current)) {
-      val target = NetworkModeRules.target(mode, current)
+    if (!NetworkModeRules.isApplied(mode, current, muted)) {
+      val target = NetworkModeRules.target(mode, current, muted)
       if (!SimpleGoApi.setNetworkConfig(target)) return false
     }
     val after = SimpleGoApi.getNetworkConfig() ?: return false
-    if (!NetworkModeRules.isApplied(mode, after)) return false
-    // The app's own preferences say the same, so that the next start sets it before the chat runs
+    if (!NetworkModeRules.isApplied(mode, after, muted)) return false
+    // The app's own preferences say the same, so that the next start sets it before the chat runs; they
+    // never hold the offline proxy of Mute (setNetCfg does not store the proxy)
     val prefs = ChatController.appPrefs
     prefs.networkProxy.set(NetworkModeRules.TOR_PROXY)
     ChatController.setNetCfg(after)
@@ -95,16 +98,23 @@ object NetworkModeRules {
   /** Orbot's SOCKS port, with the random credentials that isolate the connections of each server. */
   val TOR_PROXY = NetworkProxy(host = SOCKS_HOST, port = SOCKS_PORT, auth = NetworkProxyAuth.ISOLATE)
 
-  /** [current] with the settings of [mode]; every other setting stays as it is. */
-  fun target(mode: NetworkMode, current: NetCfg): NetCfg = when (mode) {
+  /**
+   * [current] with the settings of [mode]; every other setting stays as it is. [muted]: the same with
+   * the offline proxy of Mute ([SimpleGoMute.OFFLINE_PROXY]) instead of Orbot.
+   */
+  fun target(mode: NetworkMode, current: NetCfg, muted: Boolean = false): NetCfg = when (mode) {
     NetworkMode.TOR_REQUIRED ->
-      current.copy(socksProxy = TOR_PROXY.toProxyString(), socksMode = SocksMode.Always, smpProxyMode = SMPProxyMode.Unknown)
-        .withOnionHosts(OnionHosts.REQUIRED)
+      current.copy(
+        socksProxy = if (muted) SimpleGoMute.OFFLINE_PROXY else TOR_PROXY.toProxyString(),
+        socksMode = SocksMode.Always,
+        smpProxyMode = SMPProxyMode.Unknown
+      ).withOnionHosts(OnionHosts.REQUIRED)
   }
 
-  fun isApplied(mode: NetworkMode, cfg: NetCfg): Boolean = when (mode) {
+  fun isApplied(mode: NetworkMode, cfg: NetCfg, muted: Boolean = false): Boolean = when (mode) {
     NetworkMode.TOR_REQUIRED ->
-      isTorProxy(cfg.socksProxy) && cfg.socksMode == SocksMode.Always && cfg.onionHosts == OnionHosts.REQUIRED &&
+      (if (muted) SimpleGoMute.isOfflineProxy(cfg.socksProxy) else isTorProxy(cfg.socksProxy)) &&
+          cfg.socksMode == SocksMode.Always && cfg.onionHosts == OnionHosts.REQUIRED &&
           cfg.smpProxyMode == SMPProxyMode.Unknown
   }
 

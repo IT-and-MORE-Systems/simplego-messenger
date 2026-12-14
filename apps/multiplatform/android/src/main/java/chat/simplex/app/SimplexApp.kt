@@ -306,6 +306,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
     val dock = { chat.simplex.app.unlock.DockSettings(Roots.layout, openRoot) }
     SimpleGoMute.readForCore = { Roots.coreMuted() }
     SimpleGoMute.write = { dock().setMuted(it) }
+    // The offline network while muted, the stored network mode again afterwards
+    SimpleGoMute.applyNetwork = { NetworkModeApply.ensureApplied() }
     // Muted: no service, no worker and so no notification; switched off, the start of the chat brings them back
     SimpleGoMute.applied = { on -> if (on) platform.androidChatStopped() }
     SimpleGoMute.enabled = true
