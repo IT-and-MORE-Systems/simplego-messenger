@@ -128,6 +128,18 @@ class DockSettingsTest {
   }
 
   @Test
+  fun anAssignmentStoredBeforeTheTokensIsStoredAgainWithTheNewKeys() {
+    val r = two()
+    r.writeDock(0, key0, "v=1;r=lock.standby,lock.deactivated,,;l=net.mute,calc.hint_memory,calc.hint_count,;d=lock.deactivated;rs=1;ls=2;h=count")
+    val expected = DockPackages.PRIVACY.withShown(DockSide.RIGHT, 1).withShown(DockSide.LEFT, 2)
+      .copy(doubleTap = QuickFunctions.DEACTIVATED, hint = CalcHint.COUNT)
+    assertEquals(expected, DockSettings.assignmentOf(r, 0, key0))
+    assertEquals("migrated in the file", expected.encode(), r.readDock(0, key0))
+    assertEquals(expected, DockSettings(r) { OpenRoot(0, key0) }.assignment())
+    assertEquals("the other root is untouched", DockPackages.PRIVACY, DockSettings.assignmentOf(r, 1, key1))
+  }
+
+  @Test
   fun aBrokenTextReadsAsTheDefault() {
     val r = two()
     r.writeDock(0, key0, "v=9;nothing")

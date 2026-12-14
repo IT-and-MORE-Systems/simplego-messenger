@@ -39,8 +39,13 @@ class DockSettings(private val roots: ProfileRoots, private val session: () -> O
 
   companion object {
     /** The assignment of root [index] with its database [key] (the core's key, also in Standby). */
-    fun assignmentOf(roots: ProfileRoots, index: Int, key: String): DockAssignment =
-      synchronized(roots) { DockAssignment.decode(roots.readDock(index, key)) ?: DockPackages.default }
+    fun assignmentOf(roots: ProfileRoots, index: Int, key: String): DockAssignment = synchronized(roots) {
+      val text = roots.readDock(index, key)
+      val assignment = DockAssignment.decode(text) ?: return@synchronized DockPackages.default
+      // An assignment stored before the tokens of format 14.15 is stored again with the new keys
+      if (DockAssignment.isLegacy(text)) roots.writeDock(index, key, assignment.encode())
+      assignment
+    }
 
     /** Mute of root [index] with its database [key]; a record the key does not open is not muted. */
     fun mutedOf(roots: ProfileRoots, index: Int, key: String): Boolean =
