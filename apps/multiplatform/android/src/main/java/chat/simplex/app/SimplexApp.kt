@@ -289,6 +289,15 @@ class SimplexApp: Application(), LifecycleEventObserver {
       switch.set(true)
     }
     chat.simplex.common.simplego.SimpleGoFileExit.enabled = true
+    // SimpleGo (B33): the own keyboard, its vibration switch and Recent emojis of the open root
+    val typing = { chat.simplex.app.unlock.TypingSettings(Roots.layout, openRoot) }
+    chat.simplex.common.simplego.keyboard.SgTyping.readHaptics = { typing().haptics.isOn() }
+    chat.simplex.common.simplego.keyboard.SgTyping.writeHaptics = { typing().haptics.set(it) }
+    chat.simplex.common.simplego.keyboard.SgTyping.readRecent = { typing().recent() }
+    chat.simplex.common.simplego.keyboard.SgTyping.addRecent = { typing().addRecent(it) }
+    chat.simplex.common.simplego.keyboard.SgTyping.openPalette = { focus -> chat.simplex.common.simplego.keyboard.SgKeyboard.openPalette(focus) }
+    chat.simplex.common.simplego.keyboard.SgTyping.resetKeyboard = { chat.simplex.common.simplego.keyboard.SgKeyboard.reset() }
+    chat.simplex.common.simplego.keyboard.SgTyping.enabled = true
     Vault.onChanged = { SimpleGoVault.changed() }
     Vault.onClosed = {
       SimpleGoVault.closed()

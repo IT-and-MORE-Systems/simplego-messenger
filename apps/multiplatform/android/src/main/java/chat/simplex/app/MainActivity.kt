@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.*
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -24,6 +25,8 @@ import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.onboarding.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.keyboard.SgKeyboardAccess
+import chat.simplex.common.simplego.keyboard.SimpleGoKeyboardHost
 import chat.simplex.res.*
 import java.lang.ref.WeakReference
 
@@ -75,8 +78,8 @@ class MainActivity: FragmentActivity() {
     setContent {
       // Nothing of the messenger is drawn once it is locked, until the activity is finished
       if (remember { UnlockState.unlocked }.value) {
-        // Every text field asks the keyboard not to learn while the incognito keyboard is on
-        SimpleGoIncognitoKeyboard {
+        // B33: every text field types with the own keyboard; the system keyboard never opens
+        SimpleGoKeyboardHost {
           AppScreen()
         }
       }
@@ -128,6 +131,12 @@ class MainActivity: FragmentActivity() {
     AppLock.recheckAuthState()
     // SimpleGo: the handle of the dock replaces Android's navigation handle
     if (UnlockState.isUnlocked) MessengerSystemBars.hideNavigationBar(this)
+  }
+
+  // B33: with TalkBack, lifting the finger from a key of the own keyboard types it
+  override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+    if (UnlockState.isUnlocked) SgKeyboardAccess.onWindowHover(ev)
+    return super.dispatchGenericMotionEvent(ev)
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

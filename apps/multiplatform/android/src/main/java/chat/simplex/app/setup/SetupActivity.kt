@@ -1,5 +1,6 @@
 package chat.simplex.app.setup
 
+import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
@@ -43,7 +44,8 @@ import chat.simplex.app.unlock.ImportProblem
 import chat.simplex.app.unlock.ScreenCapture
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.common.platform.Log
-import chat.simplex.common.platform.SimpleGoIncognitoKeyboard
+import chat.simplex.common.simplego.keyboard.SgKeyboardAccess
+import chat.simplex.common.simplego.keyboard.SimpleGoKeyboardHost
 import chat.simplex.common.platform.rememberLauncherForResult
 import chat.simplex.common.simplego.unlock.CalculatorCode
 import chat.simplex.common.ui.theme.SimpleGoWordmark
@@ -72,8 +74,8 @@ class SetupActivity : ComponentActivity() {
     setContent {
       MaterialTheme(colors = darkColors(primary = SetupColors.Gold, background = SetupColors.Background, surface = SetupColors.Card)) {
         SetupLocale {
-          // Every text field asks the keyboard not to learn while the incognito keyboard is on
-          SimpleGoIncognitoKeyboard {
+          // B33: every text field types with the own keyboard; the system keyboard never opens
+          SimpleGoKeyboardHost {
             SetupView(
               openCalculator = ::openCalculator,
               commit = { commitSetup(applicationContext) },
@@ -84,6 +86,12 @@ class SetupActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  // B33: with TalkBack, lifting the finger from a key of the own keyboard types it
+  override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+    SgKeyboardAccess.onWindowHover(ev)
+    return super.dispatchGenericMotionEvent(ev)
   }
 
   override fun onResume() {
@@ -480,6 +488,7 @@ private fun NamePage(back: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
       Text(setupString(R.string.setup_name_label), style = setupTextStyle(13, SetupColors.Hint))
       val shape = RoundedCornerShape(16.dp)
+      val nameFocus = remember { FocusRequester() }
       BasicTextField(
         value = SetupSession.name.value,
         onValueChange = { SetupSession.name.value = it },
@@ -488,7 +497,7 @@ private fun NamePage(back: () -> Unit) {
         cursorBrush = SolidColor(SetupColors.Gold),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { next() }),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
         decorationBox = { inner ->
           Box(
             Modifier
@@ -499,7 +508,11 @@ private fun NamePage(back: () -> Unit) {
               .padding(horizontal = 18.dp),
             contentAlignment = Alignment.Center
           ) {
-            Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { inner() }
+            // B33: the smiley at the start of the field opens the emoji palette
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              SgEmojiSmiley(focus = { nameFocus.requestFocus() }, modifier = Modifier.padding(end = 4.dp), color = SetupColors.Gold)
+              Box(Modifier.weight(1f), propagateMinConstraints = true) { inner() }
+            }
           }
         }
       )
