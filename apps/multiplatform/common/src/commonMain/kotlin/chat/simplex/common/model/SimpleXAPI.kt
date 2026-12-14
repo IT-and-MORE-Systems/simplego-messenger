@@ -591,6 +591,13 @@ object ChatController {
         }
         Log.d(TAG, "startChat: running")
       }
+      // SimpleGo (B34): a muted profile root does not connect. The agent is stopped (whether it ran or
+      // not), so that nothing connects until Mute is switched off (resumeAfterMute).
+      if (SimpleGoMute.atChatStart()) {
+        apiStopChat()
+        Log.d(TAG, "startChat: muted, the core stays offline")
+        return
+      }
       apiStartChat()
       // SimpleGo: the configured servers and network before anything else can use a connection;
       // without them the chat stops again. The desktop's activation flow shows its own failed apply,
@@ -613,6 +620,24 @@ object ChatController {
       Log.e(TAG, "failed starting chat $e")
       throw e
     }
+  }
+
+  /**
+   * SimpleGo (B34): Mute was switched off. The agent starts again, reconnects and fetches what waited; the
+   * configured servers are checked first, as at every start ([startChat]).
+   */
+  suspend fun resumeAfterMute() {
+    apiSetNetworkConfig(getNetCfg())
+    apiStartChat()
+    val serversInUse = SimpleGoChatStart.serversInUse()
+    if (appPlatform.isAndroid) SimpleGoServerCheck.checked(serversInUse)
+    if (!serversInUse) {
+      apiStopChat()
+      chatModel.chatRunning.value = false
+      Log.e(TAG, "resumeAfterMute: stopped, the configured servers are not in use")
+      return
+    }
+    platform.androidChatStartedAfterBeingOff()
   }
 
   suspend fun startChatWithoutUser() {
@@ -2859,6 +2884,7 @@ object ChatController {
             receiveFile(rhId, r.user, file.fileId, auto = true)
           }
           ntfManager.notifyMessageReceived(rhId, r.user, cInfo, cItem)
+          if (rhId == null) SimpleGoCoreEvents.messageReceived(cItem)
         }
       }
       is CR.ChatItemsStatusesUpdated ->

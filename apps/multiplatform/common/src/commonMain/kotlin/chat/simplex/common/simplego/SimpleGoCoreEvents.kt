@@ -1,6 +1,7 @@
 package chat.simplex.common.simplego
 
 import chat.simplex.common.model.AChatItem
+import chat.simplex.common.model.ChatItem
 
 /**
  * Events of the core that upstream's app does not handle but SimpleGo needs. The core's receiver calls
@@ -22,6 +23,25 @@ object SimpleGoCoreEvents {
    */
   @Volatile
   var onRcvFileComplete: ((AChatItem) -> Unit)? = null
+
+  /**
+   * B34: a new message arrived in the app's own core (a new received item with message content, of any
+   * chat). The Android app counts the messages that arrive in Standby for the calculator's hint; it is
+   * given the fact only, never the chat, the sender or the content. Called on the core's receiver path.
+   */
+  @Volatile
+  var onMessageReceived: (() -> Unit)? = null
+
+  /** A received item that counts as a waiting message: new, with message content. */
+  fun isWaitingMessage(item: ChatItem): Boolean = item.isRcvNew && item.content.msgContent != null
+
+  fun messageReceived(item: ChatItem) {
+    try {
+      if (isWaitingMessage(item)) onMessageReceived?.invoke()
+    } catch (e: Throwable) {
+      // A listener never breaks the chat
+    }
+  }
 
   fun agentUserDeleted(agentUserId: Long) {
     onAgentUserDeleted?.invoke(agentUserId)

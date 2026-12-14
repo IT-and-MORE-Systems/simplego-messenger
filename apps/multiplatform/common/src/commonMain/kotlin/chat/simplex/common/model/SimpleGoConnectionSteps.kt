@@ -1,7 +1,10 @@
 package chat.simplex.common.model
 
-/** How the status bar marks a step (ConnSteps.dc.html): a gold dot, an amber dot, or a gold tick. */
-enum class SimpleGoConnStepKind { WORKING, PROBLEM, DONE }
+/**
+ * How the status bar marks a step (ConnSteps.dc.html): a gold dot, an amber dot, or a gold tick; a note
+ * (B34, Phone handover 16.8: Mute and the Dock's answers) has a grey dot.
+ */
+enum class SimpleGoConnStepKind { WORKING, PROBLEM, DONE, NOTE }
 
 /**
  * The steps of the connection status bar that a signal of the app stands behind (B28). The texts
@@ -28,7 +31,14 @@ enum class SimpleGoConnStep(val kind: SimpleGoConnStepKind) {
   CONTACT_CHANGING_RELAY(SimpleGoConnStepKind.WORKING),
   INVITATION_INVALID(SimpleGoConnStepKind.PROBLEM),
   CONTACT_APP_OLD(SimpleGoConnStepKind.PROBLEM),
-  CONTACT_QUEUE_FULL(SimpleGoConnStepKind.PROBLEM);
+  CONTACT_QUEUE_FULL(SimpleGoConnStepKind.PROBLEM),
+  // Notes of the Dock (B34, 16.2): Mute lasts while it is on; the others are answers to a tap
+  MUTED(SimpleGoConnStepKind.NOTE),
+  MUTE_OFF(SimpleGoConnStepKind.NOTE),
+  HINT_ON_MEMORY(SimpleGoConnStepKind.NOTE),
+  HINT_ON_COUNT(SimpleGoConnStepKind.NOTE),
+  HINT_OFF(SimpleGoConnStepKind.NOTE),
+  LOCK_FIRST(SimpleGoConnStepKind.NOTE);
 
   companion object {
     /** The steps of a new contact while it is being made; an error of the core during one of them is shown. */
@@ -78,6 +88,12 @@ sealed class SimpleGoConnSignal {
 
   /** An error of the core that is shown only while a new contact is being made. */
   data class ContactError(val step: SimpleGoConnStep) : SimpleGoConnSignal()
+
+  /** Mute of the open root (B34): offline while it is on, with its note in the bar. */
+  data class Muted(val on: Boolean) : SimpleGoConnSignal()
+
+  /** An answer of the Dock to a tap (B34): a note for a moment. */
+  data class Note(val step: SimpleGoConnStep) : SimpleGoConnSignal()
 }
 
 /**
@@ -138,6 +154,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   private var core: Boolean? = null
   private var relays: SimpleGoConnSignal.Relays? = null
   private var relayCheck = false
+  private var muted = false
 
   private var relayStep: SimpleGoConnStep? = null
   private var relayStepAt = 0L
@@ -181,6 +198,12 @@ class SimpleGoConnCollector(private val now: () -> Long) {
       is SimpleGoConnSignal.Contact -> setEvent(signal.step)
       is SimpleGoConnSignal.ContactEnd -> if (event in signal.steps) event = null
       is SimpleGoConnSignal.ContactError -> if (event in SimpleGoConnStep.NEW_CONTACT_WORKING) setEvent(signal.step)
+      is SimpleGoConnSignal.Muted -> {
+        val was = muted
+        muted = signal.on
+        if (was && !signal.on) setEvent(SimpleGoConnStep.MUTE_OFF)
+      }
+      is SimpleGoConnSignal.Note -> setEvent(signal.step)
     }
     update()
   }
@@ -191,6 +214,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   /** What GO shows. */
   val phase: SimpleGoConnPhase
     get() = when {
+      muted -> SimpleGoConnPhase.OFFLINE
       core == false -> SimpleGoConnPhase.OFFLINE
       !online -> SimpleGoConnPhase.OFFLINE
       core == null -> SimpleGoConnPhase.CONNECTING
@@ -198,6 +222,9 @@ class SimpleGoConnCollector(private val now: () -> Long) {
       relays?.let(::relaysConnected) == true -> SimpleGoConnPhase.CONNECTED
       else -> SimpleGoConnPhase.CONNECTING
     }
+
+  /** GO connects and the Tor step is the current step (on Android: waiting for Orbot); B34, the violet globe. */
+  val torConnecting: Boolean get() = phase == SimpleGoConnPhase.CONNECTING && currentRelayStep() == SimpleGoConnStep.TOR_CONNECTING
 
   /** The step to show, the newest one, whatever the setting says. */
   val step: SimpleGoConnStep?
@@ -224,7 +251,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
    * active subscriptions decide whether the app is online (B29).
    */
   val shouldPoll: Boolean
-    get() = core == true && (relayCheck || phase == SimpleGoConnPhase.CONNECTING || (torOnly && !deviceOnline))
+    get() = !muted && core == true && (relayCheck || phase == SimpleGoConnPhase.CONNECTING || (torOnly && !deviceOnline))
 
   /** The next time something ends by itself, or null. */
   fun nextChange(): Long? {
@@ -262,6 +289,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   }
 
   private fun currentRelayStep(): SimpleGoConnStep? = when {
+    muted -> SimpleGoConnStep.MUTED
     core == false -> null
     !online -> SimpleGoConnStep.NETWORK_WAIT
     core == null -> null
@@ -289,7 +317,7 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   }
 
   private fun lifetime(step: SimpleGoConnStep): Long = when {
-    step.kind == SimpleGoConnStepKind.DONE -> DONE_MS
+    step.kind == SimpleGoConnStepKind.DONE || step.kind == SimpleGoConnStepKind.NOTE -> DONE_MS
     step == SimpleGoConnStep.CONTACT_UNREACHABLE -> WORKING_MS
     step.kind == SimpleGoConnStepKind.PROBLEM -> PROBLEM_MS
     else -> WORKING_MS

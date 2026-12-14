@@ -428,4 +428,92 @@ class SimpleGoConnectionStepsTest {
     c.tick()
     assertNull(c.step)
   }
+
+  // B34: Mute and the notes of the Dock
+
+  @Test
+  fun mutedGoIsOfflineWithItsNoteAndNothingIsAsked() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    c.on(Muted(true))
+    c.on(CoreStopped)
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+    assertEquals(MUTED, c.step)
+    assertEquals(SimpleGoConnStepKind.NOTE, c.step?.kind)
+    assertFalse(c.shouldPoll)
+    // It lasts while Mute is on
+    t += 60_000
+    c.tick()
+    assertEquals(MUTED, c.step)
+    assertNull(c.nextChange(), "nothing ends by itself while muted")
+  }
+
+  @Test
+  fun aStartWhileMutedStaysOffline() {
+    val c = collector()
+    c.on(Muted(true))
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase, "also before the core said anything")
+    c.on(Network(online = false))
+    assertEquals(MUTED, c.step, "Mute, not the network, is why nothing arrives")
+  }
+
+  @Test
+  fun muteOffSaysSoThenTheStartFollows() {
+    val c = collector()
+    c.on(Muted(true))
+    c.on(CoreStopped)
+    t += 1000
+    c.on(Muted(false))
+    assertEquals(MUTE_OFF, c.step)
+    assertNotEquals(SimpleGoConnPhase.CONNECTED, c.phase)
+    t += 10
+    c.on(CoreStarted)
+    assertEquals(RELAY_CONNECTING, c.step, "the newest wins")
+    assertEquals(SimpleGoConnPhase.CONNECTING, c.phase)
+    t += 10
+    c.on(connected)
+    assertEquals(RELAY_CONNECTED, c.step)
+  }
+
+  @Test
+  fun aNoteLastsAMoment() {
+    val c = collector()
+    c.on(CoreStarted)
+    c.on(connected)
+    t += 10_000
+    c.tick()
+    c.on(Note(HINT_ON_COUNT))
+    assertEquals(HINT_ON_COUNT, c.step)
+    assertEquals(SimpleGoConnPhase.CONNECTED, c.phase, "a note does not change GO")
+    t += SimpleGoConnCollector.DONE_MS
+    c.tick()
+    assertNull(c.step)
+    for (step in listOf(MUTED, MUTE_OFF, HINT_ON_MEMORY, HINT_ON_COUNT, HINT_OFF, LOCK_FIRST)) {
+      assertEquals(SimpleGoConnStepKind.NOTE, step.kind, step.name)
+    }
+  }
+
+  @Test
+  fun withTheSettingOffTheBarSaysNothingAboutMute() {
+    val c = collector()
+    c.barSetting = false
+    c.on(Muted(true))
+    assertNull(c.barStep)
+    assertEquals(SimpleGoConnPhase.OFFLINE, c.phase)
+  }
+
+  @Test
+  fun theTorStepIsKnownForTheGlobe() {
+    val c = collector()
+    c.on(TorOnly(on = true))
+    c.on(CoreStarted)
+    c.on(Tor(reachable = false))
+    assertTrue(c.torConnecting)
+    c.on(Tor(reachable = true))
+    assertFalse(c.torConnecting, "then the relay step")
+    c.on(Muted(true))
+    c.on(Tor(reachable = false))
+    assertFalse(c.torConnecting, "muted GO shows no globe")
+  }
 }

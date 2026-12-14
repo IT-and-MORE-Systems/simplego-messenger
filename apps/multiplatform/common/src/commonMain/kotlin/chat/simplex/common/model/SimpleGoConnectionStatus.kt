@@ -137,6 +137,9 @@ object SimpleGoConnectionStatus {
   /** What GO shows. */
   val phase = mutableStateOf(SimpleGoConnPhase.CONNECTING)
 
+  /** The connecting GO shows is the Tor step (B34: the globe turns violet then). */
+  val torStep = mutableStateOf(false)
+
   /** What the status bar shows: nothing with the setting off. */
   val barStep = mutableStateOf<SimpleGoConnStep?>(null)
 
@@ -154,6 +157,9 @@ object SimpleGoConnectionStatus {
     if (!enabled) return
     scope.launch { apply(s) }
   }
+
+  /** An answer of the Dock to a tap (B34), for a moment in the bar. */
+  fun note(step: SimpleGoConnStep) = signal(SimpleGoConnSignal.Note(step))
 
   /** Before a command is sent to the core (only the app's own core, not a remote host or another store). */
   fun command(cmd: CC) {
@@ -205,6 +211,7 @@ object SimpleGoConnectionStatus {
 
   private fun publish() {
     phase.value = collector.phase
+    torStep.value = collector.torConnecting
     showBar(collector.barStep)
     tickJob?.cancel()
     val next = collector.nextChange() ?: return

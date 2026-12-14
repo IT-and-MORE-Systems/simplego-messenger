@@ -38,6 +38,8 @@ private val BAR_HEIGHT = 36.dp
 private val BarText = Color(0xFFC9C9CE)
 private val Amber = Color(0xFFF2A23A)
 private val AmberText = Color(0xFFF2C88A)
+/** The grey dot of a note (B34, Phone handover 16.8). */
+private val NoteGrey = Color(0xFF8A8A92)
 private val SlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
@@ -128,9 +130,17 @@ private fun BarLine(step: SimpleGoConnStep) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
   ) {
-    if (step.kind == SimpleGoConnStepKind.DONE) Tick() else Dot(if (problem) Amber else SimpleGo.Gold)
+    when (step.kind) {
+      SimpleGoConnStepKind.DONE -> Tick()
+      SimpleGoConnStepKind.NOTE -> NoteDot()
+      else -> Dot(if (problem) Amber else SimpleGo.Gold)
+    }
     Text(
-      stringResource(stepText(step)),
+      when (step) {
+        SimpleGoConnStep.HINT_ON_MEMORY -> String.format(stringResource(MR.strings.sx_dock_hint_on), stringResource(MR.strings.sx_dock_memory))
+        SimpleGoConnStep.HINT_ON_COUNT -> String.format(stringResource(MR.strings.sx_dock_hint_on), stringResource(MR.strings.sx_dock_count))
+        else -> stringResource(stepText(step))
+      },
       Modifier.weight(1f, fill = false),
       style = simpleGoTextStyle(14f, if (problem) AmberText else BarText, FontWeight.Medium, align = TextAlign.Center),
       maxLines = 1,
@@ -152,6 +162,12 @@ private fun Dot(color: Color) {
       .dotGlow(color)
       .background(color, CircleShape)
   )
+}
+
+/** The 7 dp grey dot of a note: still, without a glow. */
+@Composable
+private fun NoteDot() {
+  Box(Modifier.size(7.dp).background(NoteGrey, CircleShape))
 }
 
 /**
@@ -205,4 +221,9 @@ private fun stepText(step: SimpleGoConnStep) = when (step) {
   SimpleGoConnStep.INVITATION_INVALID -> MR.strings.sx_conn_invitation_invalid
   SimpleGoConnStep.CONTACT_APP_OLD -> MR.strings.sx_conn_contact_app_old
   SimpleGoConnStep.CONTACT_QUEUE_FULL -> MR.strings.sx_conn_contact_queue_full
+  SimpleGoConnStep.MUTED -> MR.strings.sx_dock_mute_on
+  SimpleGoConnStep.MUTE_OFF -> MR.strings.sx_dock_mute_off
+  SimpleGoConnStep.HINT_ON_MEMORY, SimpleGoConnStep.HINT_ON_COUNT -> MR.strings.sx_dock_hint_on
+  SimpleGoConnStep.HINT_OFF -> MR.strings.sx_dock_hint_off
+  SimpleGoConnStep.LOCK_FIRST -> MR.strings.sx_dock_lock_first
 }
