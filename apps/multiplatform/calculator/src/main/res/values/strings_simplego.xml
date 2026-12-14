@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Added for SimpleGo: the memory keys and the indicators of the display. English and German
+  only; every other language shows the English text.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+
+    <!-- The memory key that empties the memory (MR, M+ and M- are in strings.xml). [CHAR_LIMIT=3] -->
+    <string name="memory_clear" translatable="false">MC</string>
+
+    <!-- Spoken names of the memory keys. -->
+    <string name="desc_memory_clear">memory clear</string>
+    <string name="desc_memory_recall">memory recall</string>
+    <string name="desc_memory_add">memory add</string>
+    <string name="desc_memory_subtract">memory subtract</string>
+
+    <!-- The memory indicator of the display. [CHAR_LIMIT=1] -->
+    <string name="indicator_memory" translatable="false">M</string>
+    <!-- Spoken: the memory holds a value. -->
+    <string name="desc_indicator_memory">memory in use</string>
+    <!-- Spoken: the open bracket count of the display. -->
+    <plurals name="desc_indicator_brackets">
+        <item quantity="one">%d bracket open</item>
+        <item quantity="other">%d brackets open</item>
+    </plurals>
+
+</resources>

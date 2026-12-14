@@ -13,7 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
- * Modified for SimpleGo: existingInstance() added for the erase of the messenger.
+ * Modified for SimpleGo: existingInstance() added for the erase of the messenger; the memory
+ * keys MC, MR, M+ and M- (memoryClear(), memoryRecall(), memoryAddMain()), one memory change
+ * at a time, with a recall of an empty memory that inserts a stored zero as a recall of a
+ * stored value does (prepareZero()).
  */
 
 package com.android.calculator2;
@@ -1145,6 +1148,13 @@ public class Evaluator implements CalculatorExpr.ExprResolver {
     public void clearEverything() {
         boolean dm = mMainExpr.mDegreeMode;
         cancelAll(true);
+        // Added for SimpleGo: memory changes in progress end with the memory
+        mMemoryQueue.clear();
+        mMemoryBusy = false;
+        mMemoryGeneration++;
+        mZeroGeneration++;
+        mZeroIndex = 0;
+        mZeroPending = false;
         setSavedIndex(0);
         setMemoryIndex(0);
         mExprDB.eraseAll();
@@ -1731,6 +1741,166 @@ public class Evaluator implements CalculatorExpr.ExprResolver {
      */
     public long getMemoryIndex() {
         return mMemoryIndex;
+    }
+
+    // Added for SimpleGo: the memory keys. Changes run one after the other, in the order of the
+    // keys, each once the value it needs is evaluated.
+    private final java.util.ArrayDeque<Runnable> mMemoryQueue = new java.util.ArrayDeque<>();
+    private boolean mMemoryBusy = false;
+    // When the change in progress started; one whose evaluation was cancelled without a callback
+    // (a quiet cancel) no longer holds up the next one after MEMORY_CHANGE_MAX_MS
+    private long mMemoryBusySince = 0;
+    private static final long MEMORY_CHANGE_MAX_MS = 5000;
+    // Counts clears: a callback of a change from before a clear changes nothing
+    private int mMemoryGeneration = 0;
+    // A stored, evaluated zero: what a recall of the empty memory inserts, the same way a recall of
+    // a stored value inserts that value. 0 until it is evaluated.
+    private long mZeroIndex = 0;
+    private boolean mZeroPending = false;
+    private int mZeroGeneration = 0;
+    private long mZeroSince = 0;
+
+    private void runMemoryChange(Runnable change) {
+        mMemoryQueue.add(change);
+        if (mMemoryBusy && android.os.SystemClock.uptimeMillis() - mMemoryBusySince > MEMORY_CHANGE_MAX_MS) {
+            mMemoryGeneration++;
+            mMemoryBusy = false;
+        }
+        if (!mMemoryBusy) {
+            nextMemoryChange();
+        }
+    }
+
+    private void nextMemoryChange() {
+        final Runnable change = mMemoryQueue.poll();
+        mMemoryBusy = change != null;
+        mMemoryBusySince = android.os.SystemClock.uptimeMillis();
+        if (change != null) {
+            change.run();
+        }
+    }
+
+    private void memoryChangeDone(int generation) {
+        if (generation != mMemoryGeneration) {
+            return;
+        }
+        mMemoryBusy = false;
+        nextMemoryChange();
+    }
+
+    /** Calls {@code done} with the result once the expression at {@code index} is evaluated, or with false. */
+    private void whenEvaluated(long index, java.util.function.Consumer<Boolean> done) {
+        requireResult(index, new EvaluationListener() {
+            @Override
+            public void onCancelled(long i) {
+                done.accept(false);
+            }
+
+            @Override
+            public void onError(long i, int errorId) {
+                done.accept(false);
+            }
+
+            @Override
+            public void onEvaluate(long i, int initPrecOffset, int msdIndex, int lsdOffset,
+                    String truncatedWholePart) {
+                done.accept(true);
+            }
+
+            @Override
+            public void onReevaluate(long i) {
+            }
+        }, mDummyCharMetricsInfo);
+    }
+
+    /** Added for SimpleGo: MC, the memory becomes empty. */
+    public void memoryClear() {
+        runMemoryChange(() -> {
+            setMemoryIndex(0);
+            memoryChangeDone(mMemoryGeneration);
+        });
+    }
+
+    /**
+     * Added for SimpleGo: M+ and M-, the value of the main expression is added to the memory or
+     * subtracted from it (an empty memory counts as 0). Nothing changes for an expression without
+     * a value (empty, or an error).
+     */
+    public void memoryAddMain(final boolean subtract) {
+        final ExprInfo snapshot = copy(MAIN_INDEX, false);
+        if (snapshot.mExpr.isEmpty()) {
+            return;
+        }
+        runMemoryChange(() -> {
+            final int generation = mMemoryGeneration;
+            final long valueIndex = addToDB(false, snapshot);
+            whenEvaluated(valueIndex, ok -> {
+                if (generation != mMemoryGeneration) {
+                    return;
+                }
+                final CalculatorExpr value = ok ? getCollapsedExpr(valueIndex) : null;
+                final CalculatorExpr memory = mMemoryIndex != 0 ? getCollapsedExpr(mMemoryIndex) : null;
+                if (value == null || (mMemoryIndex != 0 && memory == null)) {
+                    memoryChangeDone(generation);
+                    return;
+                }
+                final CalculatorExpr sum = new CalculatorExpr();
+                if (memory != null) {
+                    sum.append(memory);
+                }
+                if (memory != null || subtract) {
+                    sum.add(subtract ? R.id.op_sub : R.id.op_add);
+                }
+                sum.append(value);
+                final long sumIndex = addToDB(false, new ExprInfo(sum, false));
+                whenEvaluated(sumIndex, done -> {
+                    if (generation != mMemoryGeneration) {
+                        return;
+                    }
+                    if (done) {
+                        setMemoryIndex(sumIndex);
+                    }
+                    memoryChangeDone(generation);
+                });
+            });
+        });
+    }
+
+    /**
+     * Added for SimpleGo: MR, the memory's value is added to the main expression; an empty memory
+     * gives 0, inserted as a stored value is. True if something was added.
+     */
+    public boolean memoryRecall() {
+        final long index = mMemoryIndex != 0 ? mMemoryIndex : mZeroIndex;
+        if (index == 0) {
+            return false;
+        }
+        appendExpr(index);
+        return true;
+    }
+
+    /** Added for SimpleGo: makes the stored zero of {@link #memoryRecall} ready, once per process and after every clear. */
+    public void prepareZero() {
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (mZeroIndex != 0 || (mZeroPending && now - mZeroSince <= MEMORY_CHANGE_MAX_MS)) {
+            return;
+        }
+        mZeroPending = true;
+        mZeroSince = now;
+        final int generation = ++mZeroGeneration;
+        final CalculatorExpr zero = new CalculatorExpr();
+        zero.add(R.id.digit_0);
+        final long index = addToDB(false, new ExprInfo(zero, false));
+        whenEvaluated(index, ok -> {
+            if (generation != mZeroGeneration) {
+                // Cleared meanwhile
+                return;
+            }
+            mZeroPending = false;
+            if (ok) {
+                mZeroIndex = index;
+            }
+        });
     }
 
     private Uri uriForSaved() {

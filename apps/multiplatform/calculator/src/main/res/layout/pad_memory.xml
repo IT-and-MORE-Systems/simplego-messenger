@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Added for SimpleGo: the memory keys MC, MR, M+ and M-, a row above the numeric and the
+  operator pad, in the operator pad's look. Its end padding leaves the edge of the advanced pad
+  free, as the operator pad does.
+  -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pad_memory"
+    android:layout_width="match_parent"
+    android:layout_height="0dip"
+    android:layout_weight="1"
+    android:background="@color/pad_operator_background_color"
+    android:orientation="horizontal"
+    android:paddingStart="8dip"
+    android:paddingTop="2dip"
+    android:paddingEnd="28dip">
+
+    <Button
+        android:id="@+id/mem_clear"
+        style="@style/PadButtonStyle.Memory"
+        android:contentDescription="@string/desc_memory_clear"
+        android:text="@string/memory_clear" />
+
+    <Button
+        android:id="@+id/mem_recall"
+        style="@style/PadButtonStyle.Memory"
+        android:contentDescription="@string/desc_memory_recall"
+        android:text="@string/memory_recall" />
+
+    <Button
+        android:id="@+id/mem_add"
+        style="@style/PadButtonStyle.Memory"
+        android:contentDescription="@string/desc_memory_add"
+        android:text="@string/memory_add" />
+
+    <Button
+        android:id="@+id/mem_subtract"
+        style="@style/PadButtonStyle.Memory"
+        android:contentDescription="@string/desc_memory_subtract"
+        android:text="@string/memory_subtract" />
+
+</LinearLayout>

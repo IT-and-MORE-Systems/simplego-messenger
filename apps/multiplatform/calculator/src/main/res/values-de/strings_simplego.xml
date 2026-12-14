@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Added for SimpleGo: the memory keys and the indicators of the display, German.
+  -->
+<resources>
+
+    <string name="desc_memory_clear">Speicher löschen</string>
+    <string name="desc_memory_recall">Speicher abrufen</string>
+    <string name="desc_memory_add">zum Speicher addieren</string>
+    <string name="desc_memory_subtract">vom Speicher subtrahieren</string>
+
+    <string name="desc_indicator_memory">Speicher belegt</string>
+    <plurals name="desc_indicator_brackets">
+        <item quantity="one">%d Klammer offen</item>
+        <item quantity="other">%d Klammern offen</item>
+    </plurals>
+
+</resources>

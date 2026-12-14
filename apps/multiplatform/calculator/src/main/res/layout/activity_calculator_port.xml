@@ -15,7 +15,7 @@
   limitations under the License.
 
   Modified for SimpleGo: areas of the formula hook above and below the display
-  (formula_hook_area).
+  (formula_hook_area); the row of memory keys above the pads (pad_memory).
   -->
 
 <LinearLayout
@@ -43,10 +43,20 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <include layout="@layout/pad_numeric" />
-            <include layout="@layout/pad_operator" />
+            <include layout="@layout/pad_memory" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dip"
+                android:layout_weight="4">
+
+                <include layout="@layout/pad_numeric" />
+                <include layout="@layout/pad_operator" />
+
+            </LinearLayout>
 
         </LinearLayout>
 

@@ -13,6 +13,8 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
+
+  Modified for SimpleGo: the indicators of the display beside the mode (indicators).
   -->
 
 <Toolbar
@@ -28,6 +30,15 @@
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
         android:textAllCaps="true"
+        android:textSize="16sp" />
+
+    <!-- Added for SimpleGo: the indicators "M" and "( n", filled by the calculator -->
+    <TextView
+        android:id="@+id/indicators"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dip"
+        android:fontFamily="sans-serif-medium"
         android:textSize="16sp" />
 
 </Toolbar>

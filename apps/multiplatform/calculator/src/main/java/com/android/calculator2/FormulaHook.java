@@ -62,6 +62,22 @@ public interface FormulaHook {
     }
 
     /**
+     * Whether the display shows the memory indicator "M". {@code stored} is true while the memory
+     * holds a value; a calculator without a hook shows the indicator exactly then.
+     */
+    default boolean showsMemory(boolean stored) {
+        return stored;
+    }
+
+    /**
+     * The number the display shows as its open bracket count "( n", or 0 for none. {@code open} is
+     * the number of brackets the formula leaves open; a calculator without a hook shows that.
+     */
+    default int openBracketsShown(int open) {
+        return open;
+    }
+
+    /**
      * The decision for a pending "=".
      */
     interface EqualsCallback {
@@ -77,6 +93,7 @@ public interface FormulaHook {
      */
     final class Registry {
         private static volatile FormulaHook sHook;
+        private static volatile Runnable sIndicatorListener;
 
         private Registry() {
         }
@@ -87,6 +104,22 @@ public interface FormulaHook {
 
         static FormulaHook get() {
             return sHook;
+        }
+
+        /** The calculator in front listens while it is shown; null when none is. */
+        static void setIndicatorListener(Runnable listener) {
+            sIndicatorListener = listener;
+        }
+
+        /**
+         * What {@link #showsMemory} or {@link #openBracketsShown} answers may have changed: the
+         * calculator in front draws its indicators again. Call on the UI thread.
+         */
+        public static void indicatorsChanged() {
+            final Runnable listener = sIndicatorListener;
+            if (listener != null) {
+                listener.run();
+            }
         }
     }
 }

@@ -21,7 +21,10 @@
  * status bar, the main layout above the navigation bar and the history between both bars where
  * Android draws edge to edge; the base context and the default locale in the system language
  * (SystemLocale); the instant result is not shown for a formula the hook holds
- * (FormulaHook.holdsInstantResult, in evaluateInstantIfNecessary()).
+ * (FormulaHook.holdsInstantResult, in evaluateInstantIfNecessary()); the memory keys MC, MR,
+ * M+ and M- (onButtonClick()) and the indicators "M" and "( n" of the display, which the hook may
+ * answer for (FormulaHook.showsMemory, FormulaHook.openBracketsShown, in updateIndicators()); the
+ * toolbar stays visible while an indicator shows.
  */
 
 // TODO: Copy & more general paste in formula?  Note that this requires
@@ -186,6 +189,7 @@ public class Calculator extends Activity
         @Override
         public void onMemoryStateChanged() {
             mFormulaText.onMemoryStateChanged();
+            updateIndicators();
         }
 
         @Override
@@ -263,6 +267,9 @@ public class Calculator extends Activity
 
     private CalculatorDisplay mDisplayView;
     private TextView mModeView;
+    // Added for SimpleGo: the indicators "M" and "( n" next to the mode
+    private TextView mIndicatorView;
+    private final Runnable mIndicatorListener = this::updateIndicators;
     private CalculatorFormula mFormulaText;
     private CalculatorResult mResultText;
     private HorizontalScrollView mFormulaContainer;
@@ -397,11 +404,13 @@ public class Calculator extends Activity
         mMainCalculator = findViewById(R.id.main_calculator);
         mDisplayView = (CalculatorDisplay) findViewById(R.id.display);
         mModeView = (TextView) findViewById(R.id.mode);
+        mIndicatorView = (TextView) findViewById(R.id.indicators);
         mFormulaText = (CalculatorFormula) findViewById(R.id.formula);
         mResultText = (CalculatorResult) findViewById(R.id.result);
         mFormulaContainer = (HorizontalScrollView) findViewById(R.id.formula_container);
         mEvaluator = Evaluator.getInstance(this);
         mEvaluator.setCallback(mEvaluatorCallback);
+        mEvaluator.prepareZero();
         mResultText.setEvaluator(mEvaluator, Evaluator.MAIN_INDEX);
         KeyMaps.setActivity(this);
 
@@ -485,7 +494,15 @@ public class Calculator extends Activity
         // The default locale may have changed since onCreate()
         ((TextView) findViewById(R.id.pad_numeric).findViewById(R.id.dec_point))
                 .setText(getDecimalSeparator());
+        mEvaluator.prepareZero();
+        FormulaHook.Registry.setIndicatorListener(mIndicatorListener);
         updateFormulaHookViews(displayedFormula());
+    }
+
+    @Override
+    protected void onPause() {
+        FormulaHook.Registry.setIndicatorListener(null);
+        super.onPause();
     }
 
     @Override
@@ -845,7 +862,8 @@ public class Calculator extends Activity
      */
     private void showAndMaybeHideToolbar() {
         final boolean shouldBeVisible =
-                mCurrentState == CalculatorState.INPUT && mEvaluator.hasTrigFuncs();
+                (mCurrentState == CalculatorState.INPUT && mEvaluator.hasTrigFuncs())
+                || indicatorShown();
         mDisplayView.showToolbar(!shouldBeVisible);
     }
 
@@ -854,7 +872,8 @@ public class Calculator extends Activity
      */
     private void showOrHideToolbar() {
         final boolean shouldBeVisible =
-                mCurrentState == CalculatorState.INPUT && mEvaluator.hasTrigFuncs();
+                (mCurrentState == CalculatorState.INPUT && mEvaluator.hasTrigFuncs())
+                || indicatorShown();
         if (shouldBeVisible) {
             mDisplayView.showToolbar(false);
         } else {
@@ -871,7 +890,19 @@ public class Calculator extends Activity
         cancelUnrequested();
 
         final int id = view.getId();
-        if (id == R.id.eq) {
+        if (id == R.id.mem_clear) {
+            mEvaluator.memoryClear();
+        } else if (id == R.id.mem_recall) {
+            cancelIfEvaluating(false);
+            clearIfNotInputState();
+            if (!mEvaluator.memoryRecall()) {
+                // The stored zero is not evaluated yet: the digit gives the same value
+                addExplicitKeyToExpr(R.id.digit_0);
+            }
+            redisplayAfterFormulaChange();
+        } else if (id == R.id.mem_add || id == R.id.mem_subtract) {
+            mEvaluator.memoryAddMain(id == R.id.mem_subtract);
+        } else if (id == R.id.eq) {
             onEquals();
         } else if (id == R.id.del) {
             onDelete();
@@ -938,10 +969,86 @@ public class Calculator extends Activity
         updateFormulaHookViews(formula.toString());
     }
 
+    /** Added for SimpleGo: the brackets the displayed formula leaves open. */
+    private int openBrackets() {
+        final String formula = displayedFormula();
+        int open = 0;
+        for (int i = 0; i < formula.length(); i++) {
+            final char c = formula.charAt(i);
+            if (c == '(') {
+                open++;
+            } else if (c == ')' && open > 0) {
+                open--;
+            }
+        }
+        return open;
+    }
+
+    /** Added for SimpleGo: the text the indicators show now, empty for none. */
+    private String indicatorText() {
+        final FormulaHook hook = FormulaHook.Registry.get();
+        final boolean stored = mEvaluator.getMemoryIndex() != 0;
+        final int open = openBrackets();
+        final boolean memory = hook != null ? hook.showsMemory(stored) : stored;
+        final int brackets = hook != null ? hook.openBracketsShown(open) : open;
+        final StringBuilder text = new StringBuilder();
+        if (memory) {
+            text.append(getString(R.string.indicator_memory));
+        }
+        if (brackets > 0) {
+            if (text.length() > 0) {
+                text.append("   ");
+            }
+            text.append("( ").append(brackets);
+        }
+        return text.toString();
+    }
+
+    private boolean indicatorShown() {
+        return mIndicatorView != null && mIndicatorView.getText().length() > 0;
+    }
+
+    /**
+     * Added for SimpleGo: draws the indicators "M" (the memory holds a value) and "( n" (n brackets
+     * open), as the hook answers for them, and keeps the toolbar visible while one shows.
+     */
+    private void updateIndicators() {
+        if (mIndicatorView == null || mEvaluator == null) {
+            return;
+        }
+        final String text = indicatorText();
+        if (text.contentEquals(mIndicatorView.getText())) {
+            return;
+        }
+        final boolean wasShown = indicatorShown();
+        mIndicatorView.setText(text);
+        final boolean memory = text.startsWith(getString(R.string.indicator_memory));
+        final int brackets = text.indexOf('(') >= 0
+                ? Integer.parseInt(text.substring(text.indexOf('(') + 2)) : 0;
+        final StringBuilder description = new StringBuilder();
+        if (memory) {
+            description.append(getString(R.string.desc_indicator_memory));
+        }
+        if (brackets > 0) {
+            if (description.length() > 0) {
+                description.append(", ");
+            }
+            description.append(getResources().getQuantityString(
+                    R.plurals.desc_indicator_brackets, brackets, brackets));
+        }
+        mIndicatorView.setContentDescription(description.toString());
+        if (indicatorShown() && !wasShown) {
+            mDisplayView.showToolbar(false);
+        } else if (!indicatorShown() && wasShown) {
+            showOrHideToolbar();
+        }
+    }
+
     /**
      * Lets the formula hook fill or hide its areas above and below the display.
      */
     private void updateFormulaHookViews(String formula) {
+        updateIndicators();
         final FormulaHook hook = FormulaHook.Registry.get();
         final View header = findViewById(R.id.formula_hook_header);
         final View footer = findViewById(R.id.formula_hook_footer);
