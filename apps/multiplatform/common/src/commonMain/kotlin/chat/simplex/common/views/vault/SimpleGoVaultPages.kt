@@ -1058,9 +1058,12 @@ private fun VaultNotePage(id: Long?, folder: Long?, bottomInset: Dp) {
           }
         )
       }
+      // B33: Save stays above the keyboard while it is open (the keyboard covers the dock)
+      val density = LocalDensity.current
+      val keyboard = with(density) { WindowInsets.ime.getBottom(density).toDp() }
       VaultPill(
         stringResource(MR.strings.sx_vault_save), filled = true,
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = maxOf(SIMPLEGO_DOCK_HEIGHT + bottomInset, keyboard) + 12.dp),
         enabled = text.value != original.value && text.value.isNotBlank()
       ) {
         save()
