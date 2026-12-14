@@ -32,12 +32,13 @@
         android:textAllCaps="true"
         android:textSize="16sp" />
 
-    <!-- Added for SimpleGo: the indicators "M" and "( n", filled by the calculator -->
+    <!-- Added for SimpleGo: the indicators "M" and "( n", filled by the calculator; the gap to the
+         mode is a padding, because the Toolbar does not apply a start margin of its views -->
     <TextView
         android:id="@+id/indicators"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dip"
+        android:paddingStart="16dip"
         android:fontFamily="sans-serif-medium"
         android:textSize="16sp" />
 
