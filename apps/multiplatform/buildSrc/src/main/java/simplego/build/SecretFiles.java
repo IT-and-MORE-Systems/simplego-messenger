@@ -9,9 +9,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The secret file of simplego.secretsDir: servers.txt (one smp:// or xftp:// address with its
- * password per line). Empty lines and lines starting with "#" are ignored. Every error names the
- * file, the line number and the reason, never the content of a line. There is no built-in support
+ * The secret file of simplego.secretsDir: servers.txt (one smp:// or xftp:// address per line).
+ * An xftp:// address needs its password; for an smp:// address the password is optional (our
+ * SMP relay is open, like the SimpleX presets), and a password that is there follows the same
+ * rules. An address has one or two hosts: exactly one valid v3 .onion host, and at most one
+ * lower-case DNS host name beside it (no IP address, no port inside the host list). Empty lines
+ * and lines starting with "#" are ignored. Every error names the file, the line number and the
+ * reason, never the content of a line. There is no built-in support
  * address: support is chosen per customer and comes only with an activation file (decided
  * 2026-12-01); a support-address.txt in the folder is not read.
  */
@@ -40,12 +44,14 @@ public final class SecretFiles {
         }
     }
 
-    // scheme://fingerprint:password@hosts[:port]
-    private static final Pattern ADDRESS = Pattern.compile("^(smp|xftp)://([^:@]*):([^@]*)@(.*)$");
+    // scheme://fingerprint[:password]@hosts[:port]
+    private static final Pattern ADDRESS = Pattern.compile("^(smp|xftp)://([^:@]*)(?::([^@]*))?@(.*)$");
     // The SHA-256 fingerprint of the server's CA certificate, base64url (with or without padding)
     private static final Pattern FINGERPRINT = Pattern.compile("^[A-Za-z0-9_-]{43}=?$");
     private static final Pattern ONION = Pattern.compile("^[a-z2-7]{56}\\.onion$");
     private static final Pattern PORT = Pattern.compile("^[0-9]{1,5}$");
+    private static final Pattern DNS_LABEL = Pattern.compile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
+    private static final Pattern IPV4 = Pattern.compile("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$");
 
     private SecretFiles() {
     }
@@ -84,18 +90,25 @@ public final class SecretFiles {
         if (!printableAscii(line)) throw new IllegalArgumentException(where + "a character that is not allowed");
         Matcher m = ADDRESS.matcher(line);
         if (!m.matches()) {
-            throw new IllegalArgumentException(where + "not an smp:// or xftp:// address with a password");
+            throw new IllegalArgumentException(where + "not an smp:// or xftp:// address");
         }
+        Protocol protocol = m.group(1).equals("smp") ? Protocol.SMP : Protocol.XFTP;
         if (!FINGERPRINT.matcher(m.group(2)).matches()) {
             throw new IllegalArgumentException(where + "the server fingerprint is not valid");
         }
         String password = m.group(3);
-        if (password.isEmpty()) throw new IllegalArgumentException(where + "the password is missing");
-        if (password.contains("/")) throw new IllegalArgumentException(where + "the password contains \"/\"");
+        if (password == null && protocol == Protocol.XFTP) {
+            throw new IllegalArgumentException(where + "the password is missing (required for xftp://)");
+        }
+        if (password != null) {
+            if (password.isEmpty()) throw new IllegalArgumentException(where + "the password is missing");
+            if (password.contains("/")) throw new IllegalArgumentException(where + "the password contains \"/\"");
+        }
         String hosts = m.group(4);
         int colon = hosts.lastIndexOf(':');
         if (colon >= 0) {
             String port = hosts.substring(colon + 1);
+            if (port.contains(",")) throw new IllegalArgumentException(where + "a port inside the host list");
             if (!PORT.matcher(port).matches() || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
                 throw new IllegalArgumentException(where + "the port is not valid");
             }
@@ -103,12 +116,31 @@ public final class SecretFiles {
         }
         String[] names = hosts.split(",", -1);
         if (names.length > 2) throw new IllegalArgumentException(where + "more than two hosts");
+        int onions = 0;
         for (String name : names) {
-            if (!ONION.matcher(name).matches()) {
+            if (name.contains(":")) throw new IllegalArgumentException(where + "a port inside the host list");
+            if (IPV4.matcher(name).matches()) throw new IllegalArgumentException(where + "an IP address as a host");
+            if (ONION.matcher(name).matches()) {
+                onions++;
+            } else if (name.endsWith(".onion")) {
                 throw new IllegalArgumentException(where + "a host that is not a .onion (v3) address");
+            } else if (!dnsName(name)) {
+                throw new IllegalArgumentException(where + "a host that is neither a .onion (v3) address nor a lower-case DNS name");
             }
         }
-        return new Server(m.group(1).equals("smp") ? Protocol.SMP : Protocol.XFTP, line);
+        if (onions != 1) throw new IllegalArgumentException(where + "not exactly one .onion (v3) host");
+        return new Server(protocol, line);
+    }
+
+    // A lower-case DNS host name: at least two labels, the last one not only digits
+    private static boolean dnsName(String name) {
+        if (name.isEmpty() || name.length() > 253) return false;
+        String[] labels = name.split("\\.", -1);
+        if (labels.length < 2) return false;
+        for (String label : labels) {
+            if (!DNS_LABEL.matcher(label).matches()) return false;
+        }
+        return !labels[labels.length - 1].matches("[0-9]+");
     }
 
     private static String javaString(String s) {
