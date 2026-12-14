@@ -88,3 +88,5 @@ actual fun Modifier.desktopOnHovered(action: (Boolean) -> Unit): Modifier =
     .onPointerEvent(PointerEventType.Exit) { action(false) }
 
 actual fun newPasswordContentType(): ContentType = ContentType.NewPassword
+
+actual fun Modifier.simpleGoGestureExclusion(): Modifier = this

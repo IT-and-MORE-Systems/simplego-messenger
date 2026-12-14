@@ -1,5 +1,6 @@
 package chat.simplex.common.platform
 
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -21,3 +22,5 @@ actual fun Modifier.desktopPointerHoverIconHand(): Modifier = this
 actual fun Modifier.desktopOnHovered(action: (Boolean) -> Unit): Modifier = Modifier
 
 actual fun newPasswordContentType(): ContentType = ContentType.NewPassword + ContentType.Password
+
+actual fun Modifier.simpleGoGestureExclusion(): Modifier = this.then(Modifier.systemGestureExclusion())

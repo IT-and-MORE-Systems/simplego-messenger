@@ -37,6 +37,7 @@ import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVault
+import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.ConnectOnboardingView
@@ -103,6 +104,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   LaunchedEffect(Unit) { SimpleGoConnectionStatus.refreshSetting() }
   // B30: the sorting of the contacts belongs to the open profile root too
   LaunchedEffect(Unit) { SimpleGoRootSwitches.refresh() }
+  // B34: and so does the Dock
+  LaunchedEffect(Unit) { SgDock.refresh() }
   // B30: "Show in the vault" from a conversation opens the Vault tab at the item
   val openRequest = SimpleGoVault.openRequest.value
   LaunchedEffect(openRequest) {
@@ -191,7 +194,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
         GoAction.LOCK -> {
           menuOpen.value = false
           board.value = GoBoard.NONE
-          SimpleGoLock.lockNow()
+          // B34: the double tap runs what Settings > GO gives it, never what a side handle shows
+          if (SgDock.enabled) SgDock.doubleTapGo() else SimpleGoLock.lockNow()
         }
         GoAction.SECURITY_CENTRE -> board.value = GoBoard.SECURITY
         GoAction.SEARCH -> board.value = GoBoard.SEARCH

@@ -21,16 +21,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.pow
 
 /**
- * GO while the app connects, variant H "Heartbeat" (Conn2H.dc.html, B28): the rim pulses, a pulse line
- * runs through the button instead of the word; connected, the line fades out and GO springs in with one
- * light ring and a flash of the glow; offline, rim and word are grey without a glow (MainOffline.dc.html).
+ * GO while the app connects, variant H "Heartbeat" (Conn2H.dc.html, B28) with the globe of B34 (Phone
+ * handover 16.9): the rim pulses, a turning globe takes the place of the word; connected, the globe fades
+ * out in 260 ms, then GO springs in with one light ring and a flash of the glow; offline (and muted), rim
+ * and word are grey without a glow and without a globe (MainOffline.dc.html).
  * The values are read where they are drawn, so the pulse redraws the button without recomposing it.
  * Nothing runs while the app is connected or offline; the frame clock stops with the screen.
  */
 @Stable
 class GoHeartbeat internal constructor() {
-  /** 1: the line shows (connecting); 0: the word shows. */
+  /** 1: connecting (the rim pulses, the word is away); 0: the word shows. */
   internal val mix = Animatable(0f)
+
+  /** The globe's opacity: 1 while connecting; it fades out in 260 ms once connected (B34). */
+  internal val globe = Animatable(0f)
 
   /** 1: offline grey. */
   internal val grey = Animatable(0f)
@@ -40,9 +44,6 @@ class GoHeartbeat internal constructor() {
 
   /** The rim pulse, 0 to 1 and back in 1.6 s, while connecting. */
   internal var pulse: State<Float>? = null
-
-  /** The dash offset of the trace (path units), 150 to -150 in 1.4 s, while connecting. */
-  internal var trace: State<Float>? = null
 
   private val p: Float get() = pulse?.value ?: 0f
 
@@ -81,8 +82,8 @@ class GoHeartbeat internal constructor() {
       return c.copy(alpha = c.alpha * (1f - grey.value))
     }
 
-  /** The pulse line. */
-  val lineAlpha: Float get() = if (flashing) (1f - flashMs.value / 240f).coerceIn(0f, 1f) else mix.value
+  /** The globe. */
+  val globeAlpha: Float get() = globe.value
 
   /** The word GO. */
   val wordAlpha: Float get() = if (flashing) ((flashMs.value - 60f) / 420f).coerceIn(0f, 1f) else 1f - mix.value
@@ -117,8 +118,6 @@ class GoHeartbeat internal constructor() {
       return if (t < 240f) lerpF(0.9f, 1.05f, t / 240f) else lerpF(1.05f, 1.35f, easeOut(((t - 240f) / 840f).coerceIn(0f, 1f)))
     }
 
-  val traceOffset: Float get() = trace?.value ?: 0f
-
   companion object {
     internal const val FLASH_END = 1320f
     private const val REST_GLOW = 18f
@@ -144,10 +143,8 @@ fun rememberGoHeartbeat(phase: SimpleGoConnPhase): GoHeartbeat {
   if (connecting) {
     val inf = rememberInfiniteTransition(label = "goHeartbeat")
     hb.pulse = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(800, easing = EaseInOut), RepeatMode.Reverse), label = "goPulse")
-    hb.trace = inf.animateFloat(150f, -150f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "goTrace")
   } else {
     hb.pulse = null
-    hb.trace = null
   }
   val first = remember { mutableStateOf(true) }
   val previous = remember { mutableStateOf(phase) }
@@ -158,28 +155,34 @@ fun rememberGoHeartbeat(phase: SimpleGoConnPhase): GoHeartbeat {
       // As it is now, without a transition
       first.value = false
       hb.mix.snapTo(if (connecting) 1f else 0f)
+      hb.globe.snapTo(if (connecting) 1f else 0f)
       hb.grey.snapTo(if (phase == SimpleGoConnPhase.OFFLINE) 1f else 0f)
       return@LaunchedEffect
     }
     when (phase) {
       SimpleGoConnPhase.CONNECTING -> {
         launch { hb.grey.animateTo(0f, tween(300)) }
+        launch { hb.globe.animateTo(1f, tween(240)) }
         hb.flashMs.snapTo(GoHeartbeat.FLASH_END)
         hb.mix.animateTo(1f, tween(240))
       }
       SimpleGoConnPhase.CONNECTED -> {
         launch { hb.grey.animateTo(0f, tween(300)) }
         if (was == SimpleGoConnPhase.CONNECTING) {
-          // The connect moment: line out, GO in with a spring, one light ring, the glow flashes
+          // The connect moment: the globe fades out in 260 ms; then GO in with a spring, one light ring,
+          // the glow flashes
+          hb.globe.animateTo(0f, tween(260))
           hb.flashMs.snapTo(0f)
           launch { hb.mix.animateTo(0f, tween(240)) }
           hb.flashMs.animateTo(GoHeartbeat.FLASH_END, tween(GoHeartbeat.FLASH_END.toInt(), easing = LinearEasing))
         } else {
+          launch { hb.globe.animateTo(0f, tween(240)) }
           hb.mix.animateTo(0f, tween(240))
         }
       }
       SimpleGoConnPhase.OFFLINE -> {
         hb.flashMs.snapTo(GoHeartbeat.FLASH_END)
+        launch { hb.globe.animateTo(0f, tween(240)) }
         launch { hb.mix.animateTo(0f, tween(240)) }
         hb.grey.animateTo(1f, tween(300))
       }
@@ -301,45 +304,4 @@ private fun DrawScope.drawGoGlow(radius: Float, color: Color, shape: Shape) {
     }
     drawPath(path, color.copy(alpha = layerAlpha))
   }
-}
-
-private val PULSE_POINTS = listOf(8f to 52f, 34f to 52f, 40f to 40f, 46f to 66f, 52f to 30f, 58f to 58f, 62f to 52f, 92f to 52f)
-private val PulseBase = Color(0x2EFFF3C4)
-private val PulseTrace = Color(0xFFEACB6B)
-private const val TRACE_WIDTH = 3f
-private const val TRACE_GLOW_SIGMA = 4f
-private const val TRACE_GLOW_ALPHA = 0.9f
-private const val TRACE_GLOW_BANDS = 12
-
-/**
- * The pulse line of variant H in a square of [side] px centred in the draw area: the path
- * "M8 52H34L40 40L46 66L52 30L58 58L62 52H92" in a 100 x 100 box, a faint base line (stroke 2.4) and
- * the live trace (#EACB6B, stroke 3, round, dash 70 gap 80, dash offset [offset]) with a glow of 4.
- */
-fun DrawScope.drawGoPulseLine(side: Float, alpha: Float, offset: Float) {
-  if (alpha <= 0f) return
-  val s = side / 100f
-  val ox = (size.width - side) / 2
-  val oy = (size.height - side) / 2
-  val path = Path().apply {
-    PULSE_POINTS.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(ox + x * s, oy + y * s) else lineTo(ox + x * s, oy + y * s) }
-  }
-  drawPath(path, PulseBase, alpha = alpha, style = Stroke(2.4f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-  // The SVG dash offset: the pattern starts [offset] units into it; one period is 150
-  val phase = (((offset % 150f) + 150f) % 150f) * s
-  val dash = PathEffect.dashPathEffect(floatArrayOf(70f * s, 80f * s), phase)
-  // The glow (CSS drop-shadow 4 at 90 %): nested strokes whose stacked alpha follows the blurred line
-  val sigma = TRACE_GLOW_SIGMA * s * 100f / 72f
-  val reach = TRACE_WIDTH * s / 2 + 3 * sigma
-  var below = 0f
-  for (j in 0 until TRACE_GLOW_BANDS) {
-    val half = reach * (TRACE_GLOW_BANDS - j) / TRACE_GLOW_BANDS
-    val mid = reach * (TRACE_GLOW_BANDS - j - 0.5f) / TRACE_GLOW_BANDS
-    val target = TRACE_GLOW_ALPHA * blurredLineAlpha(mid, TRACE_WIDTH * s, sigma)
-    if (target <= below) continue
-    val a = 1f - (1f - target) / (1f - below)
-    drawPath(path, PulseTrace, alpha = a * alpha, style = Stroke(2 * half, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
-    below = target
-  }
-  drawPath(path, PulseTrace, alpha = alpha, style = Stroke(TRACE_WIDTH * s, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
 }

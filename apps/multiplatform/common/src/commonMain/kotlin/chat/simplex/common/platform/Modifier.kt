@@ -130,3 +130,9 @@ private fun ImageBitmap.blurredBy(radius: Int, drawnWidthDp: Float = CHAT_MEDIA_
 }
 
 expect fun newPasswordContentType(): ContentType
+
+/**
+ * SimpleGo (B34): the system's back gesture leaves this area alone (the Dock's handles at the screen
+ * edges); Android only, nothing on the desktop.
+ */
+expect fun Modifier.simpleGoGestureExclusion(): Modifier
