@@ -40,6 +40,8 @@ import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.simplego.keyboard.SgTyping
+import chat.simplex.common.simplego.dock.QuickFunctions
+import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -55,7 +57,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /** The pages of the SimpleGo settings; [MAIN] is always below the others. */
-enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE, TYPING }
+enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO }
 
 enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 
@@ -133,6 +135,7 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
           SimpleGoSettingsPage.CODE_HINT -> CodeHintPage(bottomInset)
           SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset)
           SimpleGoSettingsPage.TYPING -> TypingPage(pageShown, bottomInset)
+          SimpleGoSettingsPage.GO -> GoPage(bottomInset)
         }
       }
     }
@@ -212,18 +215,12 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Eye, stringResource(MR.strings.sx_settings_display), stringResource(MR.strings.sx_settings_display_calculator_only))
     }
-    Section(
-      stringResource(MR.strings.sx_settings_section_display),
-      footnote = if (SimpleGoConnectionStatus.enabled) stringResource(MR.strings.sx_settings_connection_status_note) else null
-    ) {
-      if (SimpleGoConnectionStatus.enabled) {
-        val statusOn = SimpleGoConnectionStatus.barSetting.value
-        SwitchRow(
-          SimpleGoIcons.Signal,
-          stringResource(MR.strings.sx_settings_connection_status),
-          statusOn,
-          subtitle = stringResource(MR.strings.sx_settings_connection_status_subtitle)
-        ) { SimpleGoConnectionStatus.setBarSetting(!statusOn) }
+    Section(stringResource(MR.strings.sx_settings_section_display)) {
+      // B34: Settings > GO (Phone handover 16.6), with the switch "Connection status" moved there
+      if (SgDock.enabled || SimpleGoConnectionStatus.enabled) {
+        SettingsRow(GoIcon, stringResource(MR.strings.sx_settings_go), "", chevron = true, subtitle = stringResource(MR.strings.sx_settings_go_subtitle)) {
+          SimpleGoSettingsNav.push(SimpleGoSettingsPage.GO)
+        }
         SettingsDivider()
       }
       SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
@@ -261,6 +258,62 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
 }
 
 private class TorStatus(val text: String, val color: Color)
+
+// Settings > GO (B34)
+
+/** GO between its chevrons. */
+private val GoIcon = SimpleGoIcon(1.8f, listOf(SimpleGoDesignIcons.circle(12f, 12f, 5.5f), "M5.5 9L3 12l2.5 3", "M18.5 9l2.5 3-2.5 3"))
+
+/** The functions GO's double tap can run here (16.6): Standby (the default) and Deactivated, as far as they are available. */
+private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATED)
+
+/**
+ * Settings > GO (Phone handover 16.6): what GO's double tap runs (stored in the open root's Dock
+ * assignment; the automatic lock does the same) and the switch "Connection status", moved here from the
+ * appearance section with its key and stored value. "Position of GO" has no backend on Android (the
+ * conversation has no Dock), so it is not shown.
+ */
+@Composable
+private fun GoPage(bottomInset: Dp) {
+  LaunchedEffect(Unit) { SgDock.refresh() }
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_go), back = { SimpleGoSettingsNav.back() }) {
+    if (SgDock.enabled) {
+      val choices = DOUBLE_TAP_CHOICES.mapNotNull { QuickFunctions.byId(it) }.filter { QuickFunctions.available(it, SgDock.environment) }
+      val current = SgDock.assignment.value.doubleTap
+      if (choices.isNotEmpty()) {
+        Section(stringResource(MR.strings.sx_settings_go_double_tap).uppercase(), footnote = stringResource(MR.strings.sx_settings_go_double_tap_note)) {
+          choices.forEachIndexed { i, fn ->
+            if (i > 0) SettingsDivider(start = 16.dp)
+            val on = current == fn.id
+            Row(
+              Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clickable(role = Role.RadioButton) { if (!on) SgDock.setDoubleTap(fn.id) }
+                .padding(horizontal = 16.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+              Text(fn.label?.let { stringResource(it) } ?: fn.id, Modifier.weight(1f), style = simpleGoTextStyle(16f, SimpleGo.Text))
+              RadioMark(on)
+            }
+          }
+        }
+      }
+    }
+    if (SimpleGoConnectionStatus.enabled) {
+      Section(null, footnote = stringResource(MR.strings.sx_settings_connection_status_note)) {
+        val statusOn = SimpleGoConnectionStatus.barSetting.value
+        SwitchRow(
+          SimpleGoIcons.Signal,
+          stringResource(MR.strings.sx_settings_connection_status),
+          statusOn,
+          subtitle = stringResource(MR.strings.sx_settings_connection_status_subtitle)
+        ) { SimpleGoConnectionStatus.setBarSetting(!statusOn) }
+      }
+    }
+  }
+}
 
 // The Typing page (B33)
 
@@ -830,9 +883,9 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Section(title: String, footnote: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String?, footnote: String? = null, content: @Composable ColumnScope.() -> Unit) {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(title, Modifier.padding(start = 14.dp), style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
+    if (title != null) Text(title, Modifier.padding(start = 14.dp), style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
     SettingsCard(content)
     // A note under the card (ConnSetting.dc.html: 13 px, a step dimmer than the secondary text)
     if (footnote != null) Text(footnote, Modifier.padding(horizontal = 14.dp), style = simpleGoTextStyle(13f, Footnote, lineHeight = 18f / 13f))
@@ -871,6 +924,7 @@ private fun SettingsRow(
   valueColor: Color = SimpleGo.Secondary,
   chevron: Boolean = false,
   valueIcon: SimpleGoIcon? = null,
+  subtitle: String? = null,
   onClick: (() -> Unit)? = null,
 ) {
   val color by animateColorAsState(valueColor, tween(300), label = "rowValue")
@@ -884,7 +938,14 @@ private fun SettingsRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     RowIcon(icon)
-    Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = simpleGoTextStyle(16f, SimpleGo.Text))
+    if (subtitle == null) {
+      Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = simpleGoTextStyle(16f, SimpleGo.Text))
+    } else {
+      Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+        Text(subtitle, style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+      }
+    }
     if (value.isNotEmpty() || valueIcon != null) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (valueIcon != null) SimpleGoIconView(valueIcon, 14.dp, SimpleGo.Gold)
