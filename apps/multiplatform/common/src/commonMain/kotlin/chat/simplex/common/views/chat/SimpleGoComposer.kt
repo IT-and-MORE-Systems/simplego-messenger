@@ -1,5 +1,7 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
+import chat.simplex.common.simplego.keyboard.SgTyping
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -606,20 +608,26 @@ private fun BoxScope.GoFieldArea(
   val recIn by animateFloatAsState(if (recLike) 1f else 0f, GoSprings.slide())
   val leave by animateFloatAsState(if (leavingUp) 1f else 0f, GoSprings.slide())
   val knobFade = (knob / with(LocalDensity.current) { 30.dp.toPx() }).coerceIn(0f, 1f)
+  // B33: the smiley at the start of the field opens the emoji palette (Android, the own keyboard)
+  val smiley = SgTyping.enabled
   Box(
     Modifier
       .align(Alignment.BottomStart)
       .fillMaxWidth()
-      .padding(start = 16.dp, end = 64.dp, top = 6.dp, bottom = 6.dp)
+      .padding(start = if (smiley) 6.dp else 16.dp, end = 64.dp, top = 6.dp, bottom = 6.dp)
       .heightIn(min = 40.dp),
     contentAlignment = Alignment.CenterStart
   ) {
-    Box(
+    Row(
       Modifier.graphicsLayer {
         translationY = -inputAway * 44.dp.toPx()
         alpha = 1f - inputAway
-      }
-    ) { field() }
+      },
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      if (smiley) SgEmojiSmiley(focus = { SgTyping.focusComposer() }, modifier = Modifier.padding(end = 4.dp))
+      Box(Modifier.weight(1f)) { field() }
+    }
     if (recIn > 0f || recLike) {
       val reviewLabel = stringResource(MR.strings.sx_voice_review)
       Box(

@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chatlist
 
+import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -259,6 +260,8 @@ fun SimpleGoSearchBoard(shown: Boolean, bottomInset: Dp) {
       horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
       SimpleGoIconView(SimpleGoDesignIcons.Search, 20.dp, SimpleGo.Gold)
+      // B33: the smiley at the start of the field (Android)
+      SgEmojiSmiley(focus = { focus.requestFocus() }, size = 32.dp)
       Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
         val style = simpleGoTextStyle(16f, SimpleGo.Text)
         if (query.isEmpty()) Text(stringResource(MR.strings.sx_search_placeholder), style = style.copy(color = SimpleGo.Secondary), maxLines = 1)

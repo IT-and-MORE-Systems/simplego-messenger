@@ -1,5 +1,8 @@
 package chat.simplex.common.views.chat
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
 import InfoRow
 import InfoRowEllipsis
 import SectionBottomSpacer
@@ -835,9 +838,12 @@ fun LocalAliasEditor(
     Modifier.padding(horizontal = if (!leadingIcon) DEFAULT_PADDING else 0.dp).widthIn(min = 100.dp)
   else
     Modifier.padding(horizontal = if (!leadingIcon) DEFAULT_PADDING else 0.dp).fillMaxWidth()
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
+  // SimpleGo B33: the smiley at the start of the field (Android only)
+  val aliasFocus = remember { FocusRequester() }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+    SgEmojiSmiley(focus = { aliasFocus.requestFocus() })
     DefaultBasicTextField(
-      modifier,
+      modifier.focusRequester(aliasFocus),
       state,
       {
         Text(

@@ -1,5 +1,7 @@
 package chat.simplex.common.views.vault
 
+import chat.simplex.common.simplego.keyboard.SgTyping
+import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1041,16 +1043,21 @@ private fun VaultNotePage(id: Long?, folder: Long?, bottomInset: Dp) {
   Column(Modifier.fillMaxSize().simpleGoBelowStatusBar()) {
     VaultHeader(stringResource(MR.strings.sx_vault_kind_note), back = { save(); VaultNav.back() })
     if (loaded.value) {
-      BasicTextField(
-        text.value, { text.value = it },
-        Modifier.weight(1f).fillMaxWidth().padding(20.dp),
-        textStyle = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 23f / 16f),
-        cursorBrush = SolidColor(SimpleGo.Gold),
-        decorationBox = { inner ->
-          if (text.value.isEmpty()) Text(stringResource(MR.strings.sx_vault_note_hint), style = simpleGoTextStyle(16f, VaultColors.Header))
-          inner()
-        }
-      )
+      // B33: the smiley at the start of the note (Android)
+      val noteFocus = remember { FocusRequester() }
+      Row(Modifier.weight(1f).fillMaxWidth()) {
+        SgEmojiSmiley(focus = { noteFocus.requestFocus() }, modifier = Modifier.padding(start = 8.dp, top = 14.dp))
+        BasicTextField(
+          text.value, { text.value = it },
+          Modifier.weight(1f).fillMaxHeight().padding(if (SgTyping.enabled) PaddingValues(start = 4.dp, top = 20.dp, end = 20.dp, bottom = 20.dp) else PaddingValues(20.dp)).focusRequester(noteFocus),
+          textStyle = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 23f / 16f),
+          cursorBrush = SolidColor(SimpleGo.Gold),
+          decorationBox = { inner ->
+            if (text.value.isEmpty()) Text(stringResource(MR.strings.sx_vault_note_hint), style = simpleGoTextStyle(16f, VaultColors.Header))
+            inner()
+          }
+        )
+      }
       VaultPill(
         stringResource(MR.strings.sx_vault_save), filled = true,
         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 12.dp),
@@ -1245,13 +1252,20 @@ private fun VaultDialogLayer() {
         // The field takes the focus at once, so the keyboard opens with the dialog.
         val focus = remember(d) { FocusRequester() }
         LaunchedEffect(d) { focus.requestFocus() }
-        BasicTextField(
-          input.value, { input.value = it },
-          Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SimpleGo.Background).padding(14.dp).focusRequester(focus),
-          textStyle = simpleGoTextStyle(16f, SimpleGo.Text),
-          cursorBrush = SolidColor(SimpleGo.Gold),
-          singleLine = true
-        )
+        // B33: the smiley at the start of the field (Android): folder and note names
+        Row(
+          Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SimpleGo.Background).padding(start = if (SgTyping.enabled) 4.dp else 0.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          SgEmojiSmiley(focus = { focus.requestFocus() })
+          BasicTextField(
+            input.value, { input.value = it },
+            Modifier.weight(1f).padding(14.dp).focusRequester(focus),
+            textStyle = simpleGoTextStyle(16f, SimpleGo.Text),
+            cursorBrush = SolidColor(SimpleGo.Gold),
+            singleLine = true
+          )
+        }
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         VaultPill(stringResource(MR.strings.sx_vault_cancel), filled = false, modifier = Modifier.weight(1f)) { VaultNav.dialog.value = null }
