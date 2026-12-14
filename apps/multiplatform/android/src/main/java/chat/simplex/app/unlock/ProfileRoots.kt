@@ -36,6 +36,8 @@ interface RootDatabases {
  *   default, so a record written before B30 sorts by the last message).
  * - [shareNoAsk], [saveNoAsk]: the user ticked "Don't ask again" in the question before sharing or
  *   saving a chat file (B32; off by default, so a record written before B32 asks).
+ * - [typingHapticsOff]: the own keyboard does not vibrate on a key press (B33; on by default, so a record
+ *   written before B33 vibrates).
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -47,6 +49,7 @@ data class RootState(
   val contactsByName: Boolean = false,
   val shareNoAsk: Boolean = false,
   val saveNoAsk: Boolean = false,
+  val typingHapticsOff: Boolean = false,
 )
 
 /**
@@ -55,6 +58,7 @@ data class RootState(
  *
  * - `N_chat.db`, `N_agent.db`: the core's encrypted database set (with `-wal`, `-shm`, `-journal` while open),
  * - `N_settings.bin`: the sealed [RootState],
+ * - `N_typing.bin`: the sealed Recent emojis of the own keyboard (B33), a fixed size whatever it holds,
  * - `N/app_files`, `N/temp_files`: the core's files directories,
  * - `N/vault`: the root's Vault ([VaultStore]), the same shape in every root, used or unused.
  *
@@ -74,6 +78,9 @@ class ProfileRoots(
 
   fun recordFile(index: Int): File = File(dataDir, NAMES[index] + RECORD_SUFFIX)
 
+  /** The root's sealed Recent emojis (B33). */
+  fun typingFile(index: Int): File = File(dataDir, NAMES[index] + TYPING_SUFFIX)
+
   fun directories(index: Int): List<File> = DIRS.map { File(File(dataDir, NAMES[index]), it) }
 
   /** The root's Vault folder (B29). */
@@ -85,10 +92,10 @@ class ProfileRoots(
     VaultStore.ensureShape(vaultDir(index), random)
   }
 
-  /** Every file of the root that can exist: the databases with their journals and backups, the record. */
+  /** Every file of the root that can exist: the databases with their journals and backups, the records. */
   fun allFiles(index: Int): List<File> =
     databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } } + recordFile(index) +
-      File(recordFile(index).path + ".tmp")
+      File(recordFile(index).path + ".tmp") + typingFile(index) + File(typingFile(index).path + ".tmp")
 
   /** The database set, the record and the directories exist. */
   fun isComplete(index: Int): Boolean =
@@ -110,6 +117,7 @@ class ProfileRoots(
     if (databaseFiles(index).none { it.exists() }) return createUnused(index)
     val f = recordFile(index)
     if (!f.isFile || f.length() != RECORD_BYTES.toLong()) writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
+    randomTypingIfMissing(index)
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -129,6 +137,7 @@ class ProfileRoots(
     delete(index)
     val ok = databases.create(prefix(index), databases.randomKey(), null)
     writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
+    writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
     ensureDirectories(index)
     return ok && isComplete(index)
   }
@@ -141,6 +150,7 @@ class ProfileRoots(
       return false
     }
     writeState(index, key, RootState())
+    writeRecent(index, key, emptyList())
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -158,8 +168,9 @@ class ProfileRoots(
    * Upstream's delete of the database, for root [index] (the root in use, its store closed): the
    * database files with their journals and backups go and the root's directories are emptied. The
    * Vault goes with the profile (its key came from the deleted database's key) and an empty shape takes
-   * its place. The root's record (the lock's state of the root, which follows the key of the next
-   * database) and every file of the other root and of upstream's shared directories stay.
+   * its place, and so do the Recent emojis (random bytes until the next database writes its own). The
+   * root's record (the lock's state of the root, which follows the key of the next database) and every
+   * file of the other root and of upstream's shared directories stay.
    */
   fun deleteDatabase(index: Int) {
     databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } }.forEach { it.delete() }
@@ -169,6 +180,7 @@ class ProfileRoots(
     }
     vaultDir(index).deleteRecursively()
     VaultStore.ensureShape(vaultDir(index), random)
+    writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
   }
 
   /** The state of the root, or null if [key] does not open its record. */
@@ -178,7 +190,7 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -196,13 +208,77 @@ class ProfileRoots(
     plain[7] = if (state.contactsByName) 1 else 0
     plain[8] = if (state.shareNoAsk) 1 else 0
     plain[9] = if (state.saveNoAsk) 1 else 0
+    plain[10] = if (state.typingHapticsOff) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
 
+  /**
+   * The Recent emojis of the open root [index] (B33), newest first, or an empty list if [key] does not
+   * open the file (none yet, or random bytes).
+   */
+  fun readRecent(index: Int, key: String): List<String> {
+    val f = typingFile(index)
+    if (!f.isFile || f.length() != TYPING_BYTES.toLong()) return emptyList()
+    val plain = RootRecordCipher.open(key, f.readBytes(), TYPING_INFO) ?: return emptyList()
+    try {
+      if (plain[0] != TYPING_VERSION) return emptyList()
+      val count = plain[1].toInt() and 0xff
+      val out = ArrayList<String>(count)
+      var p = 2
+      repeat(count) {
+        if (p >= plain.size) return out
+        val len = plain[p].toInt() and 0xff
+        if (p + 1 + len > plain.size) return out
+        out += String(plain, p + 1, len, Charsets.UTF_8)
+        p += 1 + len
+      }
+      return out
+    } finally {
+      plain.fill(0)
+    }
+  }
+
+  /** Stores [recent] (newest first) for the open root [index]; what does not fit the fixed size is left out, oldest first. */
+  fun writeRecent(index: Int, key: String, recent: List<String>) {
+    val plain = ByteArray(TYPING_PLAIN_BYTES)
+    plain[0] = TYPING_VERSION
+    var p = 2
+    var count = 0
+    for (e in recent) {
+      val b = e.toByteArray(Charsets.UTF_8)
+      if (b.isEmpty() || b.size > 255 || p + 1 + b.size > plain.size || count == 255) break
+      plain[p] = b.size.toByte()
+      b.copyInto(plain, p + 1)
+      p += 1 + b.size
+      count++
+    }
+    plain[1] = count.toByte()
+    val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
+    try {
+      writeRawTo(typingFile(index), RootRecordCipher.seal(key, nonce, plain, TYPING_INFO))
+    } finally {
+      plain.fill(0)
+    }
+  }
+
+  /** The open root [index] gets an empty Recent file of its own if it has none of the right size. */
+  fun ensureTyping(index: Int, key: String) {
+    val f = typingFile(index)
+    if (!f.isFile || f.length() != TYPING_BYTES.toLong()) writeRecent(index, key, emptyList())
+  }
+
+  private fun randomTypingIfMissing(index: Int) {
+    val f = typingFile(index)
+    if (!f.isFile || f.length() != TYPING_BYTES.toLong()) writeRawTo(f, ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
+  }
+
   private fun writeRaw(index: Int, bytes: ByteArray) {
     require(bytes.size == RECORD_BYTES)
-    val f = recordFile(index)
+    writeRawTo(recordFile(index), bytes)
+  }
+
+  private fun writeRawTo(f: File, bytes: ByteArray) {
     val tmp = File(f.path + ".tmp")
     FileOutputStream(tmp).use { out ->
       out.write(bytes)
@@ -212,7 +288,7 @@ class ProfileRoots(
       Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     } catch (e: Exception) {
       tmp.delete()
-      throw IOException("cannot store the root record")
+      throw IOException("cannot store a root record")
     }
   }
 
@@ -228,38 +304,48 @@ class ProfileRoots(
     private const val RECORD_VERSION: Byte = 1
     const val RECORD_PLAIN_BYTES = 32
     const val RECORD_BYTES = RootRecordCipher.NONCE_BYTES + RECORD_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
+
+    const val TYPING_SUFFIX = "_typing.bin"
+    private const val TYPING_VERSION: Byte = 1
+    /** Room for 32 emojis of up to 47 bytes each. */
+    const val TYPING_PLAIN_BYTES = 1536
+    const val TYPING_BYTES = RootRecordCipher.NONCE_BYTES + TYPING_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
+    private val TYPING_INFO = "simplego-root-typing-v1".toByteArray(Charsets.US_ASCII)
   }
 }
 
-/** AES-256-GCM of a root's record under HKDF-SHA256(database key, info "simplego-root-record-v1"). */
+/**
+ * AES-256-GCM of a root's record under HKDF-SHA256(database key, info "simplego-root-record-v1"); the
+ * Recent emojis (B33) the same way with the info "simplego-root-typing-v1", so the two keys differ.
+ */
 object RootRecordCipher {
   const val NONCE_BYTES = 12
   const val TAG_BYTES = 16
   private val INFO = "simplego-root-record-v1".toByteArray(Charsets.US_ASCII)
 
-  private fun key(databaseKey: String): ByteArray {
+  private fun key(databaseKey: String, info: ByteArray): ByteArray {
     val ikm = databaseKey.toByteArray(Charsets.UTF_8)
-    return Hkdf.sha256(ikm, ByteArray(0), INFO).also { ikm.fill(0) }
+    return Hkdf.sha256(ikm, ByteArray(0), info).also { ikm.fill(0) }
   }
 
-  fun seal(databaseKey: String, nonce: ByteArray, plain: ByteArray): ByteArray {
-    val k = key(databaseKey)
+  fun seal(databaseKey: String, nonce: ByteArray, plain: ByteArray, info: ByteArray = INFO): ByteArray {
+    val k = key(databaseKey, info)
     try {
       val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce))
-      cipher.updateAAD(INFO)
+      cipher.updateAAD(info)
       return nonce + cipher.doFinal(plain)
     } finally {
       k.fill(0)
     }
   }
 
-  fun open(databaseKey: String, sealed: ByteArray): ByteArray? {
-    val k = key(databaseKey)
+  fun open(databaseKey: String, sealed: ByteArray, info: ByteArray = INFO): ByteArray? {
+    val k = key(databaseKey, info)
     return try {
       val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, sealed.copyOfRange(0, NONCE_BYTES)))
-      cipher.updateAAD(INFO)
+      cipher.updateAAD(info)
       cipher.doFinal(sealed.copyOfRange(NONCE_BYTES, sealed.size))
     } catch (e: Exception) {
       null
@@ -305,6 +391,7 @@ class RootMaintenance(private val layout: ProfileRoots, private val slots: KeySl
   fun afterOpen(root: Int, key: String, resetFlag: () -> Unit = {}): Outcome {
     val other = 1 - root
     val state = layout.stateOrDefault(root, key)
+    layout.ensureTyping(root, key)
     if (!state.eraseOther) {
       layout.ensurePresent(other)
       return Outcome.OTHER_PRESENT
