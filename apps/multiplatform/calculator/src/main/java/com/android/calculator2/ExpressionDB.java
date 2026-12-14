@@ -12,6 +12,10 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for SimpleGo: whenInitialized() runs work on the UI thread once the database is
+ * initialized, without waiting for it there (an addRow() on the UI thread right after
+ * eraseAll() waits for the eraser's onPostExecute(), which needs that same thread).
  */
 
 // We make some strong assumptions about the databases we manipulate.
@@ -43,6 +47,8 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.AbstractWindowedCursor;
 import android.database.Cursor;
+import android.os.Handler;
+import android.os.Looper;
 import android.database.CursorWindow;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
@@ -205,6 +211,10 @@ public class ExpressionDB {
     // initialization.
     private Object mLock = new Object();
 
+    // Added for SimpleGo: work waiting for the database, run on the UI thread (whenInitialized())
+    private final java.util.ArrayList<Runnable> mWhenInitialized = new java.util.ArrayList<>();
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+
     public ExpressionDB(Context context) {
         mExpressionDBHelper = new ExpressionDBHelper(context);
         AsyncInitializer initializer = new AsyncInitializer();
@@ -290,6 +300,7 @@ public class ExpressionDB {
                     // We notify here, since there are unlikely cases in which the UI thread
                     // may be blocked on us, preventing onPostExecute from running.
                     mLock.notifyAll();
+                    runWhenInitializedLocked();
                 }
                 return db;
             } catch(SQLiteException e) {
@@ -322,6 +333,37 @@ public class ExpressionDB {
             Log.e("Calculator", "Calculator restarting due to database error");
             databaseWarningIssued = true;
         }
+    }
+
+    /**
+     * Added for SimpleGo: runs r on the UI thread once the database is initialized, at once if it
+     * is (call it on the UI thread); never waits. Dropped if the database is unusable.
+     */
+    public void whenInitialized(Runnable r) {
+        synchronized(mLock) {
+            if (isDBBad()) {
+                return;
+            }
+            if (!mDBInitialized) {
+                mWhenInitialized.add(r);
+                return;
+            }
+        }
+        r.run();
+    }
+
+    // Added for SimpleGo: hands the waiting work to the UI thread; called with mLock held
+    private void runWhenInitializedLocked() {
+        if (mWhenInitialized.isEmpty()) {
+            return;
+        }
+        final java.util.ArrayList<Runnable> waiting = new java.util.ArrayList<>(mWhenInitialized);
+        mWhenInitialized.clear();
+        mMainHandler.post(() -> {
+            for (Runnable r : waiting) {
+                r.run();
+            }
+        });
     }
 
     /**
@@ -374,6 +416,7 @@ public class ExpressionDB {
                 mMaxIndex = mAllCursorBase = 0;
                 mDBInitialized = true;
                 mLock.notifyAll();
+                runWhenInitializedLocked();
             }
         }
         // On cancellation we do nothing;

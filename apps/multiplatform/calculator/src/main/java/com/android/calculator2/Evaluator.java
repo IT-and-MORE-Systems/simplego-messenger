@@ -1776,7 +1776,14 @@ public class Evaluator implements CalculatorExpr.ExprResolver {
         mMemoryBusy = change != null;
         mMemoryBusySince = android.os.SystemClock.uptimeMillis();
         if (change != null) {
-            change.run();
+            // Not on the UI thread while the database is not ready (see prepareZero()); a clear in
+            // between drops the change
+            final int generation = mMemoryGeneration;
+            mExprDB.whenInitialized(() -> {
+                if (generation == mMemoryGeneration) {
+                    change.run();
+                }
+            });
         }
     }
 
@@ -1888,18 +1895,26 @@ public class Evaluator implements CalculatorExpr.ExprResolver {
         mZeroPending = true;
         mZeroSince = now;
         final int generation = ++mZeroGeneration;
-        final CalculatorExpr zero = new CalculatorExpr();
-        zero.add(R.id.digit_0);
-        final long index = addToDB(false, new ExprInfo(zero, false));
-        whenEvaluated(index, ok -> {
+        // Never on the UI thread while the database is not ready: after a clear (every lock) the
+        // database is ready again only when the eraser's onPostExecute() has run on this thread
+        mExprDB.whenInitialized(() -> {
             if (generation != mZeroGeneration) {
                 // Cleared meanwhile
                 return;
             }
-            mZeroPending = false;
-            if (ok) {
-                mZeroIndex = index;
-            }
+            final CalculatorExpr zero = new CalculatorExpr();
+            zero.add(R.id.digit_0);
+            final long index = addToDB(false, new ExprInfo(zero, false));
+            whenEvaluated(index, ok -> {
+                if (generation != mZeroGeneration) {
+                    // Cleared meanwhile
+                    return;
+                }
+                mZeroPending = false;
+                if (ok) {
+                    mZeroIndex = index;
+                }
+            });
         });
     }
 
