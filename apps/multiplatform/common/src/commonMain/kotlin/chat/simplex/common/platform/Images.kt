@@ -22,6 +22,9 @@ expect fun compressImageData(bitmap: ImageBitmap, usePng: Boolean): ByteArrayOut
 
 expect fun GrayU8.toImageBitmap(): ImageBitmap
 
+/** A picture of [width] x [height] pixels from [argb] (one colour int per pixel, not premultiplied, rows from the top), at full resolution. */
+expect fun argbImageBitmap(width: Int, height: Int, argb: IntArray): ImageBitmap
+
 expect fun ImageBitmap.hasAlpha(): Boolean
 expect fun ImageBitmap.scale(width: Int, height: Int): ImageBitmap
 

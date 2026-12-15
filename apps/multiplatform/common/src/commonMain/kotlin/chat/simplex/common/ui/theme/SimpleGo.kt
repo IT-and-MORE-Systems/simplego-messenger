@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
-import kotlin.math.pow
 
 /**
  * SimpleGo: the tokens and motion of the approved main screen (Briefing B13b, design export).
@@ -62,30 +61,6 @@ object SimpleGo {
 /** The dark disc ground as a background. */
 fun Modifier.simpleGoDisc(shape: Shape = CircleShape): Modifier =
   clip(shape).drawBehind { drawRect(SimpleGo.discBrush(size.width, size.height)) }
-
-/**
- * A soft glow around [shape] as the CSS "box-shadow: 0 0 [radius] [color]": stacked shapes, the
- * same on every platform. Drawn behind the content, outside the bounds.
- */
-fun Modifier.simpleGoGlow(radius: Dp, color: Color, shape: Shape = CircleShape): Modifier = drawBehind {
-  val outline = shape.createOutline(size, layoutDirection, this)
-  val blur = radius.toPx()
-  if (blur <= 0f) return@drawBehind
-  val layers = 24
-  val layerAlpha = 1f - (1f - color.alpha).pow(1f / layers)
-  val range = blur * 1.5f
-  for (k in 0 until layers) {
-    val e = range * (k + 0.5f) / layers - range / 2
-    if (e <= 0f) continue
-    val path = Path()
-    when (outline) {
-      is Outline.Rounded -> path.addRoundRect(outline.roundRect.inflate(e))
-      is Outline.Rectangle -> path.addRoundRect(androidx.compose.ui.geometry.RoundRect(outline.rect.inflate(e), androidx.compose.ui.geometry.CornerRadius(e)))
-      is Outline.Generic -> path.addPath(outline.path)
-    }
-    drawPath(path, color.copy(alpha = layerAlpha))
-  }
-}
 
 /**
  * The "Leuchtring" icon: a circle with a gold ring (2 dp, 2.5 dp from 52 dp up; never thinner

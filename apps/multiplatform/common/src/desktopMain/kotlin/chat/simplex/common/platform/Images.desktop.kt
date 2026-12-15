@@ -116,6 +116,9 @@ private fun removeAlphaChannel(img: BufferedImage): BufferedImage {
 
 actual fun GrayU8.toImageBitmap(): ImageBitmap = ConvertBufferedImage.extractBuffered(this).toComposeImageBitmap()
 
+actual fun argbImageBitmap(width: Int, height: Int, argb: IntArray): ImageBitmap =
+  BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, width, height, argb, 0, width) }.toComposeImageBitmap()
+
 actual fun ImageBitmap.hasAlpha(): Boolean {
   val map = toPixelMap()
   var y = 0
