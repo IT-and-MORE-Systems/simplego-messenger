@@ -14,11 +14,18 @@ import kotlin.math.sqrt
  */
 object DockValues {
   // Geometry (16.1, 16.4)
-  const val DOCK_HEIGHT = 104f
+  /** GO is 64 dp on Android (the Phone's is 72 dp); the Phone's spacing around it: 14 dp above, 18 dp below. */
+  const val GO_SIZE = 64f
+  const val GO_ABOVE = 14f
+  const val GO_BELOW = 18f
+  /** The Dock above the gesture area: 14 + 64 + 18 = 96 dp. */
+  const val DOCK_HEIGHT = GO_ABOVE + GO_SIZE + GO_BELOW
+  /** GO's centre from the Dock's top: the side handles and the globe sit on this line. */
+  const val GO_LINE = GO_ABOVE + GO_SIZE / 2f
   const val HANDLE_BOX = 76f
   const val HANDLE_VISIBLE = 50f
   const val HANDLE_HEIGHT = 52f
-  const val HANDLE_TOP = 24f
+  const val HANDLE_TOP = GO_LINE - HANDLE_HEIGHT / 2f
   const val HANDLE_RADIUS = 26f
   const val HANDLE_TOUCH_EXTRA = 8f
   const val HANDLE_BORDER = 2f
@@ -32,7 +39,7 @@ object DockValues {
   const val CLOSE_WIDTH = 64f
   const val CLOSE_X_SIZE = 24f
   const val CLOSE_X_STROKE = 2.4f
-  const val TILE_HEIGHT = 104f
+  const val TILE_HEIGHT = DOCK_HEIGHT
   const val TILE_RING = 50f
   const val TILE_RING_BORDER = 2f
   const val TILE_RING_GLOW = 12f

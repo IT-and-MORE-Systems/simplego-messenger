@@ -78,10 +78,19 @@ class SgDockMotionTest {
   }
 
   @Test
+  fun theDockIsGoWithThePhonesSpacing() {
+    // GO 64 dp, 14 dp above and 18 dp below: 96 dp; the handles centred on GO's line, the tiles as high as the Dock
+    assertEquals(96f, DockValues.DOCK_HEIGHT)
+    assertEquals(46f, DockValues.GO_LINE)
+    assertEquals(DockValues.GO_LINE, DockValues.HANDLE_TOP + DockValues.HANDLE_HEIGHT / 2f)
+    assertEquals(DockValues.DOCK_HEIGHT, DockValues.TILE_HEIGHT)
+  }
+
+  @Test
   fun theHandleBecomesTheClosingSurface() {
     val rest = DockHandleShape.at(0f, DockSide.RIGHT)
     assertEquals(76f, rest.width)
-    assertEquals(24f, rest.top)
+    assertEquals(20f, rest.top)
     assertEquals(52f, rest.height)
     assertEquals(26f, rest.radius)
     assertEquals(1f, rest.pillAlpha)
@@ -98,7 +107,7 @@ class SgDockMotionTest {
     val open = DockHandleShape.at(1f, DockSide.RIGHT)
     assertEquals(64f, open.width)
     assertEquals(0f, open.top)
-    assertEquals(104f, open.height)
+    assertEquals(96f, open.height)
     assertEquals(0f, open.radius)
     assertEquals(0f, open.pillAlpha)
     assertEquals(1f, open.closeAlpha)

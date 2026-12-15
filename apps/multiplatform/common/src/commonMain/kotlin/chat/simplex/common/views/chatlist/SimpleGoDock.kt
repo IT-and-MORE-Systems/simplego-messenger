@@ -56,11 +56,11 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** The solid dock: 104 dp above the gesture area (the Phone's Dock, B34), down to the screen edge. */
-val SIMPLEGO_DOCK_HEIGHT = 104.dp
-private val GO_SIZE = 64.dp
-/** GO's centre 50 dp below the Dock's top, on the line of the side handles (16.1). */
-private val GO_BOTTOM = 22.dp
+/** The solid dock: 96 dp above the gesture area (GO with the Phone's spacing, B34), down to the screen edge. */
+val SIMPLEGO_DOCK_HEIGHT = DockValues.DOCK_HEIGHT.dp
+private val GO_SIZE = DockValues.GO_SIZE.dp
+/** GO 18 dp above the gesture area: its centre 46 dp below the Dock's top, on the line of the side handles (16.1). */
+private val GO_BOTTOM = DockValues.GO_BELOW.dp
 /** The globe in GO (16.9): 13 dp from the rim on every side. */
 private val GLOBE_SIZE = GO_SIZE - 26.dp
 /** Where search, scanner and link open: the centre, and 135 dp right or left of it (the ends of the stretched button). */
@@ -75,9 +75,9 @@ fun goCentreFromBottom(bottomInset: Dp): Dp = bottomInset + GO_BOTTOM + GO_SIZE 
 fun goRevealOffset(reveal: GoReveal): Dp = REVEAL_SIDE * reveal.side
 
 /**
- * SimpleGo: the solid dock with the round GO button (Main.dc.html). The dock is 104 dp high over
+ * SimpleGo: the solid dock with the round GO button (Main.dc.html). The dock is 96 dp high over
  * the gesture area with a straight 1 dp hairline on top; nothing scrolls behind it. GO is a 64 dp
- * circle 22 dp above the gesture area, with the static chevrons on both sides, a gold glint that
+ * circle 18 dp above the gesture area, with the static chevrons on both sides, a gold glint that
  * runs once around the rim when the screen appears, and a gold shockwave when a drag opens a
  * board. [onAction] gets the decisions of [GoGestures].
  *
