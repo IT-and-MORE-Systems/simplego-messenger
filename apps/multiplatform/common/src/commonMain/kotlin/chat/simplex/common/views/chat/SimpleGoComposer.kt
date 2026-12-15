@@ -938,10 +938,12 @@ private fun GoButton(
   val scale by animateFloatAsState(if (tray) 1.06f else 1f, GoSprings.press())
   // While recording at rest the glow is drawn by GoRecGlow inside the field's clip
   val inField = recording && axis == null
+  // Sendeknopf.dc.html: "0 6px 18px rgba(212,175,55,.3)" with text, "0 0 14px rgba(212,175,55,.3)" otherwise
   val glowRadius = when {
     canSend && !recLike -> 18.dp
     else -> 14.dp
   }
+  val glowOffset = if (canSend && !recLike) 6f else 0f
   val glowAlpha = 0.3f
   val extDp = with(d) { stretch.value.toDp() }
   val out = if (axis == 'y') (stretch.value / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) else 0f
@@ -961,7 +963,7 @@ private fun GoButton(
       Modifier
         .matchParentSize()
         .graphicsLayer { val s = scale * pulse; scaleX = s; scaleY = s }
-        .then(if (inField) Modifier else Modifier.goHeartbeatGlow(heartbeat, pill, glowRadius.value, GoColors.GoldB.copy(alpha = glowAlpha), follow = !recLike))
+        .then(if (inField) Modifier else Modifier.goHeartbeatGlow(heartbeat, pill, glowRadius.value, GoColors.GoldB.copy(alpha = glowAlpha), follow = !recLike, offsetY = glowOffset))
         .clip(pill)
         .drawBehind {
           drawRect(ringGradient(size))
