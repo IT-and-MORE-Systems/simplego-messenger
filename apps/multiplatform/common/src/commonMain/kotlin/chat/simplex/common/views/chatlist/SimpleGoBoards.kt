@@ -199,11 +199,12 @@ fun BoxScope.SimpleGoRevealBoard(open: Boolean, from: GoReveal, bottomInset: Dp,
   }
   if (p.value <= 0f && !open) return
   val density = LocalDensity.current
+  val u = simpleGoDockUnit()
   Box(
     Modifier
       .matchParentSize()
       .graphicsLayer {
-        val c = Offset(size.width / 2 + with(density) { goRevealOffset(from).toPx() }, size.height - with(density) { goCentreFromBottom(bottomInset).toPx() })
+        val c = Offset(size.width / 2 + with(density) { goRevealOffset(from, u).toPx() }, size.height - with(density) { goCentreFromBottom(bottomInset, u).toPx() })
         val far = max(max(hypot(c.x, c.y), hypot(size.width - c.x, c.y)), max(hypot(c.x, size.height - c.y), hypot(size.width - c.x, size.height - c.y)))
         clip = true
         shape = CircleRevealShape(c, far * p.value)

@@ -8,20 +8,32 @@ import kotlin.math.sign
 import kotlin.math.sqrt
 
 /**
- * Every value of the Dock's look and motion (Phone handover 16.1 to 16.5), in one place. Phone pixels are
- * dp; widths follow the screen (B34, section 2): the travel is the screen width minus the visible handle,
- * a tile a quarter of the screen width minus the closing surface. Times in ms, speeds in dp/s.
+ * Every value of the Dock's look and motion (Phone handover 16.1 to 16.5), in one place. Sizes are in u of
+ * the design system (request 183): 1 u is the screen's width / 480, so a Phone pixel is 1 u and the screen
+ * is 480 u wide; the travel is 480 - 50 = 430 u, a tile (480 - 64) / 4 = 104 u. Times in ms, speeds in u/s.
+ * The help pages (16.5) are full screens and stay in dp.
  */
 object DockValues {
   // Geometry (16.1, 16.4)
-  /** GO is 64 dp on Android (the Phone's is 72 dp); the Phone's spacing around it: 14 dp above, 18 dp below. */
-  const val GO_SIZE = 64f
-  const val GO_ABOVE = 14f
-  const val GO_BELOW = 18f
-  /** The Dock above the gesture area: 14 + 64 + 18 = 96 dp. */
+  /** The design system's unit (request 183): 1 u is the screen's width / 480, measured at runtime. */
+  const val SCREEN_UNITS = 480f
+  /** GO: 72 u, 16 u below the Dock's top line and 16 u above the screen's edge, so that it sits in the Dock's exact vertical centre (ui.dock, Sascha 12:28). */
+  const val GO_SIZE = 72f
+  const val GO_ABOVE = 16f
+  const val GO_BELOW = 16f
+  /** The Dock from the screen's bottom edge: 16 + 72 + 16 = 104 u. */
   const val DOCK_HEIGHT = GO_ABOVE + GO_SIZE + GO_BELOW
-  /** GO's centre from the Dock's top: the side handles and the globe sit on this line. */
+  /**
+   * The Dock's centre line, 52 u from its top and from the screen's edge: GO, the word GO, the chevrons, both
+   * handles and their icons share it.
+   */
   const val GO_LINE = GO_ABOVE + GO_SIZE / 2f
+  /** GO's rim and the globe in GO (46 u, 13 u from the rim on every side). */
+  const val GO_RIM = 2.5f
+  const val GLOBE_SIZE = 46f
+  /** GO's glow at rest, the token glow-go: "0 0 18 at 0.35" in u. */
+  const val GO_GLOW = 18f
+  const val GO_GLOW_ALPHA = 0.35f
   const val HANDLE_BOX = 76f
   const val HANDLE_VISIBLE = 50f
   const val HANDLE_HEIGHT = 52f

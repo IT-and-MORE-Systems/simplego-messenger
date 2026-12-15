@@ -1,16 +1,20 @@
 package chat.simplex.common.simplego.dock
 
+import androidx.compose.ui.unit.dp
+import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_BASE
+import chat.simplex.common.views.chatlist.goCentreFromBottom
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.test.*
 
 /** B34: the slide of the Dock (Phone handover 16.3): rubber band, release decision, spring, the frame values. */
 class SgDockMotionTest {
-  private val travel = DockValues.travel(411.43f)
+  /** The screen is 480 u wide (1 u = its width / 480): the travel is 430 u. */
+  private val travel = DockValues.travel(DockValues.SCREEN_UNITS)
 
   @Test
   fun widthsFollowTheScreen() {
-    assertEquals(430f, DockValues.travel(480f), "the Phone's 480 px panel")
+    assertEquals(430f, DockValues.travel(480f), "the Phone's 480 px panel: 430 u")
     assertEquals(104f, DockValues.tileWidth(480f))
     assertEquals(361.43f, DockValues.travel(411.43f), 0.001f)
     assertEquals(86.8575f, DockValues.tileWidth(411.43f), 0.001f)
@@ -31,7 +35,7 @@ class SgDockMotionTest {
     // Slow past half the travel: open; short of it: closed
     assertEquals(-travel, DockSlide.releaseTarget(-travel * 0.55f, 0f, travel, DockSide.RIGHT))
     assertEquals(0f, DockSlide.releaseTarget(-travel * 0.45f, 0f, travel, DockSide.RIGHT))
-    // A fling from a short drag opens: 40 dp + 1200 dp/s * 0.16 s = 232 > 180.7
+    // A fling from a short drag opens: 40 u + 1200 u/s * 0.16 s = 232 > 215
     assertEquals(-travel, DockSlide.releaseTarget(-40f, -1200f, travel, DockSide.RIGHT))
     // A fling back from far open closes
     assertEquals(0f, DockSlide.releaseTarget(-travel * 0.9f, 1500f, travel, DockSide.RIGHT))
@@ -79,18 +83,53 @@ class SgDockMotionTest {
 
   @Test
   fun theDockIsGoWithThePhonesSpacing() {
-    // GO 64 dp, 14 dp above and 18 dp below: 96 dp; the handles centred on GO's line, the tiles as high as the Dock
-    assertEquals(96f, DockValues.DOCK_HEIGHT)
-    assertEquals(46f, DockValues.GO_LINE)
+  }
+
+  @Test
+  fun everythingSitsOnTheDocksCentreLine() {
+    // The design system in u (request 183, ui.dock): Dock 104, GO 72 with 16 above and 16 below, the
+    // handles 76 x 52 with their top at 26, icon box 24, tile 104, ring 50, closing surface 64, globe 46, rim 2.5
+    assertEquals(480f, DockValues.SCREEN_UNITS)
+    assertEquals(104f, DockValues.DOCK_HEIGHT)
+    assertEquals(72f, DockValues.GO_SIZE)
+    assertEquals(16f, DockValues.GO_ABOVE)
+    assertEquals(16f, DockValues.GO_BELOW)
+    assertEquals(76f, DockValues.HANDLE_BOX)
+    assertEquals(52f, DockValues.HANDLE_HEIGHT)
+    assertEquals(26f, DockValues.HANDLE_TOP)
+    assertEquals(24f, DockValues.ICON_BOX)
+    assertEquals(104f, DockValues.TILE_HEIGHT)
+    assertEquals(50f, DockValues.TILE_RING)
+    assertEquals(64f, DockValues.CLOSE_WIDTH)
+    assertEquals(46f, DockValues.GLOBE_SIZE)
+    assertEquals(2.5f, DockValues.GO_RIM)
+    assertEquals(430f, travel)
+    assertEquals(104f, DockValues.tileWidth(DockValues.SCREEN_UNITS))
+    // The token glow-go: 0 0 18 at 0.35
+    assertEquals(18f, DockValues.GO_GLOW)
+    assertEquals(0.35f, DockValues.GO_GLOW_ALPHA)
+    // One line: the Dock's exact vertical centre, equal space above and below GO; the handles on it
+    assertEquals(DockValues.DOCK_HEIGHT / 2f, DockValues.GO_LINE)
+    assertEquals(DockValues.GO_ABOVE, DockValues.GO_BELOW)
     assertEquals(DockValues.GO_LINE, DockValues.HANDLE_TOP + DockValues.HANDLE_HEIGHT / 2f)
-    assertEquals(DockValues.DOCK_HEIGHT, DockValues.TILE_HEIGHT)
+    assertEquals(DockValues.HANDLE_TOP, DockValues.DOCK_HEIGHT - DockValues.HANDLE_TOP - DockValues.HANDLE_HEIGHT)
+  }
+
+  @Test
+  fun theDockStandsOnTheScreensEdge() {
+    // The Dock reaches into the swipe-up zone; GO's centre is the Dock's centre, 52 u above the screen's edge
+    assertEquals(0.dp, SIMPLEGO_DOCK_BASE)
+    assertEquals(52.dp, goCentreFromBottom(SIMPLEGO_DOCK_BASE, 1.dp))
+    assertEquals(DockValues.DOCK_HEIGHT - DockValues.GO_LINE, goCentreFromBottom(SIMPLEGO_DOCK_BASE, 1.dp).value)
+    // At the Pixel 6's 411.43 dp (1 u = 0.857 dp): 44.57 dp
+    assertEquals(52f * 411.43f / 480f, goCentreFromBottom(SIMPLEGO_DOCK_BASE, (411.43f / 480f).dp).value, 0.001f)
   }
 
   @Test
   fun theHandleBecomesTheClosingSurface() {
     val rest = DockHandleShape.at(0f, DockSide.RIGHT)
     assertEquals(76f, rest.width)
-    assertEquals(20f, rest.top)
+    assertEquals(26f, rest.top)
     assertEquals(52f, rest.height)
     assertEquals(26f, rest.radius)
     assertEquals(1f, rest.pillAlpha)
@@ -107,7 +146,7 @@ class SgDockMotionTest {
     val open = DockHandleShape.at(1f, DockSide.RIGHT)
     assertEquals(64f, open.width)
     assertEquals(0f, open.top)
-    assertEquals(96f, open.height)
+    assertEquals(104f, open.height)
     assertEquals(0f, open.radius)
     assertEquals(0f, open.pillAlpha)
     assertEquals(1f, open.closeAlpha)

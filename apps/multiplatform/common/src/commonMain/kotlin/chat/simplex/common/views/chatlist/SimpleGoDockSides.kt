@@ -57,13 +57,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The slide of the Dock (B34, Phone handover 16.3): one offset in dp, > 0 the left side open, < 0 the right
- * side. A drag follows the finger; a release goes to the spring of [DockSpring].
+ * The slide of the Dock (B34, Phone handover 16.3): one offset in u ([simpleGoDockUnit]), > 0 the left side
+ * open, < 0 the right side. A drag follows the finger; a release goes to the spring of [DockSpring].
  */
 @Stable
 class DockSlideState {
   var off by mutableFloatStateOf(0f)
-  var travel by mutableFloatStateOf(DockValues.travel(411f))
+  var travel by mutableFloatStateOf(DockValues.travel(DockValues.SCREEN_UNITS))
   private var spring: Job? = null
 
   /** The side that is open or opening, or null. */
@@ -82,7 +82,7 @@ class DockSlideState {
     spring = null
   }
 
-  /** Springs to [target] from the finger's [velocity] (dp/s). */
+  /** Springs to [target] from the finger's [velocity] (u/s). */
   fun springTo(scope: CoroutineScope, target: Float, velocity: Float = 0f) {
     stop()
     spring = scope.launch {
@@ -125,14 +125,15 @@ private val DotOff = Color(0xFF3A3A40)
 private val StageEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 /**
- * The two sides of the Dock (16.1 to 16.4) in the Dock's area of [DockValues.DOCK_HEIGHT]: a handle on each
- * side of GO, a half pill flush to the screen edge; pulled towards the centre, that side's panel of four
+ * The two sides of the Dock (16.1 to 16.4) in the Dock's area of [DockValues.DOCK_HEIGHT], every size in [u]:
+ * a handle on each side of GO, on its centre line, a half pill flush to the screen edge; pulled towards the
+ * centre, that side's panel of four
  * tiles slides in and the handle becomes the closing surface. [shown] false lets the handles slide away
  * (a board is open); they slide in from the edges in 520 ms when they appear. [onHelp] opens the help of a
  * tile held for 2 s.
  */
 @Composable
-fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInset: Dp, onHelp: (DockHelpRequest) -> Unit) {
+fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInset: Dp, u: Dp, onHelp: (DockHelpRequest) -> Unit) {
   val scope = rememberCoroutineScope()
   val slideIn = remember { Animatable(1f) }
   LaunchedEffect(shown) {
@@ -150,16 +151,17 @@ fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInse
       .align(Alignment.BottomCenter)
       .padding(bottom = bottomInset)
       .fillMaxWidth()
-      .height(DockValues.DOCK_HEIGHT.dp)
-      .clipToBounds()
+      .height(u * DockValues.DOCK_HEIGHT)
+      .simpleGoDockClip()
   ) {
-    val width = maxWidth.value
+    // The screen's width in u: 480
+    val width = maxWidth / u
     SideEffect { state.travel = DockValues.travel(width) }
     // Changes of the assignment and of a switch redraw the handles
     SgDock.changes.intValue
     val slots = SgDock.slots()
     for (side in DockSide.entries) {
-      DockSideLayer(side, state, slots, width, slideIn.value, scope, onHelp)
+      DockSideLayer(side, state, slots, width, u, slideIn.value, scope, onHelp)
     }
   }
 }
@@ -170,6 +172,7 @@ private fun BoxScope.DockSideLayer(
   state: DockSlideState,
   slots: DockSlots,
   width: Float,
+  u: Dp,
   slideIn: Float,
   scope: CoroutineScope,
   onHelp: (DockHelpRequest) -> Unit,
@@ -200,32 +203,32 @@ private fun BoxScope.DockSideLayer(
     Modifier
       .matchParentSize()
       .graphicsLayer {
-        translationX = (shift.dp + inSlide.dp).toPx()
+        translationX = (u * (shift + inSlide)).toPx()
         this.alpha = alpha
       }
       .then(if (otherOpen) Modifier.clearAndSetSemantics { } else Modifier)
   ) {
     // The panel and its tiles
     if (p > 0f) {
-      DockPanel(side, slots, panelLeft, tile, p, open = p >= 0.95f && state.openSide == side, scope, state, onHelp)
+      DockPanel(side, slots, panelLeft, tile, u, p, open = p >= 0.95f && state.openSide == side, scope, state, onHelp)
     }
     // The handle: the pill at rest, the closing surface when open
     val border = if (muted) MuteAmber else accent.main
-    val radius = shape.radius.dp
+    val radius = u * shape.radius
     Box(
       Modifier
-        .offset { IntOffset(handleLeft.dp.roundToPx(), shape.top.dp.roundToPx()) }
-        .size(shape.width.dp, shape.height.dp)
+        .offset { IntOffset((u * handleLeft).roundToPx(), (u * shape.top).roundToPx()) }
+        .size(u * shape.width, u * shape.height)
     ) {
       if (shape.pillAlpha > 0f) {
         Box(
           Modifier
             .matchParentSize()
             .graphicsLayer { this.alpha = shape.pillAlpha }
-            .simpleGoGlow(DockValues.HANDLE_GLOW.dp, border.copy(alpha = DockValues.HANDLE_GLOW_ALPHA), RoundedCornerShape(radius))
+            .simpleGoGlow(u * DockValues.HANDLE_GLOW, border.copy(alpha = DockValues.HANDLE_GLOW_ALPHA), RoundedCornerShape(radius))
             .clip(RoundedCornerShape(radius))
             .background(Brush.verticalGradient(listOf(accent.surface, PillLow)))
-            .border(DockValues.HANDLE_BORDER.dp, border, RoundedCornerShape(radius))
+            .border(u * DockValues.HANDLE_BORDER, border, RoundedCornerShape(radius))
         )
       }
       if (shape.closeAlpha > 0f) {
@@ -235,8 +238,9 @@ private fun BoxScope.DockSideLayer(
             .graphicsLayer { this.alpha = shape.closeAlpha }
             .background(Brush.verticalGradient(listOf(CloseTop, CloseLow)))
             .drawBehind {
-              val x = if (right) size.width - 1.dp.toPx() / 2 else 1.dp.toPx() / 2
-              drawLine(CloseLine, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+              val line = u.toPx()
+              val x = if (right) size.width - line / 2 else line / 2
+              drawLine(CloseLine, Offset(x, 0f), Offset(x, size.height), line)
             }
         )
       }
@@ -247,16 +251,20 @@ private fun BoxScope.DockSideLayer(
           color = if (muted) MutedBell else accent.glyph,
           glow = if (muted) MuteAmber else accent.top,
           modifier = Modifier
-            .offset { IntOffset((shape.iconX - DockValues.ICON_BOX / 2).dp.roundToPx(), ((shape.height - DockValues.ICON_BOX) / 2).dp.roundToPx()) }
-            .size(DockValues.ICON_BOX.dp)
-            .graphicsLayer { this.alpha = shape.iconAlpha * if (dimmed) DockValues.ICON_OFF_ALPHA else 1f }
+            // Centred in the pill's height by the layout, on the pill's centre line
+            .align(Alignment.CenterStart)
+            .offset { IntOffset((u * (shape.iconX - DockValues.ICON_BOX / 2)).roundToPx(), 0) }
+            .size(u * DockValues.ICON_BOX)
+            .graphicsLayer { this.alpha = shape.iconAlpha * if (dimmed) DockValues.ICON_OFF_ALPHA else 1f },
+          glowSigma = u * 5f,
+          unit = u
         )
       }
       if (shape.crossAlpha > 0f) {
         Canvas(
           Modifier
             .align(Alignment.Center)
-            .size(DockValues.CLOSE_X_SIZE.dp)
+            .size(u * DockValues.CLOSE_X_SIZE)
             .graphicsLayer { this.alpha = shape.crossAlpha }
         ) {
           val s = size.width / 24f
@@ -266,8 +274,8 @@ private fun BoxScope.DockSideLayer(
         }
       }
     }
-    // The touch area of the handle: 8 dp larger on every side
-    HandleTouch(side, state, shape, handleLeft, shownFn, otherOpen, scope, density)
+    // The touch area of the handle: 8 u larger on every side
+    HandleTouch(side, state, shape, handleLeft, shownFn, otherOpen, scope, density, u)
   }
 }
 
@@ -281,6 +289,7 @@ private fun BoxScope.HandleTouch(
   otherOpen: Boolean,
   scope: CoroutineScope,
   density: androidx.compose.ui.unit.Density,
+  u: Dp,
 ) {
   val extra = DockValues.HANDLE_TOUCH_EXTRA
   val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -295,8 +304,8 @@ private fun BoxScope.HandleTouch(
   val isOn = shownFn != null && shownFn.tap == QuickTap.TOGGLE && SgDock.isOn(shownFn.id)
   Box(
     Modifier
-      .offset { IntOffset((handleLeft - extra).dp.roundToPx(), (shape.top - extra).dp.roundToPx()) }
-      .size((shape.width + 2 * extra).dp, (shape.height + 2 * extra).dp)
+      .offset { IntOffset((u * (handleLeft - extra)).roundToPx(), (u * (shape.top - extra)).roundToPx()) }
+      .size(u * (shape.width + 2 * extra), u * (shape.height + 2 * extra))
       .simpleGoGestureExclusion()
       .onGloballyPositioned { coords[0] = it }
       .semantics {
@@ -314,13 +323,14 @@ private fun BoxScope.HandleTouch(
           })
         }
       }
-      .pointerInput(side) {
+      .pointerInput(side, u) {
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false)
           // While the other side is open, this handle does nothing
           if (otherOpen || state.progress(if (side == DockSide.RIGHT) DockSide.LEFT else DockSide.RIGHT) > 0f) return@awaitEachGesture
           state.stop()
-          fun rootX(pos: Offset): Float = (coords[0]?.localToRoot(pos)?.x ?: pos.x) / density.density
+          // The finger in u, as the slide
+          fun rootX(pos: Offset): Float = (coords[0]?.localToRoot(pos)?.x ?: pos.x) / (density.density * u.value)
           val x0 = rootX(down.position)
           val o0 = state.off
           val velocity = DockVelocity()
@@ -365,6 +375,7 @@ private fun DockPanel(
   slots: DockSlots,
   panelLeft: Float,
   tile: Float,
+  u: Dp,
   p: Float,
   open: Boolean,
   scope: CoroutineScope,
@@ -374,14 +385,14 @@ private fun DockPanel(
   val right = side == DockSide.RIGHT
   Box(
     Modifier
-      .offset { IntOffset(panelLeft.dp.roundToPx(), 0) }
-      .size((tile * 4).dp, DockValues.TILE_HEIGHT.dp)
+      .offset { IntOffset((u * panelLeft).roundToPx(), 0) }
+      .size(u * (tile * 4), u * DockValues.TILE_HEIGHT)
       .drawBehind {
-        // A 1 dp line between neighbours, 18 dp short of the top and bottom
-        val inset = DockValues.TILE_DIVIDER_INSET.dp.toPx()
+        // A 1 u line between neighbours, 18 u short of the top and bottom
+        val inset = (u * DockValues.TILE_DIVIDER_INSET).toPx()
         for (k in 1..3) {
-          val x = (tile * k).dp.toPx()
-          drawLine(TileDivider, Offset(x, inset), Offset(x, size.height - inset), 1.dp.toPx())
+          val x = (u * (tile * k)).toPx()
+          drawLine(TileDivider, Offset(x, inset), Offset(x, size.height - inset), u.toPx())
         }
       }
   ) {
@@ -390,13 +401,13 @@ private fun DockPanel(
       val position = if (right) k else DockAssignment.SLOTS - 1 - k
       val t = DockTileState.at(p, k, if (right) 1f else -1f)
       DockTile(
-        side, k, slots.slot(side, k), chosen = slots.shownSlot(side) == k, open = open,
+        side, k, slots.slot(side, k), chosen = slots.shownSlot(side) == k, open = open, u = u,
         modifier = Modifier
-          .offset { IntOffset((tile * position).dp.roundToPx(), 0) }
-          .size(tile.dp, DockValues.TILE_HEIGHT.dp)
+          .offset { IntOffset((u * (tile * position)).roundToPx(), 0) }
+          .size(u * tile, u * DockValues.TILE_HEIGHT)
           .graphicsLayer {
             alpha = t.alpha
-            translationX = t.shift.dp.toPx()
+            translationX = (u * t.shift).toPx()
             scaleX = t.scale
             scaleY = t.scale
           },
@@ -417,6 +428,7 @@ private fun DockTile(
   fn: QuickFunction?,
   chosen: Boolean,
   open: Boolean,
+  u: Dp,
   modifier: Modifier,
   choose: () -> Unit,
   help: (QuickFunction) -> Unit,
@@ -475,34 +487,34 @@ private fun DockTile(
     contentAlignment = Alignment.Center
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      val ring = DockValues.TILE_RING.dp
+      val ring = u * DockValues.TILE_RING
       val ringMod = when {
         fn == null -> Modifier.size(ring).drawBehind {
-          val w = DockValues.TILE_RING_BORDER.dp.toPx()
-          drawCircle(FreeRing, radius = size.minDimension / 2 - w / 2, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+          val w = (u * DockValues.TILE_RING_BORDER).toPx()
+          drawCircle(FreeRing, radius = size.minDimension / 2 - w / 2, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf((u * 5f).toPx(), (u * 4f).toPx()))))
         }
         chosen -> Modifier
           .size(ring)
-          .simpleGoGlow(DockValues.TILE_CHOSEN_GLOW.dp, accent.main.copy(alpha = DockValues.TILE_CHOSEN_GLOW_ALPHA))
+          .simpleGoGlow(u * DockValues.TILE_CHOSEN_GLOW, accent.main.copy(alpha = DockValues.TILE_CHOSEN_GLOW_ALPHA))
           .clip(CircleShape)
           .background(Brush.verticalGradient(0f to accent.top, 0.55f to accent.main, 1f to accent.low))
         else -> Modifier
           .size(ring)
-          .simpleGoGlow(DockValues.TILE_RING_GLOW.dp, accent.main.copy(alpha = DockValues.TILE_RING_GLOW_ALPHA))
+          .simpleGoGlow(u * DockValues.TILE_RING_GLOW, accent.main.copy(alpha = DockValues.TILE_RING_GLOW_ALPHA))
           .clip(CircleShape)
           .background(PillLow)
-          .border(DockValues.TILE_RING_BORDER.dp, accent.main, CircleShape)
+          .border(u * DockValues.TILE_RING_BORDER, accent.main, CircleShape)
       }
       Box(ringMod, contentAlignment = Alignment.Center) {
         if (fn != null) {
           val icon = if (fn.tap == QuickTap.TOGGLE && fn.id == QuickFunctions.MUTE) fn.iconOn else fn.icon
-          DockGlyph(icon, color = if (chosen) ChosenGlyph else accent.glyph, glow = if (chosen) null else accent.top, modifier = Modifier.size(DockValues.ICON_BOX.dp))
+          DockGlyph(icon, color = if (chosen) ChosenGlyph else accent.glyph, glow = if (chosen) null else accent.top, modifier = Modifier.size(u * DockValues.ICON_BOX), glowSigma = u * 4f, glowAlpha = 0.8f, unit = u)
         }
       }
-      Spacer(Modifier.height(DockValues.TILE_LABEL_GAP.dp))
+      Spacer(Modifier.height(u * DockValues.TILE_LABEL_GAP))
       Text(
         label,
-        style = simpleGoTextStyle(DockValues.TILE_LABEL_SIZE, if (fn == null) FreeLabel else TileLabel, FontWeight.SemiBold, lineHeight = DockValues.TILE_LABEL_LINE / DockValues.TILE_LABEL_SIZE, align = TextAlign.Center),
+        style = simpleGoTextStyle(DockValues.TILE_LABEL_SIZE * u.value, if (fn == null) FreeLabel else TileLabel, FontWeight.SemiBold, lineHeight = DockValues.TILE_LABEL_LINE / DockValues.TILE_LABEL_SIZE, align = TextAlign.Center),
         maxLines = 1
       )
     }
@@ -533,10 +545,12 @@ private fun glyphShape(icon: QuickIcon): GlyphShape? = GlyphPaths[icon]?.let { p
 
 /**
  * A glyph of the Dock: a line icon (stroke 2, round) or the letters of a hint ("M", "( 3"), moved so that
- * its drawn shape sits on the centre of its 24 dp box; with a small glow in [glow] when given.
+ * its drawn shape sits on the centre of its 24 dp box; with the prototype's glow in [glow] when given,
+ * CSS "drop-shadow(0 0 [glowSigma] [glow] at [glowAlpha])" of the glyph at the device's resolution: the
+ * handles' icons 5 u at 0.85, the tiles' 4 u at 0.8 (P19 prototype). The letters are [unit] x their size.
  */
 @Composable
-fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = Modifier) {
+fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = Modifier, glowSigma: Dp = 5.dp, glowAlpha: Float = 0.85f, unit: Dp = 1.dp) {
   val text = when (icon) {
     QuickIcon.MEMORY -> "M"
     QuickIcon.COUNT -> "( 3"
@@ -544,7 +558,7 @@ fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = 
   }
   if (text != null) {
     val measurer = rememberTextMeasurer()
-    val size = if (icon == QuickIcon.MEMORY) 20f else 16f
+    val size = (if (icon == QuickIcon.MEMORY) 20f else 16f) * unit.value
     val style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = size.sp, color = color)
     Canvas(modifier) {
       val layout = measurer.measure(text, style)
@@ -553,7 +567,9 @@ fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = 
       val x = (this.size.width - layout.size.width) / 2
       val y = this.size.height / 2 + 0.35f * em - layout.firstBaseline
       if (glow != null) {
-        drawText(layout, color = glow.copy(alpha = 0.45f), topLeft = Offset(x, y), shadow = Shadow(glow.copy(alpha = 0.85f), Offset.Zero, 5.dp.toPx()))
+        drawShapeGlow(listOf("dock.glyph", icon), glowSigma.toPx(), glow.copy(alpha = glowAlpha)) {
+          drawText(layout, color = Color.White, topLeft = Offset(x, y))
+        }
       }
       drawText(layout, color = color, topLeft = Offset(x, y))
     }
@@ -566,15 +582,15 @@ fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = 
     // The shape's centre onto the box's centre
     val dx = 12f - (b.left + b.right) / 2
     val dy = 12f - (b.top + b.bottom) / 2
-    scale(s, s, pivot = Offset.Zero) {
-      translate(dx, dy) {
-        if (glow != null) {
-          drawPath(shape.path, glow.copy(alpha = 0.16f), style = Stroke(6.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-          drawPath(shape.path, glow.copy(alpha = 0.22f), style = Stroke(4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val drawGlyph: DrawScope.(Color) -> Unit = { c ->
+      scale(s, s, pivot = Offset.Zero) {
+        translate(dx, dy) {
+          drawPath(shape.path, c, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        drawPath(shape.path, color, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
       }
     }
+    if (glow != null) drawShapeGlow(listOf("dock.glyph", icon), glowSigma.toPx(), glow.copy(alpha = glowAlpha)) { drawGlyph(Color.White) }
+    drawGlyph(color)
   }
 }
 
@@ -678,7 +694,8 @@ private fun HelpPage(fn: QuickFunction, doubleTap: String?, accent: SimpleGoAcce
       contentAlignment = Alignment.Center
     ) {
       val icon = if (fn.id == QuickFunctions.MUTE) fn.iconOn else fn.icon
-      DockGlyph(icon, accent.glyph, accent.top, Modifier.size((DockValues.ICON_BOX * DockValues.HELP_ICON_SCALE).dp))
+      // The prototype scales the icon with its glow by 1.7
+      DockGlyph(icon, accent.glyph, accent.top, Modifier.size((DockValues.ICON_BOX * DockValues.HELP_ICON_SCALE).dp), glowSigma = (5f * DockValues.HELP_ICON_SCALE).dp)
     }
     Spacer(Modifier.height(26.dp))
     fn.title?.let {

@@ -85,7 +85,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   // Saveable: a change of the app language in the settings recreates the activity
   val board = rememberSaveable { mutableStateOf(GoBoard.NONE) }
   val toast = remember { SimpleGoToastState() }
-  val bottomInset = simpleGoBottomInset()
+  // The Dock stands on the screen's bottom edge, in Android's swipe-up zone: everything above it follows
+  val bottomInset = SIMPLEGO_DOCK_BASE
 
   // The chat list stays composed behind an open conversation. Its Back handlers are off while a
   // conversation is open: a handler registered after the conversation's (a board or the menu that
@@ -228,7 +229,8 @@ fun Modifier.simpleGoBelowStatusBar(): Modifier {
 
 /**
  * The height of Android's system gesture area or navigation bar at the bottom, the larger one
- * (Sascha, 2026-11-22): the GO button sits 18 dp above it, the dock grows down to the edge.
+ * (Sascha, 2026-11-22), for what must stay clear of it. The Dock does not: it stands on the
+ * screen's edge ([SIMPLEGO_DOCK_BASE], Sascha, 2026-12-15).
  */
 @Composable
 fun simpleGoBottomInset(): Dp {
