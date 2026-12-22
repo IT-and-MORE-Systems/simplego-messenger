@@ -31,7 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -123,19 +125,22 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
         openBoard(GoBoard.SETTINGS)
       },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      // Over the Groups the menu starts with a new one
-      if (SgHome.place.value.main == SgSection.GROUPS && groupsEnabled) {
-        WideMenuTile(Modifier.simpleGoRise(shown, 80), SimpleGoIcons.Plus, stringResource(MR.strings.sx_groups_new), enabled = !stopped) { close(); showNewGroupView() }
-      }
-      for (row in 0 until 2) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-          for (col in 0 until 3) {
-            val i = row * 3 + col
-            val (icon, label, action) = tiles[i]
-            // Settings stay open while the chat is stopped, as upstream
-            val enabled = !stopped || icon == SimpleGoDesignIcons.Settings
-            MenuTile(Modifier.weight(1f).simpleGoRise(shown, delays[i]), icon, label, enabled, action)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val labelSize = menuLabelSize(tiles.map { it.second }, (maxWidth - 24.dp) / 3 - MENU_TILE_PADDING * 2)
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Over the Groups the menu starts with a new one
+        if (SgHome.place.value.main == SgSection.GROUPS && groupsEnabled) {
+          WideMenuTile(Modifier.simpleGoRise(shown, 80), SimpleGoIcons.Plus, stringResource(MR.strings.sx_groups_new), labelSize, enabled = !stopped) { close(); showNewGroupView() }
+        }
+        for (row in 0 until 2) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (col in 0 until 3) {
+              val i = row * 3 + col
+              val (icon, label, action) = tiles[i]
+              // Settings stay open while the chat is stopped, as upstream
+              val enabled = !stopped || icon == SimpleGoDesignIcons.Settings
+              MenuTile(Modifier.weight(1f).simpleGoRise(shown, delays[i]), icon, label, labelSize, enabled, action)
+            }
           }
         }
       }
@@ -186,8 +191,36 @@ private fun ProfileAvatar(user: User) {
   }
 }
 
+private val MENU_TILE_PADDING = 6.dp
+private const val MENU_LABEL_LEAST = 8f
+
+private fun menuLabelStyle(size: Float) = simpleGoTextStyle(size, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center)
+
+private fun menuLabelLines(label: String): Int = if (' ' in label) 2 else 1
+
+/**
+ * The one size of the labels of the menu's tiles, as on the Vault's home: 14, or the largest one below it at which
+ * every label fits its tile. One word stays in one piece, two words may take two lines.
+ */
 @Composable
-private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun menuLabelSize(labels: List<String>, width: Dp): Float {
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  return remember(labels, width, density) {
+    val room = Constraints(maxWidth = with(density) { width.toPx() }.toInt() - 1)
+    fun fits(size: Float): Boolean {
+      val style = menuLabelStyle(size)
+      return labels.all { label ->
+        !measurer.measure(label, style, maxLines = menuLabelLines(label), constraints = room).hasVisualOverflow &&
+          label.split(' ').all { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room.maxWidth }
+      }
+    }
+    generateSequence(14f) { it - 0.25f }.takeWhile { it > MENU_LABEL_LEAST }.firstOrNull(::fits) ?: MENU_LABEL_LEAST
+  }
+}
+
+@Composable
+private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, labelSize: Float, enabled: Boolean, onClick: () -> Unit) {
   val shape = RoundedCornerShape(22.dp)
   Column(
     modifier
@@ -196,19 +229,18 @@ private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enab
       .background(SimpleGo.Surface)
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
       .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-      .padding(horizontal = 6.dp),
+      .padding(horizontal = MENU_TILE_PADDING),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
   ) {
     Leuchtring(icon, 52.dp, iconSize = 22.dp)
-    // One word stays in one piece: it gets smaller, down to three quarters, instead of breaking in the middle
-    SgFitText(label, style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = if (' ' in label) 2 else 1)
+    Text(label, style = menuLabelStyle(labelSize), maxLines = menuLabelLines(label), overflow = TextOverflow.Ellipsis)
   }
 }
 
 /** The tile over the whole width above the six: the same surface and ring, the word beside it. */
 @Composable
-private fun WideMenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun WideMenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, labelSize: Float, enabled: Boolean, onClick: () -> Unit) {
   Row(
     modifier
       .fillMaxWidth()
@@ -222,7 +254,7 @@ private fun WideMenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, 
     verticalAlignment = Alignment.CenterVertically
   ) {
     Leuchtring(icon, 52.dp, iconSize = 18.dp)
-    SgFitText(label, Modifier.weight(1f, fill = false), style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f))
+    SgFitText(label, Modifier.weight(1f, fill = false), style = menuLabelStyle(labelSize))
   }
 }
 
