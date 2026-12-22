@@ -46,6 +46,8 @@ interface RootDatabases {
  *   messenger then follows Android's font size.
  * - [vaultWipe]: the Vault was removed and its files are to be deleted (B35b): set in the same write that
  *   removes the App, cleared when nothing is left, so that an interruption is finished at the next opening.
+ * - [groupsLeave]: the Groups were removed and this phone is to leave and delete them (B35b): set in the same
+ *   write that removes the App, cleared when no group is left and the members have been told.
  * - [appOrder]: the order of the Apps page (B35b), the codes of `SgApps`, empty for the built-in order.
  */
 data class RootState(
@@ -65,6 +67,7 @@ data class RootState(
   val textStep: Int = 0,
   val vaultWipe: Boolean = false,
   val appOrder: List<Int> = emptyList(),
+  val groupsLeave: Boolean = false,
 ) {
   companion object {
     const val APP_ACTIVE = 0
@@ -223,7 +226,8 @@ class ProfileRoots(
       if (plain[0] != RECORD_VERSION) return null
       return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1, plain[11].toInt() == 1, plain[12].toInt(), plain[13].toInt(),
         textStep = plain[14].toInt(), vaultWipe = plain[15].toInt() == 1,
-        appOrder = plain.slice(ORDER_AT until ORDER_AT + ORDER_BYTES).map { it.toInt() }.takeWhile { it != 0 })
+        appOrder = plain.slice(ORDER_AT until ORDER_AT + ORDER_BYTES).map { it.toInt() }.takeWhile { it != 0 },
+        groupsLeave = plain[GROUPS_LEAVE_AT].toInt() == 1)
     } finally {
       plain.fill(0)
     }
@@ -248,6 +252,7 @@ class ProfileRoots(
     plain[14] = state.textStep.toByte()
     plain[15] = if (state.vaultWipe) 1 else 0
     state.appOrder.take(ORDER_BYTES).forEachIndexed { i, code -> plain[ORDER_AT + i] = code.toByte() }
+    plain[GROUPS_LEAVE_AT] = if (state.groupsLeave) 1 else 0
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
@@ -391,6 +396,7 @@ class ProfileRoots(
     /** The order of the Apps in the record: one byte per App, zeros at the end. */
     private const val ORDER_AT = 16
     private const val ORDER_BYTES = 12
+    private const val GROUPS_LEAVE_AT = 28
     const val RECORD_BYTES = RootRecordCipher.NONCE_BYTES + RECORD_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
 
     const val TYPING_SUFFIX = "_typing.bin"

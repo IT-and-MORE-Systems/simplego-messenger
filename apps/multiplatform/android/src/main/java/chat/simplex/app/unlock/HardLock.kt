@@ -205,6 +205,7 @@ object HardLock {
 
     override fun stopCoreAndCloseStore(): Boolean {
       return try {
+        GroupsLeaving.stop()
         // The Vault's keys go with the store
         Vault.close()
         runBlocking {

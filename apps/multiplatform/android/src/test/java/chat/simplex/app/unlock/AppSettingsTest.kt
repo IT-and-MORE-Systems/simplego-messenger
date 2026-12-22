@@ -81,6 +81,21 @@ class AppSettingsTest {
   }
 
   @Test
+  fun removingTheGroupsOrdersTheirDeletionAndSwitchingThemOffDoesNot() {
+    val r = two()
+    val zero = AppSettings(r) { OpenRoot(0, key0) }
+    assertTrue(zero.set(SgApps.GROUPS, SgAppState.INSTALLED))
+    assertFalse(r.readState(0, key0)!!.groupsLeave)
+    assertTrue(zero.set(SgApps.GROUPS, SgAppState.ABSENT))
+    assertTrue(r.readState(0, key0)!!.groupsLeave)
+    assertEquals(setOf(SgApps.GROUPS), AppSettings.recordOf(ProfileRoots(tmp.root, dbs), 0, key0).removing)
+    assertFalse("not on again before the groups are gone", zero.set(SgApps.GROUPS, SgAppState.ACTIVE))
+    assertFalse(zero.set(SgApps.GROUPS, SgAppState.INSTALLED))
+    assertEquals(emptySet<String>(), AppSettings.recordOf(r, 1, key1).removing)
+    assertFalse(r.readState(1, key1)!!.groupsLeave)
+  }
+
+  @Test
   fun aSwitchTouchesNoOtherSettingAndNoData() {
     val r = two()
     // The moved settings: the Vault's copy and metadata switches; and one of the messenger itself

@@ -319,7 +319,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
     Vault.clearPrivateNotes = { chat.simplex.app.vault.PrivateNotes.clear(it) }
     chat.simplex.common.simplego.apps.SgApps.write = { id, state ->
       if (id == chat.simplex.common.simplego.apps.SgApps.VAULT) openRoot()?.let { s -> Vault.switchTo(s, state) { apps().set(id, state) } } ?: false
-      else apps().set(id, state)
+      // Removed, this phone leaves and deletes every group of the open root; it goes on while the core runs
+      else openRoot()?.let { s -> apps().set(id, state).also { if (it) chat.simplex.app.unlock.GroupsLeaving.start(s.index, s.databaseKey) } } ?: false
     }
     chat.simplex.common.simplego.apps.SgApps.writeOrder = { apps().setOrder(it) }
     // B35b: what a group announced goes when its App does

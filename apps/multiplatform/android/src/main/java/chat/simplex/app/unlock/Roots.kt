@@ -260,6 +260,7 @@ object Roots {
 
   /** Closes the Vault, stops the core and closes its store, after a start in progress; true if nothing is open afterwards. */
   fun stopCoreAndCloseStore(): Boolean = try {
+    GroupsLeaving.stop()
     Vault.close()
     runBlocking {
       var waited = 0
@@ -304,14 +305,15 @@ object Roots {
   }
 
   /**
-   * After root [root] opened with [key], on a worker thread: the root's Vault opens, the root gets its
-   * record if it has none, a pending erase of the other root is finished, otherwise the other root is
-   * made present (an unused root where there is none, for example after the update to two roots; the
-   * Vault shape of both roots is made at the same moment).
+   * After root [root] opened with [key], on a worker thread: the root's Vault opens, a removal of its groups
+   * that was cut short goes on, the root gets its record if it has none, a pending erase of the other
+   * root is finished, otherwise the other root is made present (an unused root where there is none, for
+   * example after the update to two roots; the Vault shape of both roots is made at the same moment).
    */
   fun afterOpen(root: Int, key: String) {
     maintenance.execute {
       Vault.open(root, key)
+      GroupsLeaving.start(root, key)
       try {
         val t0 = SystemClock.elapsedRealtime()
         val outcome = RootMaintenance(layout, Unlock.slots).afterOpen(root, key) {
