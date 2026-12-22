@@ -42,6 +42,12 @@ data class SgPlace(val main: SgSection = SgSection.MESSAGES, val page: SgSection
     else -> copy(page = section)
   }
 
+  /**
+   * A tap on GO leads home, with [rowOut] the section row out: what lies above the main view closes. From the Groups
+   * with nothing above them it opens the menu instead, which starts with "New group" there.
+   */
+  fun goLeadsHome(rowOut: Boolean): Boolean = rowOut || page != null || (main != SgSection.MESSAGES && main != SgSection.GROUPS)
+
   /** Where the messenger is once [section] is gone: Messages instead of its view, no page instead of its page. */
   fun without(section: SgSection): SgPlace =
     SgPlace(if (main == section) SgSection.MESSAGES else main, page.takeIf { it != section })

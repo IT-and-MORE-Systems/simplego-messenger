@@ -39,11 +39,14 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.home.SgHome
+import chat.simplex.common.simplego.home.SgSection
 import chat.simplex.common.simplego.text.SgFitText
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.*
 import chat.simplex.common.views.remote.appBehindIsOff
+import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.UserProfileView
 import chat.simplex.res.*
@@ -120,6 +123,10 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
       },
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      // Over the Groups the menu starts with a new one
+      if (SgHome.place.value.main == SgSection.GROUPS && groupsEnabled) {
+        WideMenuTile(Modifier.simpleGoRise(shown, 80), SimpleGoIcons.Plus, stringResource(MR.strings.sx_groups_new), enabled = !stopped) { close(); showNewGroupView() }
+      }
       for (row in 0 until 2) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           for (col in 0 until 3) {
@@ -184,6 +191,26 @@ private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enab
     Leuchtring(icon, 52.dp, iconSize = 22.dp)
     // One word stays in one piece: it gets smaller, down to three quarters, instead of breaking in the middle
     SgFitText(label, style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = if (' ' in label) 2 else 1)
+  }
+}
+
+/** The tile over the whole width above the six: the same surface and ring, the word beside it. */
+@Composable
+private fun WideMenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+  Row(
+    modifier
+      .fillMaxWidth()
+      .height(76.dp)
+      .clip(RoundedCornerShape(22.dp))
+      .background(SimpleGo.Surface)
+      .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+      .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+      .padding(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Leuchtring(icon, 52.dp, iconSize = 18.dp)
+    SgFitText(label, Modifier.weight(1f, fill = false), style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f))
   }
 }
 

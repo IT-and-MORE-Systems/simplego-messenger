@@ -3473,6 +3473,7 @@
   <string name="sx_home_close_sections">Close sections</string>
   <string name="sx_home_no_messages">No conversations yet.</string>
   <string name="sx_home_no_groups">No groups yet.</string>
+  <string name="sx_groups_new">New group</string>
   <!-- SimpleGo: Apps and Spaces (B35) -->
   <string name="sx_app_incognito">Incognito</string>
   <string name="sx_app_tor">Tor</string>

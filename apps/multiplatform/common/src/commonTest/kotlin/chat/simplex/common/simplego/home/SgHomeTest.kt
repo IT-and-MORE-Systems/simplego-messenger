@@ -18,6 +18,18 @@ class SgHomeTest {
   fun home() = SgHome.home()
 
   @Test
+  fun goLeadsHomeButOverTheGroupsItOpensTheMenu() {
+    assertEquals(false, SgPlace().goLeadsHome(rowOut = false))
+    assertEquals(false, SgPlace(GROUPS).goLeadsHome(rowOut = false))
+    assertEquals(true, SgPlace(CHANNELS).goLeadsHome(rowOut = false))
+    // What lies above a main view closes first
+    for (main in listOf(MESSAGES, GROUPS)) {
+      assertEquals(true, SgPlace(main).goLeadsHome(rowOut = true))
+      assertEquals(true, SgPlace(main, APPS).goLeadsHome(rowOut = false))
+    }
+  }
+
+  @Test
   fun theMainViewOnScreenIsNeverInTheRow() {
     assertEquals(listOf(CHANNELS, GROUPS, VAULT, APPS, SPACES), SgPlace().tiles())
     assertEquals(listOf(CHANNELS, MESSAGES, VAULT, APPS, SPACES), SgPlace(GROUPS).tiles())

@@ -123,7 +123,7 @@ class WayThroughTheAppRenderTest {
     return box
   }
 
-  private fun near(expected: Float, actual: Float, what: String) = assertTrue(abs(expected - actual) <= 1f, "$what: $expected px, was $actual px")
+  private fun near(expected: Float, actual: Float, what: String, by: Float = 1f) = assertTrue(abs(expected - actual) <= by, "$what: $expected px, was $actual px")
 
   @Test
   fun theHeaderStandsOnItsAxisAtEveryStep() {
@@ -221,6 +221,27 @@ class WayThroughTheAppRenderTest {
       scene(1900, { Box(Modifier.padding(top = 40.dp)) { SimpleGoAppsPage(false, u, {}, {}, {}, {}) } }) { _, frames ->
         save("apps-$step", frames(90))
       }
+    }
+  }
+
+  @Test
+  fun theGroupsHaveOneActionAtEveryStep() {
+    for (step in SgTextStep.entries) {
+      SgText.step.value = step
+      var tapped = 0
+      scene(200, { SimpleGoGroupsActions(u) { tapped++ } }) { scene, frames ->
+        val image = frames(30)
+        save("groups-actions-$step", image)
+        val action = find(image, SimpleGo.Glint, 4f, 4f, 476f, 60f, tolerance = 0.12f)!!
+        assertTrue(action[0] > 100f && action[2] < 980f, "$step: from ${action[0]} to ${action[2]}")
+        near(30f * px, (action[1] + action[3]) / 2, "$step: the action's middle", 6f)
+        val at = Offset(200f, 30f * px)
+        scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = 1)
+        frames(2)
+        scene.sendPointerEvent(PointerEventType.Release, at, timeMillis = 60)
+        frames(5)
+      }
+      assertEquals(1, tapped)
     }
   }
 

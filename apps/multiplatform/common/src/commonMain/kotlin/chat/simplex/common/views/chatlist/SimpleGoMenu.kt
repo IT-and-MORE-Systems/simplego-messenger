@@ -55,6 +55,11 @@ internal fun showNewContactView(option: NewChatOption) {
   }
 }
 
+// Same screen and arguments as the row of the new chat sheet.
+internal fun showNewGroupView() {
+  ModalManager.start.showCustomModal { close -> AddGroupView(chatModel, chatModel.currentRemoteHost.value, close, closeAll = { ModalManager.start.closeModals() }) }
+}
+
 // Same as the address row of the user picker.
 internal fun showAddressView(chatModel: ChatModel) {
   ModalManager.start.showCustomModal { close ->

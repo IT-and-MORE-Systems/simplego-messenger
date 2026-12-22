@@ -3244,6 +3244,7 @@
   <string name="sx_home_close_sections">Bereiche schließen</string>
   <string name="sx_home_no_messages">Noch keine Gespräche.</string>
   <string name="sx_home_no_groups">Noch keine Gruppen.</string>
+  <string name="sx_groups_new">Neue Gruppe</string>
   <!-- SimpleGo: Apps and Spaces (B35) -->
   <string name="sx_app_incognito">Inkognito</string>
   <string name="sx_app_tor">Tor</string>

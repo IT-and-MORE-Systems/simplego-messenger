@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +58,7 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.ConnectOnboardingView
 import chat.simplex.common.views.newchat.shouldShowOnboarding
+import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.views.usersettings.SimpleGoSettingsBoard
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.SimpleGoSettingsPage
@@ -245,9 +247,9 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       onScreen = !conversationOpen && ModalManager.start.modalCount.value == 0,
     ) { action ->
       when (action) {
-        // GO leads home from everywhere: the row, every page and every other main view close first
+        // GO leads home: the row and every page close first; the Groups have the menu too
         GoAction.TOGGLE_MENU ->
-          if (!menuOpen.value && (row.at > 1f || !place.isHome)) {
+          if (!menuOpen.value && place.goLeadsHome(rowOut = row.at > 1f)) {
             row.close(scope)
             SgHome.home()
           } else menuOpen.value = !menuOpen.value
@@ -424,12 +426,29 @@ fun SimpleGoSegmented(options: List<String>, selected: Int?, description: String
   }
 }
 
-/** The list of one main view. */
+/** One main view: its list, and under the groups the action that creates one, there without any group too. */
 @Composable
 private fun SimpleGoMainView(section: SgSection, listState: LazyListState) {
+  Column(Modifier.fillMaxSize()) {
+    SimpleGoMainList(section, listState, Modifier.weight(1f))
+    if (section == SgSection.GROUPS && groupsEnabled && chatModel.chatRunning.value == true) SimpleGoGroupsActions(simpleGoDockUnit(), ::showNewGroupView)
+  }
+}
+
+/** The actions row of the Groups, as on the level-2 pages, with a line to the list above it. */
+@Composable
+internal fun SimpleGoGroupsActions(u: Dp, newGroup: () -> Unit) {
+  Box(Modifier.fillMaxWidth().drawBehind { drawRect(SimpleGo.Hairline, size = Size(size.width, u.toPx())) }) {
+    SgActionsRow(listOf(SgAction(SimpleGoIcons.Plus, stringResource(MR.strings.sx_groups_new), primary = true, run = newGroup)), entrance = false, u)
+  }
+}
+
+/** The list of one main view. */
+@Composable
+private fun SimpleGoMainList(section: SgSection, listState: LazyListState, modifier: Modifier) {
   val u = simpleGoDockUnit()
   val allChats = remember { chatModel.chats }
-  Box(Modifier.fillMaxSize()) {
+  Box(modifier.fillMaxWidth()) {
     when {
       chatModel.chatRunning.value == null -> SimpleGoListNote(stringResource(MR.strings.loading_chats), u)
       section == SgSection.MESSAGES && shouldShowOnboarding() -> ConnectOnboardingView()
