@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import chat.simplex.common.model.SimpleGoConnStep
 import chat.simplex.common.model.SimpleGoConnStepKind
 import chat.simplex.common.model.SimpleGoConnectionStatus
@@ -34,7 +36,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-private val BAR_HEIGHT = 36.dp
+internal val BAR_HEIGHT = 36.dp
 private val SlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
@@ -48,9 +50,15 @@ private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
  * [grow] false: the bar keeps its 36 dp and slides up from behind what is drawn over it (the dock).
  * [grow] true: the bar takes its height from 0 as it slides up, so that what is above it moves up with
  * it (the conversation, which has no dock). [hidden] keeps it down (a board or the menu is open).
+ * [shown] is how far it is out, 0 to 1, for what ends above it ([simpleGoEndsAboveBar]).
  */
 @Composable
-fun SimpleGoConnectionBar(modifier: Modifier = Modifier, grow: Boolean = false, hidden: Boolean = false) {
+fun SimpleGoConnectionBar(
+  modifier: Modifier = Modifier,
+  grow: Boolean = false,
+  hidden: Boolean = false,
+  shown: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) },
+) {
   if (!SimpleGoConnectionStatus.enabled) return
   val raw = if (hidden) null else SimpleGoConnectionStatus.barStep.value
   // A done step stays 1.5 s from the first frame that shows it: at the moment the app connects its
@@ -84,7 +92,6 @@ fun SimpleGoConnectionBar(modifier: Modifier = Modifier, grow: Boolean = false, 
   val step = raw ?: held.value
   val last = remember { mutableStateOf(step) }
   LaunchedEffect(step) { if (step != null) last.value = step }
-  val shown = remember { Animatable(0f) }
   LaunchedEffect(step != null) { shown.animateTo(if (step != null) 1f else 0f, tween(260, easing = SlideEasing)) }
   val display = step ?: last.value ?: return
   if (step == null && shown.value <= 0f) return
@@ -108,6 +115,16 @@ fun SimpleGoConnectionBar(modifier: Modifier = Modifier, grow: Boolean = false, 
       Crossfade(display, animationSpec = tween(180), label = "barStep") { s -> BarLine(s) }
     }
   }
+}
+
+/**
+ * This content gives the bar its place while it is out ([shown], 0 to 1): it ends where the bar begins, so that
+ * nothing of it is covered. Read in the layout only: the bar's slide composes nothing again.
+ */
+fun Modifier.simpleGoEndsAboveBar(shown: () -> Float): Modifier = layout { measurable, constraints ->
+  val bar = (BAR_HEIGHT * shown()).roundToPx()
+  val content = measurable.measure(constraints.offset(vertical = -bar))
+  layout(content.width, content.height + bar) { content.place(0, 0) }
 }
 
 private const val DONE_HOLD_MS = 1500L

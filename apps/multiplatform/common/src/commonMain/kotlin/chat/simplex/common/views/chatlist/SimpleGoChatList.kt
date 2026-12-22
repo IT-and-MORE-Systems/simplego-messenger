@@ -104,6 +104,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   // Saveable: a change of the app language in the settings recreates the activity
   val board = rememberSaveable { mutableStateOf(GoBoard.NONE) }
   val toast = remember { SimpleGoToastState() }
+  // How far the connection status bar is out: what stands above the Dock ends above it
+  val bar = remember { Animatable(0f) }
   // The Dock stands on the screen's bottom edge, in Android's swipe-up zone: everything above it follows
   val bottomInset = SIMPLEGO_DOCK_BASE
 
@@ -190,13 +192,13 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       if (listY > -height) {
         val listCovered = SimpleGoCovered.chatList(conversationOpen, board.value, VaultNav.open.isNotEmpty())
         Box(Modifier.fillMaxSize().simpleGoCovered(listCovered || SgMenus.open.value != null || SgWarnings.open.value != null)) {
-          SimpleGoHomeScreen(listState, bottomInset, row, notice = { toast.show(it, check = false) }) { page ->
+          SimpleGoHomeScreen(listState, bottomInset, row, bar = { bar.value }, notice = { toast.show(it, check = false) }) { page ->
             SimpleGoSettingsNav.reset()
             SimpleGoSettingsNav.push(page)
             board.value = GoBoard.SETTINGS
           }
         }
-        SimpleGoVaultPages(bottomInset, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
+        VaultPagesAboveBar(bottomInset, { bar.value }, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
       }
     }
     // The menu board
@@ -231,7 +233,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     // The connection status bar (B28): slides up from behind the dock, never over a board or the menu
     SimpleGoConnectionBar(
       Modifier.align(Alignment.BottomCenter).padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset),
-      hidden = board.value != GoBoard.NONE || menuOpen.value || conversationOpen
+      hidden = board.value != GoBoard.NONE || menuOpen.value || conversationOpen,
+      shown = bar
     )
     SimpleGoToast(toast)
     // B35b: the menu that rises out of the Dock, over everything but the Dock
@@ -271,6 +274,10 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     SgWarningLayer(u, simpleGoTopPadding(0.dp), simpleGoBottomInset(), stringResource(MR.strings.sx_settings_back))
   }
 }
+
+/** The pages of the Vault, which reach under the Dock: their lower end moves up with the bar. */
+@Composable
+private fun VaultPagesAboveBar(bottomInset: Dp, bar: () -> Float, enabled: Boolean) = SimpleGoVaultPages(bottomInset + BAR_HEIGHT * bar(), enabled)
 
 /** The design's 52 dp from the top edge, but always below the status bar. */
 @Composable
@@ -320,9 +327,10 @@ fun SimpleGoHeader(title: String, titleSize: Float = 22f) {
 /**
  * The main screen of template release 1: the header bar with the section row, below it the list of the main view
  * that is on, and above that list the level-2 page. While the row is out the list darkens; the Dock does not.
+ * [bar] is how far the connection status bar is out: the lists and the pages end above it.
  */
 @Composable
-private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: SectionRowState, notice: (String) -> Unit, openSettings: (SimpleGoSettingsPage) -> Unit) {
+private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: SectionRowState, bar: () -> Float, notice: (String) -> Unit, openSettings: (SimpleGoSettingsPage) -> Unit) {
   // Every main view has its own filter ([SgHome.sectionOf]); a filter of upstream is not shown here
   LaunchedEffect(Unit) { chatModel.activeChatTagFilter.value = null }
   val u = simpleGoDockUnit()
@@ -348,7 +356,7 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
   val dock = SIMPLEGO_DOCK_HEIGHT + bottomInset
   val groupsState = rememberLazyListState()
   Box(Modifier.fillMaxSize()) {
-    SimpleGoPanels(place.main, Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoCovered(place.page != null)) { main ->
+    SimpleGoPanels(place.main, Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoEndsAboveBar(bar).simpleGoCovered(place.page != null)) { main ->
       // The panel that slides out never shares its scroll state with the one that comes in
       SimpleGoMainView(main, if (main == SgSection.MESSAGES) listState else if (main == SgSection.GROUPS) groupsState else rememberLazyListState())
     }
@@ -362,7 +370,7 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
           .pointerInput(Unit) { detectTapGestures { row.close(scope) } }
       )
     }
-    SimpleGoLevel2(place.page, Modifier.fillMaxSize().padding(top = header + u * HeaderValues.ROW, bottom = dock), u) { page, entrance ->
+    SimpleGoLevel2(place.page, Modifier.fillMaxSize().padding(top = header + u * HeaderValues.ROW, bottom = dock).simpleGoEndsAboveBar(bar), u) { page, entrance ->
       when (page) {
         SgSection.VAULT -> SimpleGoVaultHome(below = 0.dp)
         SgSection.APPS -> SimpleGoAppsPage(
