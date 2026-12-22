@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import chat.simplex.common.model.ChatModel
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.text.AlertDialog
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.StringResource

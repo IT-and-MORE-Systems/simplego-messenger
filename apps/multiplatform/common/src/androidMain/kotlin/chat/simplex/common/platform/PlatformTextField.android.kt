@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.text.InputType
 import android.util.Log
+import android.util.TypedValue
 import android.view.*
 import android.view.inputmethod.*
 import android.widget.EditText
@@ -103,6 +104,8 @@ actual fun PlatformTextField(
   }
 
   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  // SimpleGo (B35b): in pixels, from the messenger's own text size: a size in sp would go through Android's conversion
+  val textSizePx = with(LocalDensity.current) { (textStyle.value.fontSize * appPrefs.fontScale.get()).toPx() }
   AndroidView(modifier = Modifier, factory = { context ->
     val editText = @SuppressLint("AppCompatCustomView") object: EditText(context) {
       override fun setOnReceiveContentListener(
@@ -162,7 +165,7 @@ actual fun PlatformTextField(
       }
     }
     editText.setTextColor(textColor.toArgb())
-    editText.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+    editText.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
     editText.background = ColorDrawable(Color.Transparent.toArgb())
     editText.textDirection = if (isRtl) EditText.TEXT_DIRECTION_LOCALE else EditText.TEXT_DIRECTION_ANY_RTL
     editText.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
@@ -224,7 +227,7 @@ actual fun PlatformTextField(
     it.setTextColor(textColor.toArgb())
     it.setHintTextColor(hintColor.toArgb())
     it.hint = placeholder
-    it.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+    it.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
     it.isFocusable = composeState.value.preview !is ComposePreview.VoicePreview
     it.isFocusableInTouchMode = it.isFocusable
     if (cs.message.text != it.text.toString() || cs.message.selection.start != it.selectionStart || cs.message.selection.end != it.selectionEnd) {

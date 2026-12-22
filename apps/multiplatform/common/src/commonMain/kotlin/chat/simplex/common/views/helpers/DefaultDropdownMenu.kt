@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import chat.simplex.common.simplego.text.SgEvenFontScale
 
 @Composable
 fun DefaultDropdownMenu(
@@ -30,7 +31,8 @@ fun DefaultDropdownMenu(
         .padding(vertical = 4.dp),
       offset = offset,
     ) {
-      dropdownMenuItems?.invoke()
+      // SimpleGo (B35b): a menu is a window of its own and gets the system's density again
+      SgEvenFontScale { dropdownMenuItems?.invoke() }
         DisposableEffect(Unit) {
           onDispose {
             onClosed.value()
@@ -59,7 +61,7 @@ fun ExposedDropdownMenuBoxScope.DefaultExposedDropdownMenu(
         expanded.value = false
       }
     ) {
-      dropdownMenuItems?.invoke()
+      SgEvenFontScale { dropdownMenuItems?.invoke() }
     }
   }
 }
