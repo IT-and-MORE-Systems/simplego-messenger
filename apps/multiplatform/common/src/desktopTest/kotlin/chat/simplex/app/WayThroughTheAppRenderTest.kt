@@ -28,6 +28,8 @@ import chat.simplex.common.ui.theme.SimpleGoDesignIcons
 import chat.simplex.common.views.chatlist.*
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Image
+import org.junit.Rule
+import org.junit.rules.Timeout
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
@@ -45,6 +47,10 @@ import kotlin.test.assertTrue
  */
 @OptIn(InternalComposeUiApi::class)
 class WayThroughTheAppRenderTest {
+  /** A scene that blocks fails here, with the place it waits at, instead of holding the whole run. */
+  @get:Rule
+  val limit: Timeout = Timeout.seconds(60)
+
   private val out = System.getenv("SIMPLEGO_RENDER_DIR")
   private val u = 1.dp
   private val px = 2.25f

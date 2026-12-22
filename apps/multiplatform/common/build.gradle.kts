@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
   kotlin("multiplatform")
   id("org.jetbrains.compose")
@@ -159,6 +161,11 @@ kotlin {
       }
     }
   }
+}
+
+// A test that hangs fails the run instead of waiting for ever; a full run takes about a minute
+tasks.named<Test>("desktopTest") {
+  timeout.set(Duration.ofMinutes(10))
 }
 
 android {
