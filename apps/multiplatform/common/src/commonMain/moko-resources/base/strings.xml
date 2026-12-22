@@ -3522,4 +3522,23 @@
   <string name="sx_home_members">%d members</string>
   <string name="sx_home_app_menu">App menu</string>
   <string name="sx_home_member_one">1 member</string>
+  <string name="sx_fav_title">Favourites</string>
+  <string name="sx_fav_chats">Chats</string>
+  <string name="sx_fav_add">Add to favourites</string>
+  <string name="sx_fav_remove">Remove from favourites</string>
+  <string name="sx_fav_move_up">Move up</string>
+  <string name="sx_fav_move_down">Move down</string>
+  <string name="sx_fav_menu">Menu</string>
+  <string name="sx_fav_removed">Removed from the bar only</string>
+  <string name="sx_fav_full">The favourites bar is full. Remove an entry first.</string>
+  <string name="sx_fav_kind_view">View</string>
+  <string name="sx_fav_kind_app">App</string>
+  <string name="sx_fav_kind_chat">Chat</string>
+  <string name="sx_fav_kind_group">Group</string>
+  <string name="sx_fav_kind_area">Area of the Vault</string>
+  <string name="sx_fav_unread_one">1 unread message</string>
+  <string name="sx_fav_unread">%d unread messages</string>
+  <string name="sx_fav_unread_marked">marked as unread</string>
+  <string name="sx_settings_favourites">Favourites bar</string>
+  <string name="sx_settings_favourites_text">Your shortcuts at the left of the list</string>
 </resources>

@@ -87,6 +87,7 @@ object SimpleGo {
   val BarOpen = Color(0xFF121214)
   val RowLow = Color(0xFF0C0C0E)
   val Dim = Color(0xFF000000)
+  val BarPressed = Color(0xFF1C1C1F)
   val TorDot = Color(0xFFC9A5DF)
   val TorGlow = Color(0xFF7D4698)
   /** A tile that steps back while a level-2 page is open: its ring and its label. */

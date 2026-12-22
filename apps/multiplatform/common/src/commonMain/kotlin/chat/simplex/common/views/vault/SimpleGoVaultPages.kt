@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,10 +47,12 @@ import chat.simplex.common.model.*
 import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.*
+import chat.simplex.common.simplego.ui.SgMenus
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_HEIGHT
 import chat.simplex.common.views.chatlist.simpleGoBelowStatusBar
 import chat.simplex.common.views.chatlist.simpleGoCovered
+import chat.simplex.common.views.chatlist.simpleGoVaultAreaMenu
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -258,7 +261,7 @@ fun SimpleGoVaultHome(below: Dp) {
       Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         row.forEachIndexed { c, a ->
           val m = Modifier.weight(1f).fillMaxHeight().vaultRowIn(r * 2 + c, "tile$r$c")
-          if (a == null) VaultFreeSlotTile(m, nameSize) else VaultAreaTile(a, h?.counts?.get(a), m, nameSize) { VaultNav.push(VaultPage.Area(a)) }
+          if (a == null) VaultFreeSlotTile(m, nameSize) else VaultAreaTile(a, h?.counts?.get(a), m, nameSize, menu = { SgMenus.show(simpleGoVaultAreaMenu(a) { VaultNav.push(VaultPage.Area(a)) }) }) { VaultNav.push(VaultPage.Area(a)) }
         }
       }
     }
@@ -304,16 +307,16 @@ private fun vaultTileNameSize(width: Dp): Float {
   }
 }
 
-/** A tile of the home: the Leuchtring 40, 10 dp, the name (15, 600, one line) and the count (13, #B4B4BB), centred on the tile's middle. */
+/** A tile of the home: the Leuchtring 40, 10 dp, the name (15, 600, one line) and the count (13, #B4B4BB), centred on the tile's middle. A long press opens its [menu]. */
 @Composable
-private fun VaultAreaTile(a: VaultArea, count: Int?, modifier: Modifier, nameSize: Float, onClick: () -> Unit) {
+private fun VaultAreaTile(a: VaultArea, count: Int?, modifier: Modifier, nameSize: Float, menu: () -> Unit, onClick: () -> Unit) {
   val name = stringResource(areaName(a))
   Row(
     modifier
       .clip(RoundedCornerShape(22.dp))
       .background(VaultColors.Tile)
       .border(2.dp, VaultColors.TileBorder, RoundedCornerShape(22.dp))
-      .clickable(role = Role.Button, onClick = onClick)
+      .combinedClickable(role = Role.Button, onLongClickLabel = stringResource(MR.strings.sx_fav_menu), onLongClick = menu, onClick = onClick)
       .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp)

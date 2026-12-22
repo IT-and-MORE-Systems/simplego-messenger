@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chat.group.*
@@ -292,7 +293,7 @@ fun ContactMenuItems(chat: Chat, contact: Contact, chatModel: ChatModel, showMen
       } else {
         MarkUnreadChatAction(chat, chatModel, showMenu)
       }
-      ToggleFavoritesChatAction(chat, chatModel, chat.chatInfo.chatSettings?.favorite == true, showMenu)
+      FavouritesChatAction(chat, chatModel, showMenu)
       ToggleNotificationsChatAction(chat, chatModel, contact.chatSettings.enableNtfs.nextMode(false), showMenu)
       TagListAction(chat, showMenu)
       ClearChatAction(chat, showMenu)
@@ -333,7 +334,7 @@ fun GroupMenuItems(
       } else {
         MarkUnreadChatAction(chat, chatModel, showMenu)
       }
-      ToggleFavoritesChatAction(chat, chatModel, chat.chatInfo.chatSettings?.favorite == true, showMenu)
+      FavouritesChatAction(chat, chatModel, showMenu)
       ToggleNotificationsChatAction(chat, chatModel, groupInfo.chatSettings.enableNtfs.nextMode(true), showMenu)
       TagListAction(chat, showMenu)
       if (chat.chatStats.reportsCount > 0 && groupInfo.membership.memberRole >= GroupMemberRole.Moderator) {
@@ -404,6 +405,29 @@ fun TagListAction(
           TagListView(rhId = chat.remoteHostId, chat = chat, close = close, reorderMode = false)
         }
       }
+      showMenu.value = false
+    }
+  )
+}
+
+/**
+ * SimpleGo (B35c): on Android a favourite is an entry of the favourites bar; upstream's own mark is not offered
+ * beside it. The desktop keeps upstream's.
+ */
+@Composable
+private fun FavouritesChatAction(chat: Chat, chatModel: ChatModel, showMenu: MutableState<Boolean>) {
+  if (!appPlatform.isAndroid) {
+    ToggleFavoritesChatAction(chat, chatModel, chat.chatInfo.chatSettings?.favorite == true, showMenu)
+    return
+  }
+  val target = SgFavourites.of(chat.chatInfo)
+  if (target == null || !SgFavourites.offered()) return
+  val isIn = SgFavourites.current()?.contains(target) == true
+  ItemAction(
+    stringResource(if (isIn) MR.strings.sx_fav_remove else MR.strings.sx_fav_add),
+    painterResource(if (isIn) MR.images.ic_star_off else MR.images.ic_star),
+    onClick = {
+      if (isIn) SgFavourites.remove(target) else addToFavourites(target)
       showMenu.value = false
     }
   )

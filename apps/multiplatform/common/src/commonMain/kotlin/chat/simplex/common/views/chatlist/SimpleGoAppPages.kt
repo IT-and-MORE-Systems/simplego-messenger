@@ -25,6 +25,7 @@ import chat.simplex.common.simplego.SimpleGoVault
 import chat.simplex.common.simplego.apps.SgApp
 import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
+import chat.simplex.common.simplego.favourites.FavTarget
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.ui.*
 import chat.simplex.common.ui.theme.*
@@ -118,6 +119,8 @@ fun simpleGoAppMenu(app: SgApp, open: () -> Unit, settings: () -> Unit, info: ()
     if (on) add(SgMenuEntry("open", app.icon, stringResource(MR.strings.sx_apps_open), opens = true, run = open))
     add(SgMenuEntry("settings", SimpleGoDesignIcons.Settings, stringResource(MR.strings.sx_apps_settings), opens = true, run = settings))
     add(SgMenuEntry("info", SimpleGoIcons.Info, stringResource(MR.strings.sx_apps_info), opens = true, run = info))
+    // The bar shows an App while it is on
+    if (on) simpleGoFavouriteEntry(FavTarget.App(app.id))?.let(::add)
     if (SgApps.canSwitch(app.id)) {
       if (on) add(SgMenuEntry("off", SimpleGoDesignIcons.Power, stringResource(MR.strings.sx_apps_deactivate)) { askToSwitchAppOff(app, SgAppState.INSTALLED) })
       else add(SgMenuEntry("on", SimpleGoDesignIcons.Power, stringResource(MR.strings.sx_apps_activate)) { SgApps.set(app.id, SgAppState.ACTIVE) })

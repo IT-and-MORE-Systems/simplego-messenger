@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** Section 6 of template release 1: times in ms, sizes in u. */
-private const val OPEN_MS = 560
+internal const val OPEN_MS = 560
 private const val CLOSE_MS = 420
 private const val PER_PAGE = 8
 
@@ -307,11 +307,14 @@ fun SgCellBadge(count: Int, u: Dp) {
 /** An action of the actions row; the middle one is the primary one. */
 class SgAction(val icon: SimpleGoIcon, val label: String, val primary: Boolean = false, val run: () -> Unit)
 
+/** The height of the actions row, u. */
+internal const val ACTIONS_ROW = 60f
+
 /** The actions row, 60 u: equal cells with dividers. */
 @Composable
 fun SgActionsRow(actions: List<SgAction>, entrance: Boolean, u: Dp) {
   Row(
-    Modifier.fillMaxWidth().height(u * 60f).drawBehind {
+    Modifier.fillMaxWidth().height(u * ACTIONS_ROW).drawBehind {
       val px = u.toPx()
       for (i in 1 until actions.size) drawRect(SimpleGo.CellDivider, Offset(size.width * i / actions.size, 14f * px), Size(px, size.height - 28f * px))
     }

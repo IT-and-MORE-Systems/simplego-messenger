@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
@@ -41,7 +42,7 @@ val LocalSimpleGoChatRows = staticCompositionLocalOf { false }
  */
 fun simpleGoUncaptionedPhoto(mc: MsgContent?): Boolean = mc is MsgContent.MCImage && mc.text.isBlank()
 
-/** The rows of the main views in u: 12 from the edges, 8 between two rows. Their sizes follow the text size ([SgRowLayout]). */
+/** The rows of the main views in u: 12 from the edges (6 beside the favourites bar, [LocalSimpleGoRowLeft]), 8 between two rows. Their sizes follow the text size ([SgRowLayout]). */
 object SimpleGoRowValues {
   const val MARGIN = 12f
   const val GAP = 8f
@@ -114,11 +115,10 @@ fun SimpleGoChatRowLayout(
   }
 }
 
-/** The disc of a row: a round portrait, or a ring icon with a line icon or the first letter of the name. */
+/** The disc of a row: a round [portrait], or a ring icon with a line icon or the first letter of the name. */
 @Composable
-fun SimpleGoRowDisc(icon: SimpleGoIcon?, initials: String?, image: String? = null) {
+fun SimpleGoRowDisc(icon: SimpleGoIcon?, initials: String?, image: String? = null, portrait: Dp = simpleGoDockUnit() * SgTextSize.PORTRAIT.at(SgText.step.value)) {
   val u = simpleGoDockUnit()
-  val portrait = u * SgTextSize.PORTRAIT.at(SgText.step.value)
   if (image != null) {
     ProfileImage(size = portrait, image = image)
     return

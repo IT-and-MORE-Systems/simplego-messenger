@@ -3293,4 +3293,23 @@
   <string name="sx_home_members">%d Mitglieder</string>
   <string name="sx_home_app_menu">App-Menü</string>
   <string name="sx_home_member_one">1 Mitglied</string>
+  <string name="sx_fav_title">Favoriten</string>
+  <string name="sx_fav_chats">Chats</string>
+  <string name="sx_fav_add">Zu Favoriten hinzufügen</string>
+  <string name="sx_fav_remove">Aus Favoriten entfernen</string>
+  <string name="sx_fav_move_up">Nach oben</string>
+  <string name="sx_fav_move_down">Nach unten</string>
+  <string name="sx_fav_menu">Menü</string>
+  <string name="sx_fav_removed">Nur aus der Leiste entfernt</string>
+  <string name="sx_fav_full">Die Favoritenleiste ist voll. Entferne zuerst einen Eintrag.</string>
+  <string name="sx_fav_kind_view">Ansicht</string>
+  <string name="sx_fav_kind_app">App</string>
+  <string name="sx_fav_kind_chat">Chat</string>
+  <string name="sx_fav_kind_group">Gruppe</string>
+  <string name="sx_fav_kind_area">Bereich im Tresor</string>
+  <string name="sx_fav_unread_one">1 ungelesene Nachricht</string>
+  <string name="sx_fav_unread">%d ungelesene Nachrichten</string>
+  <string name="sx_fav_unread_marked">als ungelesen markiert</string>
+  <string name="sx_settings_favourites">Favoritenleiste</string>
+  <string name="sx_settings_favourites_text">Deine Abkürzungen links in der Liste</string>
 </resources>

@@ -26,7 +26,7 @@ actual fun ChatListNavLinkLayout(
   val simpleGo = LocalSimpleGoChatRows.current
   val u = simpleGoDockUnit()
   var modifier: Modifier = Modifier.fillMaxWidth()
-  if (simpleGo) modifier = modifier.padding(horizontal = u * SimpleGoRowValues.MARGIN).clip(RoundedCornerShape(u * SimpleGoRowValues.RADIUS))
+  if (simpleGo) modifier = modifier.padding(start = u * LocalSimpleGoRowLeft.current, end = u * SimpleGoRowValues.MARGIN).clip(RoundedCornerShape(u * SimpleGoRowValues.RADIUS))
 
   if (!disabled) modifier = modifier
     .combinedClickable(onClick = click, onLongClick = { showMenu.value = true })

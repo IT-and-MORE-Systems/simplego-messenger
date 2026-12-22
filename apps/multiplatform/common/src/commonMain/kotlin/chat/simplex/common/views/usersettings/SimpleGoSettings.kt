@@ -44,6 +44,7 @@ import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.QuickFunctions
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -243,6 +244,12 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
         SettingsRow(SimpleGoDesignIcons.Lists, stringResource(MR.strings.sx_settings_contacts_sorted), contactSortLabel(SimpleGoRootSwitches.contactsByName.value), chevron = true) {
           SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.CONTACT_SORT
         }
+      }
+      // B35c: the favourites bar of the open root
+      if (SgFavourites.enabled) {
+        val on = SgFavourites.barOn()
+        SettingsDivider()
+        SwitchRow(SimpleGoDesignIcons.Star, stringResource(MR.strings.sx_settings_favourites), on, subtitle = stringResource(MR.strings.sx_settings_favourites_text)) { SgFavourites.setOn(!on) }
       }
       // B33: the own keyboard (Android only)
       if (SgTyping.enabled) {

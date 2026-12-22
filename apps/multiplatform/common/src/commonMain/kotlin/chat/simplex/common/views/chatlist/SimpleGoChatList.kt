@@ -42,9 +42,13 @@ import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVault
+import chat.simplex.common.simplego.VaultArea
+import chat.simplex.common.simplego.VaultOpenRequest
 import chat.simplex.common.simplego.apps.SgApp
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.favourites.FavTarget
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.home.SgPlace
 import chat.simplex.common.simplego.home.SgSection
@@ -71,6 +75,7 @@ import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The boards that open over the main screen; the menu board is separate, it can stay open below them. */
@@ -154,6 +159,12 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   LaunchedEffect(Unit) { SgDock.refresh() }
   // B35: and which Apps are on
   LaunchedEffect(Unit) { SgApps.refresh() }
+  // B35c: what the favourites bar has to say
+  val favouriteNotice = SgFavourites.notice.value
+  LaunchedEffect(favouriteNotice) {
+    toast.show(generalGetString(favouriteNotice ?: return@LaunchedEffect), check = false)
+    SgFavourites.notice.value = null
+  }
   // B30: "Show in the vault" from a conversation opens the Vault tab at the item
   val openRequest = SimpleGoVault.openRequest.value
   LaunchedEffect(openRequest) {
@@ -353,10 +364,42 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
   val header = top + u * HeaderValues.HEIGHT
   val dock = SIMPLEGO_DOCK_HEIGHT + bottomInset
   val groupsState = rememberLazyListState()
+  // An App that is off has nothing to open but its settings
+  fun openApp(app: SgApp) = if (app.section != null && SgApps.isOn(app.id)) tap(app.section) else appSettings(app)
+  fun openFavourite(t: FavTarget) {
+    when (t) {
+      FavTarget.Chats -> {
+        SgHome.home()
+        row.close(scope)
+      }
+      FavTarget.Apps -> tap(SgSection.APPS)
+      is FavTarget.App -> SgApps.byId(t.id)?.let(::openApp)
+      is FavTarget.Area -> SimpleGoVault.openRequest.value = VaultOpenRequest(area = VaultArea.of(t.code))
+      is FavTarget.Contact, is FavTarget.Group -> {
+        val chat = t.chatId?.let { chatModel.getChat(it) } ?: return
+        if (chatModel.chatId.value != chat.id) scope.launch {
+          when (val info = chat.chatInfo) {
+            is ChatInfo.Direct -> directChatAction(chat.remoteHostId, info.contact, chatModel)
+            is ChatInfo.Group -> groupChatAction(chat.remoteHostId, info.groupInfo, chatModel)
+            else -> {}
+          }
+        }
+      }
+      is FavTarget.Unknown -> {}
+    }
+  }
+  val favouritesBar = SgFavourites.barOn()
   Box(Modifier.fillMaxSize()) {
-    SimpleGoPanels(place.main, Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoEndsAboveBar(bar).simpleGoCovered(place.page != null)) { main ->
-      // The panel that slides out never shares its scroll state with the one that comes in
-      SimpleGoMainView(main, if (main == SgSection.MESSAGES) listState else if (main == SgSection.GROUPS) groupsState else rememberLazyListState())
+    Box(Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoEndsAboveBar(bar).simpleGoCovered(place.page != null)) {
+      SimpleGoPanels(place.main, Modifier.fillMaxSize()) { main ->
+        // The panel that slides out never shares its scroll state with the one that comes in
+        SimpleGoMainView(main, if (main == SgSection.MESSAGES) listState else if (main == SgSection.GROUPS) groupsState else rememberLazyListState(), favouritesBar)
+      }
+      if (favouritesBar) {
+        // The same function every time: the bar is not composed again with every frame of the section row
+        val openNow by rememberUpdatedState(::openFavourite)
+        SimpleGoHomeFavourites(place, u, remember { { t: FavTarget -> openNow(t) } })
+      }
     }
     if (row.at > 0f) {
       Box(
@@ -373,8 +416,7 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
         SgSection.VAULT -> SimpleGoVaultHome(below = 0.dp)
         SgSection.APPS -> SimpleGoAppsPage(
           entrance, u,
-          // An App that is off has nothing to open but its settings
-          open = { app -> if (app.section != null && SgApps.isOn(app.id)) tap(app.section) else appSettings(app) },
+          open = ::openApp,
           settings = ::appSettings,
           info = ::appInfo,
           notice = notice,
@@ -434,10 +476,44 @@ fun SimpleGoSegmented(options: List<String>, selected: Int?, description: String
 
 /** One main view: its list, and under the groups the action that creates one, there without any group too. */
 @Composable
-private fun SimpleGoMainView(section: SgSection, listState: LazyListState) {
+private fun SimpleGoMainView(section: SgSection, listState: LazyListState, favouritesBar: Boolean) {
   Column(Modifier.fillMaxSize()) {
-    SimpleGoMainList(section, listState, Modifier.weight(1f))
-    if (section == SgSection.GROUPS && groupsEnabled && chatModel.chatRunning.value == true) SimpleGoGroupsActions(simpleGoDockUnit(), ::showNewGroupView)
+    SimpleGoBesideFavourites(favouritesBar, simpleGoDockUnit(), Modifier.weight(1f)) { SimpleGoMainList(section, listState, Modifier.fillMaxSize()) }
+    if (hasActions(section)) SimpleGoGroupsActions(simpleGoDockUnit(), ::showNewGroupView)
+  }
+}
+
+/** The favourites bar of the current chat profile. It stands still while the main views change behind it, and ends above the actions of the Groups. */
+@Composable
+private fun SimpleGoHomeFavourites(place: SgPlace, u: Dp, open: (FavTarget) -> Unit) {
+  val actions by animateDpAsState(if (hasActions(place.main)) u * ACTIONS_ROW else 0.dp, tween(OPEN_MS, easing = SimpleGoPageEasing), label = "actions")
+  val items = if (chatModel.chatRunning.value == null) emptyList() else favItems()
+  fun remove(item: FavItem) {
+    SgFavourites.remove(item.target)
+    SgFavourites.notice.value = MR.strings.sx_fav_removed
+  }
+  // Another chat profile has another bar: nothing of the one before moves into it
+  key(chatModel.currentUser.value?.userId) {
+    SimpleGoFavouritesBar(
+      items, SgFavourites.active(place), u, Modifier.fillMaxHeight().padding(bottom = actions),
+      added = SgFavourites.added.value,
+      onAdded = { SgFavourites.added.value = null },
+      open = { open(it.target) },
+      menu = { item -> SgMenus.show(simpleGoFavouriteMenu(item, { open(item.target) }, SgFavourites::move) { remove(item) }) },
+      move = SgFavourites::move,
+      remove = ::remove,
+    )
+  }
+}
+
+/** The view of the Groups has a row of actions under its list. */
+private fun hasActions(section: SgSection): Boolean = section == SgSection.GROUPS && groupsEnabled && chatModel.chatRunning.value == true
+
+/** The list of a main view: right of the favourites bar while that is on, over the full width without it (B35c). */
+@Composable
+internal fun SimpleGoBesideFavourites(favouritesBar: Boolean, u: Dp, modifier: Modifier, list: @Composable () -> Unit) {
+  CompositionLocalProvider(LocalSimpleGoRowLeft provides if (favouritesBar) FavBarValues.ROW_LEFT else SimpleGoRowValues.MARGIN) {
+    Box(modifier.padding(start = if (favouritesBar) u * FavBarValues.WIDTH else 0.dp)) { list() }
   }
 }
 
