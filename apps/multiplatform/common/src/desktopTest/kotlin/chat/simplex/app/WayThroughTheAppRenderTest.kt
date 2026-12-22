@@ -10,7 +10,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
@@ -25,12 +30,16 @@ import chat.simplex.common.simplego.text.SgTextStep
 import chat.simplex.common.simplego.ui.*
 import chat.simplex.common.ui.theme.SimpleGo
 import chat.simplex.common.ui.theme.SimpleGoDesignIcons
+import chat.simplex.common.ui.theme.simpleGoTextStyle
 import chat.simplex.common.views.chatlist.*
+import chat.simplex.common.views.usersettings.PageColumn
+import chat.simplex.res.*
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Image
 import org.junit.Rule
 import org.junit.rules.Timeout
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
@@ -242,6 +251,67 @@ class WayThroughTheAppRenderTest {
         frames(5)
       }
       assertEquals(1, tapped)
+    }
+  }
+
+  /** What the messenger's activity does to every text of a step (B35b). */
+  private fun fontScale(step: SgTextStep) = when (step) {
+    SgTextStep.SMALL -> 16f / 19f
+    SgTextStep.NORMAL -> 1f
+    SgTextStep.LARGE -> 22f / 19f
+    SgTextStep.EXTRA_LARGE -> 25f / 19f
+  }
+
+  @Test
+  fun theBackChevronAndTheTitleShareOneLineAtEveryStep() {
+    for (step in SgTextStep.entries) {
+      scene(400, {
+        CompositionLocalProvider(LocalDensity provides Density(px, fontScale(step))) { PageColumn(0.dp, title = "HEH", back = {}) { } }
+      }) { _, frames ->
+        val image = frames(5)
+        save("settings-header-$step", image)
+        val chevron = find(image, SimpleGo.Gold, 10f, 30f, 60f, 110f, tolerance = 0.12f)!!
+        val title = find(image, SimpleGo.Text, 100f, 30f, 380f, 110f)!!
+        near((chevron[1] + chevron[3]) / 2, (title[1] + title[3]) / 2, "$step: the title's middle", 2f)
+      }
+    }
+  }
+
+  @Test
+  fun whatStandsAboveTheDockEndsAboveTheConnectionBar() {
+    for (out in listOf(0f, 0.5f, 1f)) {
+      scene(600, {
+        Box(Modifier.fillMaxSize().simpleGoEndsAboveBar { out }.background(SimpleGo.Gold))
+      }) { _, frames ->
+        val box = find(frames(2), SimpleGo.Gold, 0f, 0f, 480f, 600f)!!
+        near(600f - 36f * px * out, box[3], "$out: the lower end")
+        near(0f, box[1], "$out: the upper end")
+      }
+    }
+  }
+
+  @Test
+  fun theHintOfTheMenuKeepsItsLinesAtEveryStep() {
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) for (step in SgTextStep.entries) {
+      val scan = MR.strings.sx_go_scan.localized(locale)
+      val link = MR.strings.sx_go_link.localized(locale)
+      val hints = listOf(String.format(MR.strings.sx_menu_hint.localized(locale), scan, link)) +
+        listOf(MR.strings.sx_dock_standby, MR.strings.sx_dock_deactivated).map { String.format(MR.strings.sx_menu_hint_double.localized(locale), scan, link, it.localized(locale)) }
+      for (hint in hints) {
+        var layout: TextLayoutResult? = null
+        scene(100, {
+          // The narrowest phone: 360 dp less the margins of the board
+          CompositionLocalProvider(LocalDensity provides Density(px, fontScale(step))) {
+            layout = rememberTextMeasurer().measure(hint, simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 1.5f, align = TextAlign.Center), constraints = Constraints(maxWidth = (320 * px).toInt()))
+          }
+        }) { _, frames -> frames(1) }
+        val l = layout!!
+        val lines = (0 until l.lineCount).map { hint.substring(l.getLineStart(it), l.getLineEnd(it)).trim() }
+        assertEquals(hint.lines(), lines, "$locale, $step")
+        for (line in lines) assertTrue(!line.endsWith("·") && !line.startsWith("·"), line)
+        val widths = lines.indices.map { l.getLineRight(it) - l.getLineLeft(it) }
+        assertTrue(widths.min() > 0.45f * widths.max(), "$locale, $step: $widths")
+      }
     }
   }
 
