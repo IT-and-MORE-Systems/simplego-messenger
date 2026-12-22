@@ -758,6 +758,19 @@ class VaultStore private constructor(
     }
 
     /**
+     * Deletes everything in the Vault folder [dir] and leaves the shape of a Vault that was never used (B35b).
+     * The index goes first: it holds the key of every item, so no blob can be read without it. The files are
+     * deleted, not overwritten: storage that works with flash memory gives no way to overwrite a place. Throws
+     * if something is left; can run again after an interruption.
+     */
+    fun wipe(dir: File, random: SecureRandom = SecureRandom()) {
+      listOf(INDEX, BACKUP, TMP).forEach { File(dir, it).delete() }
+      File(dir, BLOBS).listFiles()?.forEach { it.deleteRecursively() }
+      if (listOf(INDEX, BACKUP, TMP).any { File(dir, it).exists() } || !File(dir, BLOBS).list().isNullOrEmpty()) throw IOException("the vault could not be emptied")
+      ensureShape(dir, random)
+    }
+
+    /**
      * Opens the Vault in [dir] with [vaultKey] (kept by the store, wiped on [close]). The current index,
      * else its backup; if neither opens (a root whose Vault was never opened: random bytes), a new, empty
      * Vault, whose blobs could not be read without an index anyway. A read error throws and changes

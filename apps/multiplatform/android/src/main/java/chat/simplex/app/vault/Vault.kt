@@ -5,6 +5,7 @@ import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.ProfileRoots
 import chat.simplex.app.unlock.RootState
 import chat.simplex.common.model.AChatItem
+import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.model.CIDirection
 import chat.simplex.common.model.ChatInfo
 import chat.simplex.common.model.ChatItem
@@ -63,6 +64,19 @@ object Vault {
   @Volatile
   var onClosed: (() -> Unit)? = null
 
+  /** The App was removed in the open root (B35b): nothing is filed, and the store stays closed. */
+  @Volatile
+  private var removed = false
+
+  /** Held while the Vault opens, is removed or comes back, so that none of them meets another half done. */
+  private val switching = Object()
+
+  /** Deletes the private notes of a root in the core ([PrivateNotes]). */
+  @Volatile
+  var clearPrivateNotes: (Int) -> Boolean = { false }
+
+  private fun removal(roots: ProfileRoots) = VaultRemoval(roots, clearPrivateNotes, { LockLog.i(it) })
+
   private val filing = Executors.newSingleThreadExecutor { r -> Thread(r, "vault").apply { isDaemon = true } }
   private val random = SecureRandom()
 
@@ -79,10 +93,52 @@ object Vault {
     layout = roots
   }
 
-  /** Opens the Vault of [root] with that root's database key; called once the core runs on [root] with [databaseKey]. */
+  /**
+   * Opens the Vault of [root] with that root's database key; called once the core runs on [root] with
+   * [databaseKey]. A removal that was cut short is finished first; the Vault of a root that removed the App
+   * does not open.
+   */
   fun open(root: Int, databaseKey: String) {
     val roots = layout ?: return
+    synchronized(switching) {
+      val removal = removal(roots)
+      if (!removal.finish(root, databaseKey) || removal.isRemoved(root, databaseKey)) closeRemoved()
+      else openStore(roots, root, databaseKey)
+    }
+  }
+
+  /**
+   * The Vault App of the open root [s] goes to [state]; [store] writes that into its record. Removed, the Vault
+   * closes and everything in it is deleted, the private notes of its Notes included; what cannot be deleted now
+   * is deleted at the next opening of the root. On again, it starts empty, and not before the removal is
+   * finished. Switched off it stays open: received files are still filed. True if the state was stored.
+   */
+  fun switchTo(s: OpenRoot, state: SgAppState, store: () -> Boolean): Boolean {
+    val roots = layout ?: return false
+    synchronized(switching) {
+      if (state == SgAppState.ABSENT) {
+        if (!store()) return false
+        closeRemoved()
+        removal(roots).finish(s.index, s.databaseKey)
+        return true
+      }
+      if (!removal(roots).finish(s.index, s.databaseKey) || !store()) return false
+      openStore(roots, s.index, s.databaseKey)
+      return true
+    }
+  }
+
+  private fun closeRemoved() {
+    close()
     synchronized(lock) {
+      removed = true
+      lock.notifyAll()
+    }
+  }
+
+  private fun openStore(roots: ProfileRoots, root: Int, databaseKey: String) {
+    synchronized(lock) {
+      removed = false
       val current = store
       if (current != null && !current.isClosed && openRoot == root) return
       current?.close()
@@ -113,6 +169,7 @@ object Vault {
       val s = store
       store = null
       openRoot = null
+      removed = false
       s
     }
     s?.close()
@@ -144,6 +201,7 @@ object Vault {
    * receiver thread; never blocks it.
    */
   fun onFileReceived(item: AChatItem) {
+    if (removed) return
     val (a, f) = attachmentOf(item.chatInfo, item.chatItem, receivedOnly = true) ?: return
     if (!autoFileOn && isOpen) return
     filing.execute { fileNow(a, f) }
@@ -168,6 +226,7 @@ object Vault {
   private fun awaitStore(): VaultStore? = synchronized(lock) {
     val until = System.currentTimeMillis() + OPEN_WAIT_MS
     while (store?.isClosed != false) {
+      if (removed) return null
       val left = until - System.currentTimeMillis()
       if (left <= 0) return null
       lock.wait(left)

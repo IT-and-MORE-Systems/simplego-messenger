@@ -16,6 +16,7 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 | Local database | Encrypted with SQLCipher by the core. By default the app creates a random passphrase and stores it encrypted with a key of the Android Keystore (SimpleX Chat's behaviour, unchanged). | core, `Cryptor.android.kt` |
 | Unlock code | Never stored. The app stores an Argon2id hash of it (64 MiB memory, 3 iterations, parallelism 1, 16 byte random salt, 32 byte hash), and encrypts that record with AES-256-GCM under a non-exportable key of the Android Keystore, in StrongBox where the phone has it, otherwise in the TEE. | `unlock/UnlockCodeHasher.kt`, `unlock/KeystoreRecordCipher.kt`, `unlock/UnlockCodeStore.kt` |
 | Activation code | Stored the same way as the unlock code, in its own file with its own key. | `unlock/Activation.kt` |
+| Vault | A key derived from the database key of the profile seals the index of the Vault with AES-256-GCM; every file has a key of its own, which is only in that index. Received files keep the core's local encryption, with their key moved into the index. | `vault/VaultCrypto.kt`, `vault/VaultStore.kt` |
 | Server list | Built into the APK at build time from files outside the repository. The app stores only a hash of the list it applied. | `buildSrc`, `servers/BuiltInServers.kt` |
 
 ---
@@ -55,6 +56,22 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 - **Screenshots inside the messenger.** The calculator and the setup assistant are secure windows. Inside the messenger, screenshots follow SimpleX Chat's privacy setting "Protect app screen", which is off by default.
 - **Metadata on the relays.** Relays see when encrypted messages arrive in which queue, and their sizes in fixed blocks. They do not see who the queue belongs to.
 - **Contacts.** A contact can copy, photograph or forward what they receive.
+
+---
+
+## What is removed with an App
+
+An App is switched off or removed per profile; the other profile is not touched and nothing about it is shown.
+
+| Action | What is deleted | What stays |
+|:-------|:----------------|:-----------|
+| Deactivate Groups or the Vault | Nothing | Everything. Received files are still filed in a Vault that is switched off. |
+| Remove Groups | Nothing | The groups and their messages stay in the encrypted database of the profile. They are hidden, not announced, and no group can be joined. |
+| Remove the Vault | The index of the Vault first, with the key of every file, then every file, folder and view, and the old private notes with their attachments, which the Vault shows. Afterwards the folder has the shape of a Vault that was never used. | The attachments in the conversations, the settings of the profile, the Vault of the other profile. |
+
+The removal of the Vault is written into the sealed record of the profile together with the state "removed", and the order to delete stays there until everything is gone. If the app is ended in between, the rest is deleted at the next unlock, before a Vault can open, and the App cannot be switched on earlier. A removed Vault files nothing; switched on again it starts empty.
+
+**What this does not do.** The files are deleted, not overwritten: flash memory gives an app no way to overwrite a place. Until the storage uses the place again, a forensic tool may find encrypted remains. A file that was copied out of a conversation still opens with the key in the database of the profile, as long as that conversation keeps it. The private notes are deleted by the core in its database, as SimpleX Chat clears a conversation.
 
 ---
 

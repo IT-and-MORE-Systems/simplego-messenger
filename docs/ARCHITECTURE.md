@@ -48,6 +48,7 @@ All under `apps/multiplatform/android/src/main/java/chat/simplex/app/`:
 | `notifications/` | The calculator-only notification. |
 | `servers/` | The built-in servers, the network mode, the test switch for a failed server check. |
 | `support/` | The contact request to the built-in support address. |
+| `vault/` | The Vault of the open profile root: its encrypted store, the filing of received files, the metadata reader, and its removal (`VaultRemoval.kt`). |
 
 In the shared code, the SimpleGo parts are mostly in files named `SimpleGo*`: the chat list, dock and menu (`views/chatlist/`), the conversation (`views/chat/SimpleGoConversation.kt`, `SimpleGoReactionEffects.kt`), the settings (`views/usersettings/SimpleGoSettings.kt`), the security centre (`model/SimpleGoSecurity.kt`, `views/chatlist/SimpleGoSecurityBoard.kt`), the theme (`ui/theme/`), and the server check after a chat start (`model/SimpleGoChatStart.kt`, `model/SimpleGoServerCheck.kt`).
 
