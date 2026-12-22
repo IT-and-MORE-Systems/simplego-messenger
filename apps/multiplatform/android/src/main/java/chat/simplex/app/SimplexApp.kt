@@ -31,7 +31,6 @@ import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.unlock.ConnectionStatusSetting
 import chat.simplex.app.unlock.LockKind
 import chat.simplex.app.unlock.StandbyHints
-import chat.simplex.common.simplego.dock.QuickFunctions
 import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
@@ -313,8 +312,23 @@ class SimplexApp: Application(), LifecycleEventObserver {
     SimpleGoMute.enabled = true
     SgDock.readAssignment = { dock().assignment() }
     SgDock.writeAssignment = { dock().setAssignment(it) }
-    // The calculator disguise is part of every Android build
-    SgDock.appEnabled = { it == QuickFunctions.APP_INCOGNITO }
+    // SimpleGo (B35): which Apps are on, from the open root; the Dock offers only the functions of those
+    val apps = { chat.simplex.app.unlock.AppSettings(Roots.layout, openRoot) }
+    chat.simplex.common.simplego.apps.SgApps.read = { apps().record() }
+    // B35b: the Vault is more than a state, its removal deletes what it holds
+    Vault.clearPrivateNotes = { chat.simplex.app.vault.PrivateNotes.clear(it) }
+    chat.simplex.common.simplego.apps.SgApps.write = { id, state ->
+      if (id == chat.simplex.common.simplego.apps.SgApps.VAULT) openRoot()?.let { s -> Vault.switchTo(s, state) { apps().set(id, state) } } ?: false
+      else apps().set(id, state)
+    }
+    chat.simplex.common.simplego.apps.SgApps.writeOrder = { apps().setOrder(it) }
+    // B35b: what a group announced goes when its App does
+    chat.simplex.common.simplego.apps.SgApps.switchedOff = {
+      chatModel.chats.value.filter { c -> chat.simplex.common.views.remote.appBehindIsOff(c.chatInfo) }.forEach { c -> ntfManager.cancelNotificationsForChat(c.id) }
+    }
+    chat.simplex.common.simplego.apps.SgApps.storage = { apps().storage(it) }
+    chat.simplex.common.simplego.apps.SgApps.enabled = true
+    SgDock.appEnabled = { chat.simplex.common.simplego.apps.SgApps.isOn(it) }
     SgDock.registerMute()
     SgDock.registerHints()
     SgDock.registerLocks(

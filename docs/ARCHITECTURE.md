@@ -52,6 +52,18 @@ All under `apps/multiplatform/android/src/main/java/chat/simplex/app/`:
 
 In the shared code, the SimpleGo parts are mostly in files named `SimpleGo*`: the chat list, dock and menu (`views/chatlist/`), the conversation (`views/chat/SimpleGoConversation.kt`, `SimpleGoReactionEffects.kt`), the settings (`views/usersettings/SimpleGoSettings.kt`), the security centre (`model/SimpleGoSecurity.kt`, `views/chatlist/SimpleGoSecurityBoard.kt`), the theme (`ui/theme/`), and the server check after a chat start (`model/SimpleGoChatStart.kt`, `model/SimpleGoServerCheck.kt`).
 
+### The way through the app
+
+Below `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/simplego/`:
+
+| Part | Code | What it is |
+|:-----|:-----|:-----------|
+| App registry | `apps/SgApps.kt` | The one place that says which Apps this build has and in which state each of them is: absent, installed (switched off), active, required. The section row, the Apps page, the quick functions of the Dock, the group functions (`views/remote/GroupsSwitch.kt`) and the settings read it from here. The states and the order of the Apps are part of the sealed record of the open profile root (`unlock/AppSettings.kt`), are read before the core starts on that root, and stay while the core runs, in Standby too. Channels and Spaces are known and not carried: they have no tile, no view and no entry. |
+| Home model | `home/SgHome.kt` | Where the messenger is (`SgPlace`): a main view (Messages, Groups) and the page above it, if one is open (Vault, Apps). It gives the tiles of the row, says which view a chat belongs to, and is put back to the start by GO and by every lock. |
+| Size table | `text/SgTextSizes.kt`, `text/SgText.kt` | The four steps of the text size with every size of a list row, the header, the tiles and the cells. A chosen step is in the sealed record; until there is one the step follows the font size of Android (up to 1.0 Normal, below 1.3 Large, from 1.3 Extra large). The Android activity of the messenger carries the step as the font scale of its configuration, so every other text, the native message field and separate windows follow too; the calculator and the setup assistant keep Android's. A name that is too long steps down to three quarters of its size before it ends with three dots. |
+| Menu | `ui/SgMenu.kt` | The one menu: it rises out of the top line of the Dock, and GO becomes the X that closes it. A screen describes a menu (`SgMenu`, `SgMenuEntry`) and shows it with `SgMenus.show`; the main screen draws it. The warning over the whole screen (`SgWarning`) is next to it. |
+| Dock | `dock/` | The quick functions as data: the assignment of the sides and of the double tap (`SgDockFunctions.kt`), and what a tap does (`SgDock.kt`). A function whose App is off is a free place; a double tap that pointed to one locks instead (`host/lock`). |
+
 The Android namespace stays `chat.simplex.app` and the Kotlin packages stay `chat.simplex.*`, so that SimpleX Chat releases can be merged. The application id is set at build time (`simplego.applicationId`, default `dev.simplego.messenger`).
 
 ---

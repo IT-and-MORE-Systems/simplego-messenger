@@ -28,7 +28,10 @@ SimpleGo Messenger is the messenger of the [SimpleGo security suite](#the-simple
 
 SimpleGo is built on SimpleX and made simpler, more structured, more configurable, better guided and more secure. This is what the code does:
 
-- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); pull it to the right for the QR scanner and to the left for a new one-time link; pull it down to search; double tap it to lock back to the calculator; hold it for the security centre. In the conversation a multifunction GO sends the text, opens the attachments and the one-time link with a tap, and records a voice message while held (slide left to cancel, slide up to lock).
+- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); slide it to the right for the QR scanner and to the left for a new one-time link, it opens sideways and says what it will do; pull it down to search; hold it for the security centre. A double tap runs the function assigned to it, at first Standby, which locks to the calculator. The two sides of the bar around GO hold up to four quick functions each: Standby, Deactivate, Mute and the calculator's hints. Which function sits where is an assignment kept per profile, not part of the design; the double tap is chosen in Settings, GO. In the conversation a multifunction GO sends the text, opens the attachments and the one-time link with a tap, and records a voice message while held (slide left to cancel, slide up to lock).
+- **One way through the app.** The messenger starts with the private conversations. A touch of the bar at the top brings out one row with the other sections: Groups, Vault and Apps. Groups takes the place of the list; the Vault and the Apps open as a page from under the row. GO leads home from everywhere. Text comes in four sizes: until one is chosen, the messenger follows the font size of Android.
+- **Apps.** Groups, Vault, Incognito and Tor are Apps of the messenger with a name, a version, a state and settings of their own. Groups and the Vault can be switched off, removed and brought back, per profile. An App that is off leaves no tile, no function and no notification behind. Removing the Vault deletes everything in it, after a warning over the whole screen; removing Groups hides them and keeps them in the database.
+- **Groups on Android.** Groups are the Groups App and are on. An invitation is never accepted by itself. While the App is off, no group can be joined, invitations are not offered, a group link is an invalid link and nothing of a group is announced. Channels and business chats are not part of this version, and on the desktop groups stay off.
 - **Setup assistant.** A delivered phone is activated at handover. Typing the activation code into the calculator starts a guided first start: language, theme, notifications, profile name and the personal calculator code. There is nothing to configure by hand.
 - **Protection.**
   - The launcher shows a working calculator, based on the GrapheneOS calculator. Only the personal code, typed as a calculation, opens the messenger, and it locks again when it leaves the screen or the screen turns off.
@@ -37,7 +40,7 @@ SimpleGo is built on SimpleX and made simpler, more structured, more configurabl
   - The calculator, the setup assistant and the messenger cannot be captured in screenshots or screen recordings (the messenger's screen protection is on by default), and the messenger leaves no preview in the recent apps screen.
   - The security centre checks Tor, the servers, the network mode, the lock, the notifications and the device itself, with Android key attestation against the published GrapheneOS keys.
   - Every connection goes through Tor, only to the customer's own relays.
-- **Configurable.** One package with options, set in the setup assistant or in [SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning), and every function switchable off in the settings. Version 0.1.0-alpha ships with fixed secure defaults; the switches arrive in the next alpha versions ([one package with options](#one-package-with-options)).
+- **Configurable.** One package with options, set in the setup assistant or in [SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning), and every function switchable off in the settings. Version 0.1.0-alpha ships with secure defaults and the switches of the Apps; the others arrive in the next alpha versions ([one package with options](#one-package-with-options)).
 - **Structured for organisations.** Groups and the directory are prepared by the admin tool before handover (in preparation, see [prepared for organisations](#prepared-for-organisations)).
 - **Stable base.** SimpleGo follows SimpleX Chat releases only, never its development branch, and every release is verified before it goes in. This version is based on SimpleX Chat 7.1.5.
 
@@ -81,7 +84,7 @@ SimpleGo Messenger is built as one package with options. The rule: every functio
 
 The options: groups, channels, the SimpleX and Flux servers, own relays, Tor, the calculator disguise, calls, files, voice messages.
 
-**Status in 0.1.0-alpha:** the app ships with the secure defaults. It uses only the relays built in for the customer, only over Tor; the SimpleX and Flux servers are off; groups, channels and calls are off. The switches arrive in the next alpha versions.
+**Status in 0.1.0-alpha:** the app ships with the secure defaults. It uses only the relays built in for the customer, only over Tor; the SimpleX and Flux servers are off; channels and calls are off. Groups are on in the Android app and off on the desktop. Groups and the Vault can be switched off under Settings, Apps; the other switches arrive in the next alpha versions.
 
 ---
 

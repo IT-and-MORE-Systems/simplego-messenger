@@ -1,5 +1,6 @@
 package chat.simplex.app
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -14,6 +15,7 @@ import androidx.fragment.app.FragmentActivity
 import chat.simplex.app.model.NtfManager
 import chat.simplex.app.model.NtfManager.getUserIdFromIntent
 import chat.simplex.app.unlock.MessengerSystemBars
+import chat.simplex.app.unlock.MessengerTextSize
 import chat.simplex.app.unlock.ScreenCapture
 import chat.simplex.app.unlock.Unlock
 import chat.simplex.app.unlock.UnlockState
@@ -27,12 +29,20 @@ import chat.simplex.common.views.onboarding.*
 import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.keyboard.SgKeyboardAccess
 import chat.simplex.common.simplego.keyboard.SimpleGoKeyboardHost
+import chat.simplex.common.simplego.text.SgEvenFontScale
 import chat.simplex.res.*
 import java.lang.ref.WeakReference
 
 class MainActivity: FragmentActivity() {
   companion object {
     const val OLD_ANDROID_UI_FLAGS = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+  }
+
+  // SimpleGo (B35b): the text size of the messenger instead of Android's font size, for everything this activity
+  // shows. The profile root is open when it starts; a change of Android's font size makes the activity anew.
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(newBase)
+    if (UnlockState.isUnlocked) applyOverrideConfiguration(MessengerTextSize.override(newBase, Unlock.chosenTextStep()))
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,8 +89,10 @@ class MainActivity: FragmentActivity() {
       // Nothing of the messenger is drawn once it is locked, until the activity is finished
       if (remember { UnlockState.unlocked }.value) {
         // B33: every text field types with the own keyboard; the system keyboard never opens
-        SimpleGoKeyboardHost {
-          AppScreen()
+        SgEvenFontScale {
+          SimpleGoKeyboardHost {
+            AppScreen()
+          }
         }
       }
     }
