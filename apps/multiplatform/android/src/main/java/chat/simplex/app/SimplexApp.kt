@@ -321,6 +321,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
       lockOn = { Unlock.store.hasCode() },
       standby = { Unlock.lock(kind = LockKind.STANDBY) },
       deactivate = { Unlock.lock(kind = LockKind.DEACTIVATED) },
+      lock = { Unlock.lock(kind = LockKind.STANDBY_NO_HINT) },
     )
     SgDock.enabled = true
     // The calculator's count in Standby: the fact that a message arrived, nothing of it

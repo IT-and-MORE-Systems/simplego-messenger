@@ -42,8 +42,8 @@ class DockSettings(private val roots: ProfileRoots, private val session: () -> O
     fun assignmentOf(roots: ProfileRoots, index: Int, key: String): DockAssignment = synchronized(roots) {
       val text = roots.readDock(index, key)
       val assignment = DockAssignment.decode(text) ?: return@synchronized DockPackages.default
-      // An assignment stored before the tokens of format 14.15 is stored again with the new keys
-      if (DockAssignment.isLegacy(text)) roots.writeDock(index, key, assignment.encode())
+      // An assignment stored in the form before format 14.15 or with an old name of a function is stored again
+      if (DockAssignment.isOutdated(text)) roots.writeDock(index, key, assignment.encode())
       assignment
     }
 

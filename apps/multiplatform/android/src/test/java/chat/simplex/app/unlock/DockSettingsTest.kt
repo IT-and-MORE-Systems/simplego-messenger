@@ -39,7 +39,7 @@ class DockSettingsTest {
     val r = two()
     val zero = DockSettings(r) { OpenRoot(0, key0) }
     val one = DockSettings(r) { OpenRoot(1, key1) }
-    val changed = DockPackages.PRIVACY.withShown(DockSide.RIGHT, 1).copy(doubleTap = QuickFunctions.DEACTIVATED, hint = CalcHint.COUNT)
+    val changed = DockPackages.PRIVACY.withShown(DockSide.RIGHT, 1).copy(doubleTap = QuickFunctions.DEACTIVATE, hint = CalcHint.COUNT)
     assertTrue(zero.setAssignment(changed))
     assertEquals(changed, zero.assignment())
     assertEquals("the emergency profile shows nothing of the first", DockPackages.PRIVACY, one.assignment())
@@ -132,11 +132,26 @@ class DockSettingsTest {
     val r = two()
     r.writeDock(0, key0, "v=1;r=lock.standby,lock.deactivated,,;l=net.mute,calc.hint_memory,calc.hint_count,;d=lock.deactivated;rs=1;ls=2;h=count")
     val expected = DockPackages.PRIVACY.withShown(DockSide.RIGHT, 1).withShown(DockSide.LEFT, 2)
-      .copy(doubleTap = QuickFunctions.DEACTIVATED, hint = CalcHint.COUNT)
+      .copy(doubleTap = QuickFunctions.DEACTIVATE, hint = CalcHint.COUNT)
     assertEquals(expected, DockSettings.assignmentOf(r, 0, key0))
     assertEquals("migrated in the file", expected.encode(), r.readDock(0, key0))
     assertEquals(expected, DockSettings(r) { OpenRoot(0, key0) }.assignment())
     assertEquals("the other root is untouched", DockPackages.PRIVACY, DockSettings.assignmentOf(r, 1, key1))
+  }
+
+  @Test
+  fun theOldNameOfAFunctionIsCarriedOverInBothRoots() {
+    val r = two()
+    val keys = listOf(key0, key1)
+    val expected = listOf(
+      DockPackages.PRIVACY.copy(doubleTap = QuickFunctions.DEACTIVATE),
+      DockPackages.PRIVACY.copy(right = List(4) { null }, left = listOf(null, QuickFunctions.DEACTIVATE, null, null), leftShown = 1),
+    )
+    for (i in 0..1) r.writeDock(i, keys[i], expected[i].encode().replace("simplego.incognito/deactivate", "simplego.incognito/deactivated"))
+    for (i in 0..1) {
+      assertEquals(expected[i], DockSettings.assignmentOf(r, i, keys[i]))
+      assertEquals("stored again under the new name", expected[i].encode(), r.readDock(i, keys[i]))
+    }
   }
 
   @Test

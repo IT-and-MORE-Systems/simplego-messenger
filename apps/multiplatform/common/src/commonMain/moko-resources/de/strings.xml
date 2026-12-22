@@ -2746,6 +2746,7 @@
     <string name="sx_menu_address_desc">Dauerhaft, für mehrere vertraute Personen. Sie können sie jederzeit löschen, bestehende Kontakte bleiben.</string>
     <!-- SimpleGo: groups and channels are off -->
     <string name="sx_group_invitations_not_supported">Gruppeneinladungen werden nicht unterstützt</string>
+    <string name="sx_group_invitation_groups_off">Gruppeneinladung. Gruppen sind ausgeschaltet.</string>
     <string name="sx_groups_not_supported">Gruppen und Kanäle werden nicht unterstützt</string>
     <!-- SimpleGo: address and one-time link in a closed system -->
     <string name="sx_address_for_trusted_people">Für mehrere vertraute Personen</string>
@@ -2784,6 +2785,7 @@
     <string name="sx_vault_preview">Ihre Dateien und Notizen, nur auf diesem Gerät</string>
     <!-- SimpleGo: GO-Knopf -->
     <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Doppeltippen: sperren. Halten: Sicherheitszentrale.</string>
+    <string name="sx_go_description_double">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Doppeltippen: %s. Halten: Sicherheitszentrale.</string>
     <string name="sx_go_scan">QR scannen</string>
     <string name="sx_go_link">Link erzeugen</string>
     <!-- SimpleGo: Menü -->
@@ -2795,6 +2797,7 @@
     <string name="sx_start_lists">Listen</string>
     <string name="sx_start_settings">Einstellungen</string>
     <string name="sx_menu_hint">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nDoppeltippen: Rechner · Halten: Sicherheitszentrale</string>
+    <string name="sx_menu_hint_double">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nDoppeltippen: %s · Halten: Sicherheitszentrale</string>
     <string name="sx_security_title">Sicherheitszentrale</string>
     <!-- SimpleGo: Suche, Scanner, Einmal-Link -->
     <string name="sx_search_title">Suche</string>
@@ -3189,8 +3192,14 @@
   <string name="sx_dock_help_how">SO GEHT\'S</string>
   <string name="sx_dock_standby_title">Standby</string>
   <string name="sx_dock_standby_text">Sperrt zum Rechner. SimpleGo bleibt verbunden und empfängt weiter; der Rechner kann einen Hinweis zeigen (siehe linke Seite).</string>
+  <string name="sx_dock_hint_right">Den Hinweis wählst du auf der rechten Seite.</string>
+  <string name="sx_dock_hint_left">Den Hinweis wählst du auf der linken Seite.</string>
   <string name="sx_dock_standby_how_go">Hier auswählen, die Leiste gleitet zurück. Dann auf den rechten Knopf tippen oder GO doppelt tippen.</string>
   <string name="sx_dock_standby_how">Hier auswählen, die Leiste gleitet zurück. Dann auf den rechten Knopf tippen.</string>
+  <string name="sx_dock_button_right">den rechten Knopf</string>
+  <string name="sx_dock_button_left">den linken Knopf</string>
+  <string name="sx_dock_lock">Sperren</string>
+  <string name="sx_dock_lock_text">Sperrt zum Rechner. SimpleGo bleibt verbunden und empfängt weiter; der Rechner zeigt keinen Hinweis.</string>
   <string name="sx_dock_deactivated_title">Deaktiviert</string>
   <string name="sx_dock_deactivated_text">Sperrt zum Rechner und schaltet das Netz ab. Die Schlüssel werden aus dem Speicher gelöscht, und nichts kommt an, bis du SimpleGo mit deiner Rechnung wieder öffnest.</string>
   <string name="sx_dock_deactivated_how_go">Hier auswählen, dann auf den rechten Knopf tippen oder GO doppelt tippen.</string>
@@ -3223,4 +3232,60 @@
   <string name="sx_settings_go_subtitle">Doppeltipp, Verbindungsstatus</string>
   <string name="sx_settings_go_double_tap">Doppeltipp</string>
   <string name="sx_settings_go_double_tap_note">Die automatische Sperre tut dasselbe.</string>
+  <!-- SimpleGo: header bar, section row and main views (B35) -->
+  <string name="sx_home_messages">Nachrichten</string>
+  <string name="sx_home_channels">Kanäle</string>
+  <string name="sx_home_groups">Gruppen</string>
+  <string name="sx_home_apps">Apps</string>
+  <string name="sx_home_spaces">Spaces</string>
+  <string name="sx_home_tor">Verbunden über Tor</string>
+  <string name="sx_home_e2ee">E2EE quantensicher</string>
+  <string name="sx_home_open_sections">Bereiche öffnen</string>
+  <string name="sx_home_close_sections">Bereiche schließen</string>
+  <string name="sx_home_no_messages">Noch keine Gespräche.</string>
+  <string name="sx_home_no_groups">Noch keine Gruppen.</string>
+  <!-- SimpleGo: Apps and Spaces (B35) -->
+  <string name="sx_app_incognito">Inkognito</string>
+  <string name="sx_app_tor">Tor</string>
+  <string name="sx_apps_installed">Installiert</string>
+  <string name="sx_apps_active">Aktiv</string>
+  <string name="sx_apps_storage">Speicher</string>
+  <string name="sx_apps_state_active">Aktiv</string>
+  <string name="sx_apps_state_required">Erforderlich</string>
+  <string name="sx_apps_state_off">Aus</string>
+  <string name="sx_apps_state_removed">Entfernt</string>
+  <string name="sx_apps_manage">Verwalten</string>
+  <string name="sx_apps_open">Öffnen</string>
+  <string name="sx_apps_settings">Einstellungen</string>
+  <string name="sx_apps_info">App-Info</string>
+  <string name="sx_apps_deactivate">Deaktivieren</string>
+  <string name="sx_apps_remove">Entfernen</string>
+  <string name="sx_apps_deactivate_title">%s deaktivieren?</string>
+  <string name="sx_apps_remove_title">%s entfernen?</string>
+  <string name="sx_apps_activate">Aktivieren</string>
+  <string name="sx_apps_updates">Updates</string>
+  <string name="sx_apps_store">Store</string>
+  <string name="sx_apps_coming_soon">Kommt bald</string>
+  <string name="sx_apps_manage_text">Die Reihenfolge der Apps und ihre Einstellungen.</string>
+  <string name="sx_apps_order">Reihenfolge</string>
+  <string name="sx_apps_order_text">Tippe auf eine App, um sie nach vorn zu setzen.</string>
+  <string name="sx_apps_settings_of">Einstellungen: %s</string>
+  <string name="sx_apps_vault_off_text">Seine Dateien bleiben verschlüsselt auf diesem Gerät, und empfangene Dateien werden weiter darin abgelegt. Du kannst ihn unter Einstellungen, Apps wieder einschalten.</string>
+  <string name="sx_apps_groups_off_text">Deine Gruppen bleiben in der Datenbank. Bis du die App unter Einstellungen, Apps wieder einschaltest, wird keine Gruppe gezeigt oder gemeldet, und du kannst keiner beitreten.</string>
+  <string name="sx_apps_groups_remove_text">Die App wird ausgeblendet, deine Gruppen bleiben in der Datenbank. Du kannst sie unter Einstellungen, Apps wieder einschalten.</string>
+  <string name="sx_apps_remove_vault_text">Alle Dateien im Tresor werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
+  <string name="sx_apps_name">Name</string>
+  <string name="sx_apps_storage_none">Kein eigener</string>
+  <string name="sx_menu_close">Schließen</string>
+  <string name="sx_apps_state">Zustand</string>
+  <string name="sx_apps_version">Version</string>
+  <string name="sx_apps_publisher">Herausgeber</string>
+  <string name="sx_apps_in_use">App verwenden</string>
+  <string name="sx_spaces_everything">Alles</string>
+  <string name="sx_spaces_unread">Ungelesen</string>
+  <string name="sx_spaces_files">Dateien</string>
+  <string name="sx_spaces_counts">%1$d Chats · %2$d Dateien</string>
+  <string name="sx_spaces_current">Aktuell</string>
+  <string name="sx_home_members">%d Mitglieder</string>
+  <string name="sx_home_app_menu">App-Menü</string>
 </resources>

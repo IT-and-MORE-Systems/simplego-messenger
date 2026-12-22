@@ -265,7 +265,7 @@ private class TorStatus(val text: String, val color: Color)
 private val GoIcon = SimpleGoIcon(1.8f, listOf(SimpleGoDesignIcons.circle(12f, 12f, 5.5f), "M5.5 9L3 12l2.5 3", "M18.5 9l2.5 3-2.5 3"))
 
 /** The functions GO's double tap can run here (16.6): Standby (the default) and Deactivated, as far as they are available. */
-private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATED)
+private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATE)
 
 /**
  * Settings > GO (Phone handover 16.6): what GO's double tap runs (stored in the open root's Dock

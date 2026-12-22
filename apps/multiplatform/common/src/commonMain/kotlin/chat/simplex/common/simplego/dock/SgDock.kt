@@ -56,7 +56,7 @@ object SgDock {
   }
 
   /** The Dock as it is drawn now. */
-  fun slots(): DockSlots = DockSlots(assignment.value, { QuickFunctions.available(it, environment) })
+  fun slots(): DockSlots = DockSlots(assignment.value, { QuickFunctions.available(it, environment) }, { QuickFunctions.appOff(it, environment) })
 
   fun isOn(id: String): Boolean = handlers[id]?.isOn() ?: false
 
@@ -139,18 +139,19 @@ object SgDock {
   }
 
   /**
-   * The backends of Standby and Deactivated: [standby] and [deactivate] lock as the app does; while
+   * The backends of Standby, Deactivate and Lock (Standby without a hint): each locks as the app does; while
    * [lockOn] is false (no calculator lock) they only say so (16.2).
    */
-  fun registerLocks(lockOn: () -> Boolean, standby: () -> Unit, deactivate: () -> Unit) {
-    fun lock(id: String, action: () -> Unit) {
+  fun registerLocks(lockOn: () -> Boolean, standby: () -> Unit, deactivate: () -> Unit, lock: () -> Unit) {
+    fun register(id: String, action: () -> Unit) {
       handlers[id] = object : QuickHandler {
         override fun run() {
           if (lockOn()) action() else SimpleGoConnectionStatus.note(SimpleGoConnStep.LOCK_FIRST)
         }
       }
     }
-    lock(QuickFunctions.STANDBY, standby)
-    lock(QuickFunctions.DEACTIVATED, deactivate)
+    register(QuickFunctions.STANDBY, standby)
+    register(QuickFunctions.DEACTIVATE, deactivate)
+    register(QuickFunctions.LOCK, lock)
   }
 }

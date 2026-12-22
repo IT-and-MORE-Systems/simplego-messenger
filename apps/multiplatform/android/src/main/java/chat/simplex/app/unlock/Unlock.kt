@@ -47,11 +47,11 @@ import java.lang.ref.WeakReference
 
 /**
  * B34: what a lock is asked to be. [AUTO] (leaving the app, the screen turning off) follows GO's double
- * tap of the open root: Deactivated if the double tap runs Deactivated, else Standby (Settings > GO:
- * "Auto-lock does the same"). [STANDBY] and [DEACTIVATED] come from the Dock. In hard mode every lock is
- * Deactivated, as before.
+ * tap of the open root: Deactivated if the double tap runs Deactivate, else Standby (Settings > GO:
+ * "Auto-lock does the same"). [STANDBY], [STANDBY_NO_HINT] and [DEACTIVATED] come from the Dock. In hard mode
+ * every lock is Deactivated, as before.
  */
-enum class LockKind { AUTO, STANDBY, DEACTIVATED }
+enum class LockKind { AUTO, STANDBY, STANDBY_NO_HINT, DEACTIVATED }
 
 /**
  * The app opens as the calculator, the root of the app task. The messenger ([MainActivity])
@@ -198,13 +198,14 @@ object Unlock {
     if (wasUnlocked) clearMessengerUi()
     if (::store.isInitialized) {
       val deactivate = kind == LockKind.DEACTIVATED ||
-        (kind == LockKind.AUTO && dock?.first?.doubleTap == QuickFunctions.DEACTIVATED)
+        (kind == LockKind.AUTO && dock?.first?.doubleTap == QuickFunctions.DEACTIVATE)
       // Deactivated, or in hard mode every lock; both check the session key, so that goes after them
       if (deactivate) HardLock.request(appContext) else if (hardIfHardMode) HardLock.requestIfHardMode(appContext)
       // The calculator's hint in Standby (B34); none after Deactivated
       if (wasUnlocked) {
         val hard = deactivate || HardLock.flags(appContext).mode == LockMode.HARD
-        StandbyHints.locked(dock?.first?.hint ?: chat.simplex.common.simplego.dock.CalcHint.NONE, dock?.second ?: false, hard)
+        val hint = if (kind == LockKind.STANDBY_NO_HINT) null else dock?.first?.hint
+        StandbyHints.locked(hint ?: chat.simplex.common.simplego.dock.CalcHint.NONE, dock?.second ?: false, hard)
       }
       store.endSession()
     }

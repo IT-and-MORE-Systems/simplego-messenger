@@ -1,5 +1,6 @@
 package chat.simplex.common.simplego.dock
 
+import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.res.*
 import dev.icerock.moko.resources.StringResource
 
@@ -7,7 +8,7 @@ import dev.icerock.moko.resources.StringResource
 enum class DockSide { RIGHT, LEFT }
 
 /** The glyph a quick function shows on its handle and tile (Phone handover 16.1). */
-enum class QuickIcon { MOON, POWER, BELL, BELL_CROSSED, MEMORY, COUNT, SHIELD_PLUS, BIN }
+enum class QuickIcon { MOON, LOCK, POWER, BELL, BELL_CROSSED, MEMORY, COUNT, SHIELD_PLUS, BIN }
 
 /** What a tap on the closed handle does with the function it shows: run it once, or switch it on or off. */
 enum class QuickTap { RUN, TOGGLE }
@@ -22,8 +23,9 @@ enum class QuickTap { RUN, TOGGLE }
  * - [appId]: the App of the activation format (14.13) the function belongs to, or null for one of the
  *   messenger itself; the function is offered only while that App is present and enabled.
  * - [icon], [iconOn]: the glyph, and for a switch the glyph while it is on.
- * - [label]: the tile's name; [title], [text], [how] and [howDoubleTap] the help page (16.5);
- *   [howDoubleTap] is the "how" when GO's double tap runs this function.
+ * - [label]: the tile's name; [title], [text], [how] and [howDoubleTap] the help page (16.5); both "how"
+ *   have a place for the button of the side the function is on (B35b: no text takes one assignment for
+ *   granted), and [howDoubleTap] is the one when GO's double tap runs this function too.
  * - [offered]: false for a function that is reserved, not offered yet (it shows as a free slot).
  */
 class QuickFunction(
@@ -52,13 +54,16 @@ interface QuickEnvironment {
 /** The registry of the quick functions (16.10). */
 object QuickFunctions {
   /** The App of the calculator disguise (activation format 14.13). */
-  const val APP_INCOGNITO = "simplego.incognito"
+  const val APP_INCOGNITO = SgApps.INCOGNITO
 
   /** The owner of the functions of the messenger itself in the tokens. */
   const val HOST = "host"
 
   const val STANDBY = "$APP_INCOGNITO/standby"
-  const val DEACTIVATED = "$APP_INCOGNITO/deactivated"
+  const val DEACTIVATE = "$APP_INCOGNITO/deactivate"
+
+  /** Locks at once like [STANDBY], without a hint of the calculator: where a double tap goes whose App is off. */
+  const val LOCK = "$HOST/lock"
   const val MUTE = "$HOST/mute"
   const val HINT_MEMORY = "$APP_INCOGNITO/hint_memory"
   const val HINT_COUNT = "$APP_INCOGNITO/hint_count"
@@ -71,10 +76,13 @@ object QuickFunctions {
   /** The form of a function's token: "<owner>/<name>", lower case. */
   val TOKEN = Regex("[a-z0-9][a-z0-9.-]{0,31}/[a-z0-9][a-z0-9_]{0,31}")
 
+  /** Names of format 14.15 that changed; a stored assignment with one of them is read and stored again. */
+  val RENAMED: Map<String, String> = mapOf("$APP_INCOGNITO/deactivated" to DEACTIVATE)
+
   /** The tokens before format 14.15 (B34 before the push), for the migration of a stored assignment. */
   val LEGACY: Map<String, String> = mapOf(
     "lock.standby" to STANDBY,
-    "lock.deactivated" to DEACTIVATED,
+    "lock.deactivated" to DEACTIVATE,
     "net.mute" to MUTE,
     "calc.hint_memory" to HINT_MEMORY,
     "calc.hint_count" to HINT_COUNT,
@@ -89,8 +97,13 @@ object QuickFunctions {
       tap = QuickTap.RUN,
     ),
     QuickFunction(
-      DEACTIVATED, APP_INCOGNITO, QuickIcon.POWER, label = MR.strings.sx_dock_deactivated, title = MR.strings.sx_dock_deactivated_title,
+      DEACTIVATE, APP_INCOGNITO, QuickIcon.POWER, label = MR.strings.sx_dock_deactivated, title = MR.strings.sx_dock_deactivated_title,
       text = MR.strings.sx_dock_deactivated_text, how = MR.strings.sx_dock_deactivated_how, howDoubleTap = MR.strings.sx_dock_deactivated_how_go,
+      tap = QuickTap.RUN,
+    ),
+    QuickFunction(
+      LOCK, null, QuickIcon.LOCK, label = MR.strings.sx_dock_lock, title = MR.strings.sx_dock_lock,
+      text = MR.strings.sx_dock_lock_text, how = MR.strings.sx_dock_standby_how, howDoubleTap = MR.strings.sx_dock_standby_how_go,
       tap = QuickTap.RUN,
     ),
     QuickFunction(
@@ -116,7 +129,10 @@ object QuickFunctions {
 
   /** Offered, its backend in this build, its App present and enabled. */
   fun available(f: QuickFunction, env: QuickEnvironment): Boolean =
-    f.offered && env.backendPresent(f.id) && (f.appId == null || env.appEnabled(f.appId))
+    f.offered && env.backendPresent(f.id) && !appOff(f, env)
+
+  /** The App [f] belongs to is not on this phone or switched off. */
+  fun appOff(f: QuickFunction, env: QuickEnvironment): Boolean = f.appId != null && !env.appEnabled(f.appId)
 }
 
 /** The hint the calculator shows on standby (security concept 6.1, Phone handover 14.3). */
@@ -187,8 +203,12 @@ data class DockAssignment(
       setOf(KEY_PACKAGE, KEY_DOUBLE_TAP, KEY_RIGHT_SHOWN, KEY_LEFT_SHOWN, KEY_HINT) +
         DockSide.entries.flatMap { side -> (0 until SLOTS).map { slotKey(side, it) } }
 
-    /** True if [text] is in the form before format 14.15; [decode] reads it, the caller stores it again. */
+    /** True if [text] is in the form before format 14.15; [decode] reads it. */
     fun isLegacy(text: String?): Boolean = text != null && text.startsWith(LEGACY_PREFIX)
+
+    /** True if [text] is in the old form or names a function by an old name; the caller stores what [decode] read. */
+    fun isOutdated(text: String?): Boolean =
+      isLegacy(text) || text != null && text.split('\n').any { it.substringAfter('=', "") in QuickFunctions.RENAMED }
 
     /** The assignment in [text], or null if it is not one (the caller then takes the default package). */
     fun decode(text: String?): DockAssignment? {
@@ -217,7 +237,7 @@ data class DockAssignment(
 
     private fun slot(value: String): Slot? = when {
       value == QuickFunctions.FREE -> Slot(null)
-      QuickFunctions.TOKEN.matches(value) -> Slot(value)
+      QuickFunctions.TOKEN.matches(value) -> Slot(QuickFunctions.RENAMED[value] ?: value)
       else -> null
     }
 
@@ -260,7 +280,7 @@ object DockPackages {
   val IDS: Set<String> = setOf(PRIVACY_ID)
 
   val PRIVACY = DockAssignment(
-    right = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATED, null, null),
+    right = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATE, null, null),
     left = listOf(QuickFunctions.MUTE, QuickFunctions.HINT_MEMORY, QuickFunctions.HINT_COUNT, null),
     doubleTap = QuickFunctions.STANDBY,
     rightShown = 0,
@@ -276,11 +296,14 @@ object DockPackages {
  * The Dock as it is drawn: the [assignment] with every function that is not [available] (or not known)
  * as a free slot. The handle shows its stored slot; if that slot is free, the first slot of its side
  * that is not (none: the handle shows nothing and a tap does nothing). GO's double tap runs its
- * function if it is available, else nothing.
+ * function if it is available. If the App of that function is off ([appOff]), the double tap locks
+ * ([QuickFunctions.LOCK]): whoever is used to locking with it is never left in the open. Without a function
+ * it does nothing.
  */
 class DockSlots(
   val assignment: DockAssignment,
   private val available: (QuickFunction) -> Boolean,
+  private val appOff: (QuickFunction) -> Boolean = { false },
   private val lookup: (String?) -> QuickFunction? = QuickFunctions::byId,
 ) {
   /** The function in [slot] of [side], or null for a free slot. */
@@ -297,7 +320,14 @@ class DockSlots(
 
   fun shown(side: DockSide): QuickFunction? = shownSlot(side)?.let { slot(side, it) }
 
-  fun doubleTap(): QuickFunction? = lookup(assignment.doubleTap)?.takeIf(available)
+  fun doubleTap(): QuickFunction? {
+    val f = lookup(assignment.doubleTap) ?: return null
+    return if (available(f)) f else if (appOff(f)) lookup(QuickFunctions.LOCK)?.takeIf(available) else null
+  }
+
+  /** The side the hints of the calculator are chosen on, or null if neither or both have one. */
+  fun hintSide(): DockSide? =
+    DockSide.entries.filter { side -> slots(side).any { it?.id == QuickFunctions.HINT_MEMORY || it?.id == QuickFunctions.HINT_COUNT } }.singleOrNull()
 
   /** The functions of [side] that have a help page, in slot order (free slots have none). */
   fun helpPages(side: DockSide): List<QuickFunction> = slots(side).filterNotNull().filter { it.title != null }

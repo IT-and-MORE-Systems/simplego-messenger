@@ -544,7 +544,7 @@
   <string name="forward_message">Forward message…</string>
   <string name="forward_multiple">Forward messages…</string>
   <string name="share_channel">Share channel…</string>
-  <string name="share_address">Share address…</string>
+  <string name="share_address">Share address</string>
   <string name="cannot_share_message_alert_title">Cannot send message</string>
   <string name="cannot_share_message_alert_text">Selected chat preferences prohibit this message.</string>
   <string name="share_via_chat">Share via chat</string>
@@ -2970,6 +2970,7 @@
   <string name="sx_menu_address_desc">Permanent, for several trusted people. You can delete it at any time; existing contacts stay.</string>
   <!-- SimpleGo: groups and channels are off -->
   <string name="sx_group_invitations_not_supported">Group invitations are not supported</string>
+  <string name="sx_group_invitation_groups_off">Group invitation. Groups are switched off.</string>
   <string name="sx_groups_not_supported">Groups and channels are not supported</string>
   <!-- SimpleGo: address and one-time link in a closed system -->
   <string name="sx_address_for_trusted_people">For several trusted people</string>
@@ -3013,6 +3014,7 @@
   <string name="sx_vault_preview">Your files and notes, only on this device</string>
   <!-- SimpleGo: GO button -->
   <string name="sx_go_description">GO. Tap: menu. Swipe down: search. Right: scan a QR code. Left: create a one-time link. Double tap: lock. Hold: security centre.</string>
+  <string name="sx_go_description_double">GO. Tap: menu. Swipe down: search. Right: scan a QR code. Left: create a one-time link. Double tap: %s. Hold: security centre.</string>
   <string name="sx_go_scan">Scan QR</string>
   <string name="sx_go_link">Create link</string>
   <!-- SimpleGo: menu board -->
@@ -3024,6 +3026,7 @@
   <string name="sx_start_lists">Lists</string>
   <string name="sx_start_settings">Settings</string>
   <string name="sx_menu_hint">Swipe down: search\nRight: scan QR · Left: create link\nDouble tap: calculator · Hold: security centre</string>
+  <string name="sx_menu_hint_double">Swipe down: search\nRight: scan QR · Left: create link\nDouble tap: %s · Hold: security centre</string>
   <string name="sx_security_title">Security centre</string>
   <!-- SimpleGo: search, scanner, one-time link -->
   <string name="sx_search_title">Search</string>
@@ -3418,8 +3421,14 @@
   <string name="sx_dock_help_how">HOW</string>
   <string name="sx_dock_standby_title">Standby</string>
   <string name="sx_dock_standby_text">Locks to the calculator. SimpleGo stays connected and keeps receiving; the calculator can show a hint (see the left side).</string>
+  <string name="sx_dock_hint_right">You choose the hint on the right side.</string>
+  <string name="sx_dock_hint_left">You choose the hint on the left side.</string>
   <string name="sx_dock_standby_how_go">Choose it here, the panel slides back. Then tap the right button, or double tap GO.</string>
   <string name="sx_dock_standby_how">Choose it here, the panel slides back. Then tap the right button.</string>
+  <string name="sx_dock_button_right">the right button</string>
+  <string name="sx_dock_button_left">the left button</string>
+  <string name="sx_dock_lock">Lock</string>
+  <string name="sx_dock_lock_text">Locks to the calculator. SimpleGo stays connected and keeps receiving; the calculator shows no hint.</string>
   <string name="sx_dock_deactivated_title">Deactivated</string>
   <string name="sx_dock_deactivated_text">Locks to the calculator and switches the network off. The keys are wiped from memory and nothing arrives until you open SimpleGo again with your calculation.</string>
   <string name="sx_dock_deactivated_how_go">Choose it here, then tap the right button, or double tap GO.</string>
@@ -3452,4 +3461,60 @@
   <string name="sx_settings_go_subtitle">Double tap, connection status</string>
   <string name="sx_settings_go_double_tap">Double tap</string>
   <string name="sx_settings_go_double_tap_note">Auto-lock does the same.</string>
+  <!-- SimpleGo: header bar, section row and main views (B35) -->
+  <string name="sx_home_messages">Messages</string>
+  <string name="sx_home_channels">Channels</string>
+  <string name="sx_home_groups">Groups</string>
+  <string name="sx_home_apps">Apps</string>
+  <string name="sx_home_spaces">Spaces</string>
+  <string name="sx_home_tor">Connected over Tor</string>
+  <string name="sx_home_e2ee">E2EE quantum resistant</string>
+  <string name="sx_home_open_sections">Open sections</string>
+  <string name="sx_home_close_sections">Close sections</string>
+  <string name="sx_home_no_messages">No conversations yet.</string>
+  <string name="sx_home_no_groups">No groups yet.</string>
+  <!-- SimpleGo: Apps and Spaces (B35) -->
+  <string name="sx_app_incognito">Incognito</string>
+  <string name="sx_app_tor">Tor</string>
+  <string name="sx_apps_installed">Installed</string>
+  <string name="sx_apps_active">Active</string>
+  <string name="sx_apps_storage">Storage</string>
+  <string name="sx_apps_state_active">Active</string>
+  <string name="sx_apps_state_required">Required</string>
+  <string name="sx_apps_state_off">Off</string>
+  <string name="sx_apps_state_removed">Removed</string>
+  <string name="sx_apps_manage">Manage</string>
+  <string name="sx_apps_open">Open</string>
+  <string name="sx_apps_settings">Settings</string>
+  <string name="sx_apps_info">App info</string>
+  <string name="sx_apps_deactivate">Deactivate</string>
+  <string name="sx_apps_remove">Remove</string>
+  <string name="sx_apps_deactivate_title">Deactivate %s?</string>
+  <string name="sx_apps_remove_title">Remove %s?</string>
+  <string name="sx_apps_activate">Activate</string>
+  <string name="sx_apps_updates">Updates</string>
+  <string name="sx_apps_store">Store</string>
+  <string name="sx_apps_coming_soon">Coming soon</string>
+  <string name="sx_apps_manage_text">The order of the Apps and their settings.</string>
+  <string name="sx_apps_order">Order</string>
+  <string name="sx_apps_order_text">Tap an App to put it first.</string>
+  <string name="sx_apps_settings_of">%s settings</string>
+  <string name="sx_apps_vault_off_text">Its files stay encrypted on this phone, and received files are still filed in it. You can switch it on again under Settings, Apps.</string>
+  <string name="sx_apps_groups_off_text">Your groups stay in the database. Until you switch the App on again under Settings, Apps, no group is shown or announced and you cannot join one.</string>
+  <string name="sx_apps_groups_remove_text">The App is hidden, your groups stay in the database. You can switch it on again under Settings, Apps.</string>
+  <string name="sx_apps_remove_vault_text">All files in the Vault are deleted. This cannot be undone.</string>
+  <string name="sx_apps_name">Name</string>
+  <string name="sx_apps_storage_none">None of its own</string>
+  <string name="sx_menu_close">Close</string>
+  <string name="sx_apps_state">State</string>
+  <string name="sx_apps_version">Version</string>
+  <string name="sx_apps_publisher">Publisher</string>
+  <string name="sx_apps_in_use">Use this App</string>
+  <string name="sx_spaces_everything">Everything</string>
+  <string name="sx_spaces_unread">Unread</string>
+  <string name="sx_spaces_files">Files</string>
+  <string name="sx_spaces_counts">%1$d chats · %2$d files</string>
+  <string name="sx_spaces_current">Current</string>
+  <string name="sx_home_members">%d members</string>
+  <string name="sx_home_app_menu">App menu</string>
 </resources>

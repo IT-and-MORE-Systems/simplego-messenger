@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -68,6 +69,47 @@ fun DrawScope.drawSimpleGoGlow(blur: Float, color: Color, shape: Shape, offsetY:
     val glow = box.moved(Offset(0f, offsetY))
     if (glow.isRound()) drawDiscGlow(Offset(glow.left + glow.width / 2, glow.top + glow.height / 2), glow.width / 2, sigma, color)
     else drawRoundRectGlow(glow, sigma, color)
+  }
+}
+
+/** CSS "box-shadow: 0 0 [blur] [color]" of a disc of [radius] px around [centre], also under the disc. */
+fun DrawScope.drawSimpleGoDiscGlow(centre: Offset, radius: Float, blur: Float, color: Color) {
+  if (blur > 0f && color.alpha > 0f && radius > 0f) drawDiscGlow(centre, radius, blur / 2f, color)
+}
+
+/**
+ * CSS "box-shadow: 0 0 [blur] [color]" of the union of a disc and a pill that grows out of it: the disc of
+ * [radius] px around [centre], the pill [height] px high on the same line, its round end at [end] px, to the
+ * right. Not drawn under the [union] itself. The two blurred shapes joined as 1 - (1 - a)(1 - b), which is
+ * the blurred corner where two straight edges meet. Only the pill's end is a picture, the same one for every
+ * length and moved in whole pixels, so nothing is computed while it grows.
+ */
+fun DrawScope.drawSimpleGoOpenedGlow(centre: Offset, radius: Float, height: Float, end: Float, blur: Float, color: Color, union: Path) {
+  val sigma = blur / 2f
+  if (sigma <= 0f || color.alpha <= 0f) return
+  val reach = GLOW_REACH * sigma
+  val top = centre.y - height / 2f
+  val oy = floor(top)
+  val right = end.roundToInt().toFloat()
+  // A pill long enough that its left end does not reach the picture of its right one
+  val long = ceil(2f * (height + 2f * reach)) + 8f
+  val pill = RoundRect(0f, top - oy, long, top - oy + height, CornerRadius(height / 2f))
+  val patches = GlowCache.corners(pill, sigma).filter { it.x > long / 2f }
+  val full = Rect(centre.x - radius - reach, centre.y - radius - reach, right + reach, centre.y + radius + reach)
+  clipPath(union, ClipOp.Difference) {
+    drawContext.canvas.saveLayer(full, Paint())
+    drawDiscGlow(centre, radius, sigma, Color.White)
+    val from = right - long + (patches.minOfOrNull { it.x } ?: long)
+    if (from > centre.x) {
+      val vertical = rampStops(top, top + height, sigma) { y -> edgeProfile(top, top + height, sigma, y) }
+      drawRect(
+        Brush.verticalGradient(*vertical.withColor(Color.White), startY = top - reach, endY = top + height + reach),
+        Offset(centre.x, top - reach), Size(from - centre.x, height + 2 * reach)
+      )
+    }
+    for (p in patches) drawImage(p.image, topLeft = Offset(right - long + p.x, oy + p.y))
+    drawRect(color, full.topLeft, full.size, blendMode = BlendMode.SrcIn)
+    drawContext.canvas.restore()
   }
 }
 

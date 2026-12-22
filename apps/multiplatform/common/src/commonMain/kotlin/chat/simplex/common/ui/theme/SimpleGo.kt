@@ -43,6 +43,63 @@ object SimpleGo {
   val ScanGround = Color(0xFF050506)
   val ScanLight = Color(0xFF16140D)
 
+  // Template release 1 (B35): every colour of the release that is not above
+  /** The starry sky (section 2): its ground and the tints of the stars. */
+  val SkyGround = Color(0xFF06070A)
+  val StarWhite = Color(0xFFFFFFFF)
+  val StarBlue = Color(0xFFD6E2FF)
+  val StarDeepBlue = Color(0xFFBED2FF)
+  val StarWarm = Color(0xFFFFECC8)
+  /** The gold of a filled ring, top and bottom, and the rim and icon of GO past the threshold. */
+  val GoldTop = Color(0xFFEACB6B)
+  val GoldLow = Color(0xFFB8952A)
+  val GoldArmed = Color(0xFFF0D77A)
+  /** The ground of a ring icon, and the glyph on a filled one. */
+  val RingGround = Color(0xFF14120C)
+  val OnGoldGlyph = Color(0xFF1A160C)
+  /** Dividers inside rows of cells. */
+  val CellDivider = Color(0xFF26262A)
+  /** The label of a tile. */
+  val Label = Color(0xFFE8E2CC)
+  val TextSoft = Color(0xFFC9C9CE)
+
+  // The Dock (Phone handover 16)
+  val CloseRed = Color(0xFFE8857B)
+  /** The ground of a ring in [CloseRed]. */
+  val RedGround = Color(0xFF1A1110)
+  val Amber = Color(0xFFF2A23A)
+  val AmberText = Color(0xFFF2C88A)
+  val CloseTop = Color(0xFF19191C)
+  val CloseLow = Color(0xFF111113)
+  val CloseLine = Color(0xFF2E2E33)
+  val FreeRing = Color(0xFF34343A)
+  val HowBorder = Color(0xFF232327)
+  val DotOff = Color(0xFF3A3A40)
+  /** Offline: rim, word and ground of GO; [Offline] is also the label of a free slot. */
+  val Offline = Color(0xFF4A4A50)
+  val OfflineText = Color(0xFF8A8A92)
+  val OfflineDiscTop = Color(0xFF1E1E22)
+  /** The globe in GO while Tor connects. */
+  val TorLand = Color(0xFFB98BDC)
+  val TorGround = Color(0xFF1F132B)
+
+  // The header bar, the section row and the level-2 pages (sections 4 to 7)
+  val BarOpen = Color(0xFF121214)
+  val RowLow = Color(0xFF0C0C0E)
+  val Dim = Color(0xFF000000)
+  val TorDot = Color(0xFFC9A5DF)
+  val TorGlow = Color(0xFF7D4698)
+  /** A tile that steps back while a level-2 page is open: its ring and its label. */
+  val GoldDim = Color(0xFF6B5418)
+  /** The ring of an App that is switched off. */
+  val GoldOff = Color(0xFF4A3D16)
+  /** The status of an App in use, and the track of a switch that is off. */
+  val Active = Color(0xFF8FD9A8)
+  val SwitchOff = Color(0xFF2A2A2E)
+  val LabelDim = Color(0xFF8A8578)
+  val Unit = Color(0xFFB4B4BB)
+  val Technical = Color(0xFF6E6E76)
+
   /** The springs of the briefing (stiffness, damping ratio). */
   fun <T> stage(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 260f)
   fun <T> press(): SpringSpec<T> = spring(dampingRatio = 0.70f, stiffness = 700f)

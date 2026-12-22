@@ -18,11 +18,11 @@ data class SimpleGoAccentColors(val main: Color, val top: Color, val low: Color,
  */
 object SimpleGoAccent {
   val Gold = SimpleGoAccentColors(
-    main = Color(0xFFD4AF37),
-    top = Color(0xFFEACB6B),
-    low = Color(0xFFB8952A),
-    surface = Color(0xFF2A2416),
-    glyph = Color(0xFFFFF3C4),
+    main = SimpleGo.Gold,
+    top = SimpleGo.GoldTop,
+    low = SimpleGo.GoldLow,
+    surface = SimpleGo.DiscTop,
+    glyph = SimpleGo.Glint,
   )
 
   /** The accent of the open profile. */
