@@ -3292,4 +3292,5 @@
   <string name="sx_spaces_current">Aktuell</string>
   <string name="sx_home_members">%d Mitglieder</string>
   <string name="sx_home_app_menu">App-Menü</string>
+  <string name="sx_home_member_one">1 Mitglied</string>
 </resources>

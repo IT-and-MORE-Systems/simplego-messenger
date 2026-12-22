@@ -268,5 +268,9 @@ fun SimpleGoSpacesPage(entrance: Boolean, u: Dp, openEverything: () -> Unit) {
 /** The number after the name of a group. */
 fun simpleGoMemberCount(g: GroupInfo): String? {
   val n = g.groupSummary.currentMembers
-  return if (n > 0) String.format(generalGetString(MR.strings.sx_home_members), n) else null
+  return when {
+    n <= 0 -> null
+    n == 1L -> generalGetString(MR.strings.sx_home_member_one)
+    else -> String.format(generalGetString(MR.strings.sx_home_members), n)
+  }
 }
