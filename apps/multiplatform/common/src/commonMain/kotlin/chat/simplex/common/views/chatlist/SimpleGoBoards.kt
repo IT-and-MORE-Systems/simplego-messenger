@@ -50,6 +50,7 @@ import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.UserProfileView
 import chat.simplex.res.*
+import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -69,7 +70,7 @@ private val TitleStyle = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBo
 
 /**
  * The menu board (Main.dc.html, Menue.dc.html): the profile header (88 dp avatar with a 3 dp gold
- * ring, the name, "Ihr Profil ›" in gold), six tiles in 3 x 2 (124 dp, radius 22, the surface
+ * ring, the name, "Dein Profil ›" in gold), six tiles in 3 x 2 (124 dp, radius 22, the surface
  * colour, a 52 dp Leuchtring) and the gesture hint. The tiles come in row by row, in each row the
  * middle tile first and then both outer tiles together (100, 180, 260, 340 ms, spring "item").
  */
@@ -139,13 +140,24 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
         }
       }
     }
-    val doubleTap = SgDock.slots().doubleTap()?.label?.let { stringResource(it) }
     Text(
-      if (doubleTap == null) stringResource(MR.strings.sx_menu_hint) else String.format(stringResource(MR.strings.sx_menu_hint_double), doubleTap),
+      simpleGoGestures(MR.strings.sx_menu_hint, MR.strings.sx_menu_hint_double),
       Modifier.simpleGoFadeIn(shown, 300, 300),
       style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 1.5f, align = TextAlign.Center)
     )
   }
+}
+
+/**
+ * What GO does, as [text], or as [withDoubleTap] while a function is assigned to the double tap. To the sides it
+ * says what GO itself says while it opens.
+ */
+@Composable
+internal fun simpleGoGestures(text: StringResource, withDoubleTap: StringResource): String {
+  val scan = stringResource(MR.strings.sx_go_scan)
+  val link = stringResource(MR.strings.sx_go_link)
+  val doubleTap = SgDock.slots().doubleTap()?.label?.let { stringResource(it) }
+  return if (doubleTap == null) String.format(stringResource(text), scan, link) else String.format(stringResource(withDoubleTap), scan, link, doubleTap)
 }
 
 @Composable

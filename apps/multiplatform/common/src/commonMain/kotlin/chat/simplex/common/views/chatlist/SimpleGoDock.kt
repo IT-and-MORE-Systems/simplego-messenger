@@ -239,8 +239,7 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
       delay(900)
       glint.animateTo(1f, tween(2400, easing = LinearEasing))
     }
-    val doubleTapName = SgDock.slots().doubleTap()?.label?.let { stringResource(it) }
-    val description = if (doubleTapName == null) stringResource(MR.strings.sx_go_description) else String.format(stringResource(MR.strings.sx_go_description_double), doubleTapName)
+    val description = simpleGoGestures(MR.strings.sx_go_description, MR.strings.sx_go_description_double)
     val scanLabel = stringResource(MR.strings.sx_go_scan)
     val linkLabel = stringResource(MR.strings.sx_go_link)
     val closeLabel = stringResource(MR.strings.sx_menu_close)

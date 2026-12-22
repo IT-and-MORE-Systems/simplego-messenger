@@ -2784,20 +2784,20 @@
     <string name="sx_vault">Tresor</string>
     <string name="sx_vault_preview">Ihre Dateien und Notizen, nur auf diesem Gerät</string>
     <!-- SimpleGo: GO-Knopf -->
-    <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Halten: Sicherheitszentrale.</string>
-    <string name="sx_go_description_double">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Doppeltippen: %s. Halten: Sicherheitszentrale.</string>
+    <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: %1$s. Nach links: %2$s. Halten: Sicherheitszentrale.</string>
+    <string name="sx_go_description_double">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: %1$s. Nach links: %2$s. Doppeltippen: %3$s. Halten: Sicherheitszentrale.</string>
     <string name="sx_go_scan">Scannen</string>
     <string name="sx_go_link">Einladen</string>
     <!-- SimpleGo: Menü -->
-    <string name="sx_start_profile">Ihr Profil</string>
+    <string name="sx_start_profile">Dein Profil</string>
     <string name="sx_start_one_time_link">Einmal-Link</string>
     <string name="sx_start_scan">Scannen</string>
     <string name="sx_start_address">Adresse</string>
     <string name="sx_start_archive">Archiv</string>
     <string name="sx_start_lists">Listen</string>
     <string name="sx_start_settings">Einstellungen</string>
-    <string name="sx_menu_hint">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nHalten: Sicherheitszentrale</string>
-    <string name="sx_menu_hint_double">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nDoppeltippen: %s · Halten: Sicherheitszentrale</string>
+    <string name="sx_menu_hint">Nach unten wischen: Suche\nRechts: %1$s · Links: %2$s\nHalten: Sicherheitszentrale</string>
+    <string name="sx_menu_hint_double">Nach unten wischen: Suche\nRechts: %1$s · Links: %2$s\nDoppeltippen: %3$s\nHalten: Sicherheitszentrale</string>
     <string name="sx_security_title">Sicherheitszentrale</string>
     <!-- SimpleGo: Suche, Scanner, Einmal-Link -->
     <string name="sx_search_title">Suche</string>
@@ -3238,7 +3238,7 @@
   <string name="sx_home_groups">Gruppen</string>
   <string name="sx_home_apps">Apps</string>
   <string name="sx_home_spaces">Spaces</string>
-  <string name="sx_home_tor">Verbunden über Tor</string>
+  <string name="sx_home_tor">Über Tor verbunden</string>
   <string name="sx_home_e2ee">E2EE quantensicher</string>
   <string name="sx_home_open_sections">Bereiche öffnen</string>
   <string name="sx_home_close_sections">Bereiche schließen</string>
