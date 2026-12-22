@@ -17,6 +17,7 @@ import chat.simplex.common.platform.showStartChatAfterRestartAlert
 import chat.simplex.common.simplego.SimpleGoProfileRoot
 import chat.simplex.common.simplego.SimpleGoRootStorage
 import chat.simplex.common.simplego.apps.SgApps
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.DatabaseUtils
 import chat.simplex.common.views.helpers.MigrationConfirmation
@@ -140,6 +141,7 @@ object Roots {
     // Upstream's delete of the database (settings, self-destruct, import) removes only the root in use, its Vault closed first
     SimpleGoRootStorage.deleteOpenRoot = {
       Vault.close()
+      SgFavourites.forget()
       layout.deleteDatabase(current)
     }
   }
@@ -289,6 +291,8 @@ object Roots {
     } catch (e: Throwable) {
       LockLog.i("roots: notifications not cancelled: ${e.javaClass.simpleName}")
     }
+    // The favourites of the root that opens wait for its own conversations (B35c)
+    SgFavourites.chatsGone()
     chatModel.chatDbStatus.value = null
     chatModel.chatDbEncrypted.value = null
     chatModel.localUserCreated.value = null

@@ -1,6 +1,7 @@
 package chat.simplex.app.unlock
 
 import chat.simplex.app.vault.VaultStore
+import chat.simplex.common.simplego.favourites.FavouritesCode
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -84,6 +85,7 @@ data class RootState(
  * - `N_settings.bin`: the sealed [RootState],
  * - `N_typing.bin`: the sealed Recent emojis of the own keyboard (B33), a fixed size whatever it holds,
  * - `N_dock.bin`: the sealed assignment of the Dock (B34), a fixed size whatever it holds,
+ * - `N_favourites.bin`: the sealed favourites bar (B35c), a fixed size whatever it holds,
  * - `N/app_files`, `N/temp_files`: the core's files directories,
  * - `N/vault`: the root's Vault ([VaultStore]), the same shape in every root, used or unused.
  *
@@ -109,6 +111,9 @@ class ProfileRoots(
   /** The root's sealed Dock assignment (B34). */
   fun dockFile(index: Int): File = File(dataDir, NAMES[index] + DOCK_SUFFIX)
 
+  /** The root's sealed favourites bar (B35c). */
+  fun favouritesFile(index: Int): File = File(dataDir, NAMES[index] + FAVOURITES_SUFFIX)
+
   fun directories(index: Int): List<File> = DIRS.map { File(File(dataDir, NAMES[index]), it) }
 
   /** The root's Vault folder (B29). */
@@ -124,7 +129,8 @@ class ProfileRoots(
   fun allFiles(index: Int): List<File> =
     databaseFiles(index).flatMap { db -> listOf(db) + SIDE_SUFFIXES.map { File(db.path + it) } } + recordFile(index) +
       File(recordFile(index).path + ".tmp") + typingFile(index) + File(typingFile(index).path + ".tmp") +
-      dockFile(index) + File(dockFile(index).path + ".tmp")
+      dockFile(index) + File(dockFile(index).path + ".tmp") +
+      favouritesFile(index) + File(favouritesFile(index).path + ".tmp")
 
   /** The database set, the record and the directories exist. */
   fun isComplete(index: Int): Boolean =
@@ -148,6 +154,7 @@ class ProfileRoots(
     if (!f.isFile || f.length() != RECORD_BYTES.toLong()) writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
     randomTypingIfMissing(index)
     randomDockIfMissing(index)
+    randomFavouritesIfMissing(index)
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -169,6 +176,7 @@ class ProfileRoots(
     writeRaw(index, ByteArray(RECORD_BYTES).also { random.nextBytes(it) })
     writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
     writeRawTo(dockFile(index), ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
+    writeRawTo(favouritesFile(index), ByteArray(FAVOURITES_BYTES).also { random.nextBytes(it) })
     ensureDirectories(index)
     return ok && isComplete(index)
   }
@@ -183,6 +191,7 @@ class ProfileRoots(
     writeState(index, key, RootState())
     writeRecent(index, key, emptyList())
     writeDock(index, key, null)
+    writeFavourites(index, key, null)
     ensureDirectories(index)
     return isComplete(index)
   }
@@ -200,8 +209,8 @@ class ProfileRoots(
    * Upstream's delete of the database, for root [index] (the root in use, its store closed): the
    * database files with their journals and backups go and the root's directories are emptied. The
    * Vault goes with the profile (its key came from the deleted database's key) and an empty shape takes
-   * its place, and so do the Recent emojis and the Dock assignment (random bytes until the next database
-   * writes its own). The
+   * its place, and so do the Recent emojis, the Dock assignment and the favourites bar (random bytes until
+   * the next database writes its own). The
    * root's record (the lock's state of the root, which follows the key of the next database) and every
    * file of the other root and of upstream's shared directories stay.
    */
@@ -215,6 +224,7 @@ class ProfileRoots(
     VaultStore.ensureShape(vaultDir(index), random)
     writeRawTo(typingFile(index), ByteArray(TYPING_BYTES).also { random.nextBytes(it) })
     writeRawTo(dockFile(index), ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
+    writeRawTo(favouritesFile(index), ByteArray(FAVOURITES_BYTES).also { random.nextBytes(it) })
   }
 
   /** The state of the root, or null if [key] does not open its record. */
@@ -353,6 +363,35 @@ class ProfileRoots(
     if (!f.isFile || f.length() != DOCK_BYTES.toLong() || RootRecordCipher.open(key, f.readBytes(), DOCK_INFO) == null) writeDock(index, key, null)
   }
 
+  /**
+   * The content of the favourites bar of the open root [index] (B35c, [FavouritesCode]), or null if [key] does
+   * not open the file (none yet, or random bytes). The caller clears it.
+   */
+  fun readFavourites(index: Int, key: String): ByteArray? {
+    val f = favouritesFile(index)
+    if (!f.isFile || f.length() != FAVOURITES_BYTES.toLong()) return null
+    return RootRecordCipher.open(key, f.readBytes(), FAVOURITES_INFO)
+  }
+
+  /** Stores [content] (null: none yet, zeros) for the open root [index]; it always has the full size. */
+  fun writeFavourites(index: Int, key: String, content: ByteArray?) {
+    val plain = content ?: ByteArray(FavouritesCode.BYTES)
+    require(plain.size == FavouritesCode.BYTES)
+    val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
+    writeRawTo(favouritesFile(index), RootRecordCipher.seal(key, nonce, plain, FAVOURITES_INFO))
+  }
+
+  /** The open root [index] gets a file of its own for the bar if it has none that its key opens. */
+  fun ensureFavourites(index: Int, key: String) = synchronized(this) {
+    val content = readFavourites(index, key)
+    if (content == null) writeFavourites(index, key, null) else content.fill(0)
+  }
+
+  fun randomFavouritesIfMissing(index: Int) {
+    val f = favouritesFile(index)
+    if (!f.isFile || f.length() != FAVOURITES_BYTES.toLong()) writeRawTo(f, ByteArray(FAVOURITES_BYTES).also { random.nextBytes(it) })
+  }
+
   private fun randomDockIfMissing(index: Int) {
     val f = dockFile(index)
     if (!f.isFile || f.length() != DOCK_BYTES.toLong()) writeRawTo(f, ByteArray(DOCK_BYTES).also { random.nextBytes(it) })
@@ -412,13 +451,17 @@ class ProfileRoots(
     const val DOCK_PLAIN_BYTES = 1024
     const val DOCK_BYTES = RootRecordCipher.NONCE_BYTES + DOCK_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
     private val DOCK_INFO = "simplego-root-dock-v1".toByteArray(Charsets.US_ASCII)
+
+    const val FAVOURITES_SUFFIX = "_favourites.bin"
+    const val FAVOURITES_BYTES = RootRecordCipher.NONCE_BYTES + FavouritesCode.BYTES + RootRecordCipher.TAG_BYTES
+    private val FAVOURITES_INFO = "simplego-root-favourites-v1".toByteArray(Charsets.US_ASCII)
   }
 }
 
 /**
  * AES-256-GCM of a root's record under HKDF-SHA256(database key, info "simplego-root-record-v1"); the
- * Recent emojis (B33) the same way with the info "simplego-root-typing-v1" and the Dock assignment (B34)
- * with "simplego-root-dock-v1", so the keys differ.
+ * Recent emojis (B33) the same way with the info "simplego-root-typing-v1", the Dock assignment (B34)
+ * with "simplego-root-dock-v1" and the favourites bar (B35c) with "simplego-root-favourites-v1", so the keys differ.
  */
 object RootRecordCipher {
   const val NONCE_BYTES = 12
@@ -495,6 +538,7 @@ class RootMaintenance(private val layout: ProfileRoots, private val slots: KeySl
     val state = layout.stateOrDefault(root, key)
     layout.ensureTyping(root, key)
     layout.ensureDock(root, key)
+    layout.ensureFavourites(root, key)
     if (!state.eraseOther) {
       layout.ensurePresent(other)
       return Outcome.OTHER_PRESENT

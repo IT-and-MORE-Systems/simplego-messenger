@@ -32,6 +32,7 @@ import chat.simplex.app.unlock.ConnectionStatusSetting
 import chat.simplex.app.unlock.LockKind
 import chat.simplex.app.unlock.StandbyHints
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
 import chat.simplex.app.unlock.Unlock
@@ -327,8 +328,14 @@ class SimplexApp: Application(), LifecycleEventObserver {
     chat.simplex.common.simplego.apps.SgApps.switchedOff = {
       chatModel.chats.value.filter { c -> chat.simplex.common.views.remote.appBehindIsOff(c.chatInfo) }.forEach { c -> ntfManager.cancelNotificationsForChat(c.id) }
     }
+    chat.simplex.common.simplego.apps.SgApps.removed = { SgFavourites.appRemoved(it) }
     chat.simplex.common.simplego.apps.SgApps.storage = { apps().storage(it) }
     chat.simplex.common.simplego.apps.SgApps.enabled = true
+    // SimpleGo (B35c): the favourites bar of the open root, in its sealed file; read when the messenger is unlocked
+    val favourites = { chat.simplex.app.unlock.FavouritesSettings(Roots.layout, openRoot) }
+    SgFavourites.read = { favourites().favourites() }
+    SgFavourites.write = { favourites().set(it) }
+    SgFavourites.enabled = true
     SgDock.appEnabled = { chat.simplex.common.simplego.apps.SgApps.isOn(it) }
     SgDock.registerMute()
     SgDock.registerHints()

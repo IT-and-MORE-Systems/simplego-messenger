@@ -17,6 +17,7 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 | Unlock code | Never stored. The app stores an Argon2id hash of it (64 MiB memory, 3 iterations, parallelism 1, 16 byte random salt, 32 byte hash), and encrypts that record with AES-256-GCM under a non-exportable key of the Android Keystore, in StrongBox where the phone has it, otherwise in the TEE. | `unlock/UnlockCodeHasher.kt`, `unlock/KeystoreRecordCipher.kt`, `unlock/UnlockCodeStore.kt` |
 | Activation code | Stored the same way as the unlock code, in its own file with its own key. | `unlock/Activation.kt` |
 | Vault | A key derived from the database key of the profile seals the index of the Vault with AES-256-GCM; every file has a key of its own, which is only in that index. Received files keep the core's local encryption, with their key moved into the index. | `vault/VaultCrypto.kt`, `vault/VaultStore.kt` |
+| Favourites bar | One file per profile, also for a profile that is not used: AES-256-GCM under a key derived from the database key of that profile, or random bytes. It holds kinds and ids, never a name or a picture. From outside it shows only its size, which is always the same, however many entries or chat profiles there are. | `unlock/ProfileRoots.kt`, `unlock/FavouritesSettings.kt` |
 | Server list | Built into the APK at build time from files outside the repository. The app stores only a hash of the list it applied. | `buildSrc`, `servers/BuiltInServers.kt` |
 
 ---
@@ -70,6 +71,8 @@ An App is switched off or removed per profile; the other profile is not touched 
 | Remove the Vault | The index of the Vault first, with the key of every file, then every file, folder and view, and the old private notes with their attachments, which the Vault shows. Afterwards the folder has the shape of a Vault that was never used. | The attachments in the conversations, the settings of the profile, the Vault of the other profile. |
 
 The removal of the Vault is written into the sealed record of the profile together with the state "removed", and the order to delete stays there until everything is gone. If the app is ended in between, the rest is deleted at the next unlock, before a Vault can open, and the App cannot be switched on earlier. A removed Vault files nothing; switched on again it starts empty.
+
+An App that is removed also takes its entries out of the favourites bar of the profile for good: its own, and those of the groups or of the areas of the Vault. Deactivated, it only hides them.
 
 **What this does not do.** The files are deleted, not overwritten: flash memory gives an app no way to overwrite a place. Until the storage uses the place again, a forensic tool may find encrypted remains. A file that was copied out of a conversation still opens with the key in the database of the profile, as long as that conversation keeps it. The private notes are deleted by the core in its database, as SimpleX Chat clears a conversation.
 

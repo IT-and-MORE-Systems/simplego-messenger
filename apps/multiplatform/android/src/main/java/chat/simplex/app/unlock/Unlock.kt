@@ -40,6 +40,7 @@ import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.ModalManager
 import chat.simplex.common.simplego.dock.DockAssignment
 import chat.simplex.common.simplego.dock.QuickFunctions
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.simplego.text.SgTextStep
 import com.android.calculator2.Calculator
 import com.android.calculator2.FormulaHook
@@ -339,6 +340,8 @@ object Unlock {
     SetupCommit.completeIfCommitted(activity.applicationContext)
     if (!completeKeys(activity.applicationContext)) return
     UnlockState.unlock()
+    // The favourites bar of the open root, before its list is drawn (B35c)
+    SgFavourites.load()
     // The calculator's hint and its count go when the messenger is opened (B34)
     StandbyHints.unlocked()
     // Right after the unlock the history is cleared, so the unlock calculation never stays in it (B29)
@@ -397,6 +400,7 @@ object Unlock {
     val oldKey = store.sessionKey()
     val root = Roots.current
     val state = oldKey?.let { Roots.layout.readState(root, it) }
+    val favourites = oldKey?.let { Roots.layout.readFavourites(root, it) }
     store.databaseKeyChanged(newKey)
     // The Vault's index follows the new key (its key is derived from the database key)
     Vault.databaseKeyChanged(newKey)
@@ -405,6 +409,15 @@ object Unlock {
         Roots.layout.writeState(root, newKey, state)
       } catch (e: Exception) {
         LockLog.i("roots: the record could not follow the new key: ${e.javaClass.simpleName}")
+      }
+    }
+    if (favourites != null) {
+      try {
+        Roots.layout.writeFavourites(root, newKey, favourites)
+      } catch (e: Exception) {
+        LockLog.i("roots: the bar could not follow the new key: ${e.javaClass.simpleName}")
+      } finally {
+        favourites.fill(0)
       }
     }
     val flags = HardLock.flags(appContext)
