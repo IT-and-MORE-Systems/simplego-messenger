@@ -63,7 +63,6 @@ import chat.simplex.common.simplego.text.sgExactTextStyle
 import chat.simplex.common.simplego.ui.SgMenuClose
 import chat.simplex.common.simplego.ui.SgMenuValues
 import chat.simplex.common.simplego.ui.SgMenus
-import chat.simplex.common.simplego.ui.SgSkyView
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -108,7 +107,7 @@ fun Modifier.simpleGoDockClip(u: Dp): Modifier = drawWithContent {
 
 /**
  * SimpleGo: the solid dock with the round GO button (template release 1, sections 2, 3 and 11). Sizes in u
- * ([simpleGoDockUnit]). The dock is 92 u high from the screen's bottom edge, the starry sky with a straight
+ * ([simpleGoDockUnit]). The dock is 92 u high from the screen's bottom edge, a plain ground with a straight
  * 1 u hairline on top; nothing scrolls behind it. GO is a 66 u circle in the Dock's exact vertical centre, 13 u
  * below its top and 13 u above the screen's edge, with the static chevrons on both sides on the same centre
  * line, a gold glint that runs once around the rim when the screen appears, and a gold shockwave when a drag
@@ -119,12 +118,10 @@ fun Modifier.simpleGoDockClip(u: Dp): Modifier = drawWithContent {
  * B34: with the Dock's side handles (Phone handover 16): while a side opens, GO and the chevrons move
  * with the parallax and fade, and GO does nothing. The handles show with the chevrons (no board open).
  *
- * [onScreen] false (something covers the Dock) stops the sky: it draws nothing new until it is back.
- *
  * B35b: while a menu is open above the Dock ([upperMenuOpen]) GO is a small red X, and all it does is close it.
  */
 @Composable
-fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOpen: Boolean, bottomInset: Dp, onScreen: Boolean, onAction: (GoAction) -> Unit) {
+fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOpen: Boolean, bottomInset: Dp, onAction: (GoAction) -> Unit) {
   val density = LocalDensity.current
   val u = simpleGoDockUnit()
   val goSize = u * DockValues.GO_SIZE
@@ -168,19 +165,17 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
     if (action != GoAction.NONE) currentOnAction(action)
   }
 
-  // The dock: the starry sky under the hairline
+  // The dock: its plain ground under the hairline. The starry sky (SgSkyView) is not drawn: it becomes an option (B37)
   Box(
     Modifier
       .align(Alignment.BottomCenter)
       .fillMaxWidth()
       .height(dockHeight + bottomInset)
-      .drawWithContent {
-        drawContent()
+      .drawBehind {
+        drawRect(SimpleGo.SkyGround)
         drawRect(SimpleGo.Hairline, size = Size(size.width, u.toPx()))
       }
-  ) {
-    SgSkyView(u, running = onScreen, Modifier.matchParentSize())
-  }
+  )
 
   // GO's layer: the shockwave, the chevrons and GO with all its effects, drawn only inside the Dock
   Box(

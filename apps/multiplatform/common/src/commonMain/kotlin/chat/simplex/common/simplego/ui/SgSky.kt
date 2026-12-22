@@ -35,7 +35,8 @@ class SgSkyMeteor(val x: Float, val y: Float, val period: Float, val offset: Flo
  * The starry sky (template release 1, section 2, the Phone's canvas "MainSky"): few small stars with a slow
  * twinkle and drift, and in a large area a rare shooting star. The field is the preview's own: the same
  * generator with the same seed draws the same stars in an area of the same size. Everything in u and
- * seconds; [SgSkyView] draws it.
+ * seconds; [SgSkyView] draws it. Since B35c nothing in the messenger shows it: the grounds are plain until the
+ * page Backgrounds makes it an option (B37).
  */
 object SgSky {
   const val STARS = 32f

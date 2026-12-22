@@ -158,7 +158,7 @@ class WayThroughTheAppRenderTest {
       SgText.step.value = step
       val centres = mutableListOf<Float>()
       scene(600, {
-        SimpleGoDock(boardOpen = false, showChevrons = true, upperMenuOpen = false, bottomInset = 0.dp, onScreen = true) {}
+        SimpleGoDock(boardOpen = false, showChevrons = true, upperMenuOpen = false, bottomInset = 0.dp) {}
       }) { _, frames ->
         val image = frames(120)
         save("dock-$step", image)
@@ -176,7 +176,7 @@ class WayThroughTheAppRenderTest {
   fun theMenuStandsOnTheDockAndTheXClosesIt() {
     scene(1800, {
       SgMenuLayer(Modifier.fillMaxSize().padding(bottom = SIMPLEGO_DOCK_HEIGHT), u)
-      SimpleGoDock(boardOpen = false, showChevrons = SgMenus.open.value == null, upperMenuOpen = SgMenus.open.value != null, bottomInset = 0.dp, onScreen = true) {}
+      SimpleGoDock(boardOpen = false, showChevrons = SgMenus.open.value == null, upperMenuOpen = SgMenus.open.value != null, bottomInset = 0.dp) {}
     }) { scene, frames ->
       frames(60)
       SgMenus.show(SgMenu({ "Vault" }) { listOf(entry("Settings"), entry("Info"), entry("Remove", danger = true)) })

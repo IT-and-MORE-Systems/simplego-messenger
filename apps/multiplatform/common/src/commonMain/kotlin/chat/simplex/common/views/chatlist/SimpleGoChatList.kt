@@ -246,8 +246,6 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       showChevrons = board.value == GoBoard.NONE && SgMenus.open.value == null,
       upperMenuOpen = SgMenus.open.value != null,
       bottomInset = bottomInset,
-      // An open conversation or an upstream screen covers the Dock
-      onScreen = !conversationOpen && ModalManager.start.modalCount.value == 0,
     ) { action ->
       when (action) {
         // GO leads home: the row and every page close first; the Groups have the menu too
