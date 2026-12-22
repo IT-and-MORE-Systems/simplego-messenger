@@ -40,6 +40,13 @@ interface RootDatabases {
  *   written before B33 vibrates).
  * - [muted]: Mute is on for this root (B34): the core does not connect to a relay until it is switched off
  *   (off by default, so a record written before B34 is not muted).
+ * - [groupsApp], [vaultApp]: what the user chose for the App (B35): [APP_ACTIVE], [APP_OFF] or [APP_REMOVED]
+ *   (active by default, so a record written before B35 has both Apps in use).
+ * - [textStep]: the text size the user chose (B35b, a code of `SgTextStep`), 0 while none was chosen: the
+ *   messenger then follows Android's font size.
+ * - [vaultWipe]: the Vault was removed and its files are to be deleted (B35b): set in the same write that
+ *   removes the App, cleared when nothing is left, so that an interruption is finished at the next opening.
+ * - [appOrder]: the order of the Apps page (B35b), the codes of `SgApps`, empty for the built-in order.
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -53,7 +60,18 @@ data class RootState(
   val saveNoAsk: Boolean = false,
   val typingHapticsOff: Boolean = false,
   val muted: Boolean = false,
-)
+  val groupsApp: Int = APP_ACTIVE,
+  val vaultApp: Int = APP_ACTIVE,
+  val textStep: Int = 0,
+  val vaultWipe: Boolean = false,
+  val appOrder: List<Int> = emptyList(),
+) {
+  companion object {
+    const val APP_ACTIVE = 0
+    const val APP_OFF = 1
+    const val APP_REMOVED = 2
+  }
+}
 
 /**
  * The two storage roots of the messenger in the app's data directory. Root X is what slot X opens.
@@ -203,7 +221,9 @@ class ProfileRoots(
     val plain = RootRecordCipher.open(key, f.readBytes()) ?: return null
     try {
       if (plain[0] != RECORD_VERSION) return null
-      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1, plain[11].toInt() == 1)
+      return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1, plain[11].toInt() == 1, plain[12].toInt(), plain[13].toInt(),
+        textStep = plain[14].toInt(), vaultWipe = plain[15].toInt() == 1,
+        appOrder = plain.slice(ORDER_AT until ORDER_AT + ORDER_BYTES).map { it.toInt() }.takeWhile { it != 0 })
     } finally {
       plain.fill(0)
     }
@@ -223,6 +243,11 @@ class ProfileRoots(
     plain[9] = if (state.saveNoAsk) 1 else 0
     plain[10] = if (state.typingHapticsOff) 1 else 0
     plain[11] = if (state.muted) 1 else 0
+    plain[12] = state.groupsApp.toByte()
+    plain[13] = state.vaultApp.toByte()
+    plain[14] = state.textStep.toByte()
+    plain[15] = if (state.vaultWipe) 1 else 0
+    state.appOrder.take(ORDER_BYTES).forEachIndexed { i, code -> plain[ORDER_AT + i] = code.toByte() }
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
@@ -363,6 +388,9 @@ class ProfileRoots(
 
     private const val RECORD_VERSION: Byte = 1
     const val RECORD_PLAIN_BYTES = 32
+    /** The order of the Apps in the record: one byte per App, zeros at the end. */
+    private const val ORDER_AT = 16
+    private const val ORDER_BYTES = 12
     const val RECORD_BYTES = RootRecordCipher.NONCE_BYTES + RECORD_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
 
     const val TYPING_SUFFIX = "_typing.bin"

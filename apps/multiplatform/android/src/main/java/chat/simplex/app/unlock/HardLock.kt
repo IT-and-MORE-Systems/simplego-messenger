@@ -218,6 +218,7 @@ object HardLock {
         if (chatModel.chatRunning.value == true) runBlocking { controller.apiStopChat() }
         val ctrl = controller.getChatCtrl()
         if (ctrl != null && ctrl != -1L) chatCloseStore(ctrl)
+        chat.simplex.common.simplego.apps.SgApps.reset()
         true
       } catch (e: Throwable) {
         LockLog.i("hard lock: stopping the core failed: ${e.javaClass.simpleName}")

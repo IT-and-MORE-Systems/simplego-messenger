@@ -16,6 +16,7 @@ import chat.simplex.common.platform.initChatController
 import chat.simplex.common.platform.showStartChatAfterRestartAlert
 import chat.simplex.common.simplego.SimpleGoProfileRoot
 import chat.simplex.common.simplego.SimpleGoRootStorage
+import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.DatabaseUtils
 import chat.simplex.common.views.helpers.MigrationConfirmation
@@ -167,10 +168,12 @@ object Roots {
       }
       val first = CopyTag.read(appContext) ?: 0
       select(first)
+      loadApps(first, key)
       initChatController(useKey = key, startChat = startChat)
       if (chatModel.chatDbStatus.value is DBMigrationResult.ErrorNotADatabase && layout.hasDatabase(1 - first)) {
         LockLog.i("roots: the copy did not open the first root tried, trying the other")
         select(1 - first)
+        loadApps(1 - first, key)
         initChatController(useKey = key, startChat = startChat)
         if (chatModel.chatDbStatus.value == DBMigrationResult.OK) CopyTag.write(appContext, current)
       }
@@ -183,6 +186,16 @@ object Roots {
           LockLog.i("roots: the hint was not read: ${e.javaClass.simpleName}")
         }
       }
+    }
+  }
+
+  /** B35b: which Apps are on in [root], known before its core starts: an App that is off announces nothing. */
+  private fun loadApps(root: Int, key: String) {
+    try {
+      SgApps.load(AppSettings.recordOf(layout, root, key))
+    } catch (e: Exception) {
+      SgApps.reset()
+      LockLog.i("roots: the Apps were not read: ${e.javaClass.simpleName}")
     }
   }
 
@@ -226,6 +239,7 @@ object Roots {
         withLongRunningApi {
           withContext(Dispatchers.IO) { stopCoreAndCloseStore() }
           select(root)
+          loadApps(root, key)
           initChatController(useKey = key)
           if (equalsAt != 0L) LockLog.i("unlock: the core is ready ${SystemClock.elapsedRealtime() - equalsAt} ms after =")
           if (chatModel.chatDbStatus.value == DBMigrationResult.OK) afterOpen(root, key)
@@ -260,6 +274,7 @@ object Roots {
     val ctrl = controller.getChatCtrl()
     if (ctrl != null && ctrl != -1L) chatCloseStore(ctrl)
     controller.setChatCtrl(null)
+    SgApps.reset()
     true
   } catch (e: Throwable) {
     LockLog.i("roots: stopping the core failed: ${e.javaClass.simpleName}")

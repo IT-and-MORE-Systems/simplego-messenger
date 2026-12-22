@@ -40,6 +40,7 @@ import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.ModalManager
 import chat.simplex.common.simplego.dock.DockAssignment
 import chat.simplex.common.simplego.dock.QuickFunctions
+import chat.simplex.common.simplego.text.SgTextStep
 import com.android.calculator2.Calculator
 import com.android.calculator2.FormulaHook
 import java.io.File
@@ -211,6 +212,27 @@ object Unlock {
     }
     // After an erase of the messenger the process ends as soon as the app is no longer in front
     MessengerErase.onBackground()
+  }
+
+  /** The open root with its key, or null while locked. */
+  fun openRoot(): OpenRoot? {
+    if (!UnlockState.isUnlocked || !::store.isInitialized) return null
+    val root = store.sessionRoot()
+    val key = store.sessionKey()
+    return if (root != null && key != null) OpenRoot(root, key) else null
+  }
+
+  /** The text size chosen in the open root (B35b), or null if there is none. */
+  fun chosenTextStep(): SgTextStep? = try {
+    TextStepSetting(Roots.layout, ::openRoot).chosen()
+  } catch (e: Exception) {
+    LockLog.i("unlock: the text size was not read: ${e.javaClass.simpleName}")
+    null
+  }
+
+  /** Draws the messenger again after its text size changed: the activity takes the size over when it is created. */
+  fun redrawMessenger() {
+    main.post { messengerActivities.toList().forEach { if (!it.isFinishing) it.recreate() } }
   }
 
   /** The open root's Dock assignment and Mute, or null without a session. */
