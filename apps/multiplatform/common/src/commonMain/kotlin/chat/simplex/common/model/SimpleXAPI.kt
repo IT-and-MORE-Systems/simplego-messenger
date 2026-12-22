@@ -28,6 +28,7 @@ import dev.icerock.moko.resources.compose.painterResource
 import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.SimpleGoCoreEvents
 import chat.simplex.common.simplego.SimpleGoFeatures
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.item.showQuotedItemDoesNotExistAlert
@@ -1012,7 +1013,11 @@ object ChatController {
 
   suspend fun apiDeleteUser(u: User, delSMPQueues: Boolean, viewPwd: String?) {
     val r = sendCmd(u.remoteHostId, CC.ApiDeleteUser(u.userId, delSMPQueues, viewPwd))
-    if (r.result is CR.CmdOk) return
+    if (r.result is CR.CmdOk) {
+      // SimpleGo (B35c): the chat profile's part of the favourites goes along
+      if (u.remoteHostId == null) withContext(Dispatchers.Main) { SgFavourites.userDeleted(u.userId) }
+      return
+    }
     Log.d(TAG, "apiDeleteUser: ${r.responseType} ${r.details}")
     throw Exception("failed to delete the user ${r.responseType} ${r.details}")
   }

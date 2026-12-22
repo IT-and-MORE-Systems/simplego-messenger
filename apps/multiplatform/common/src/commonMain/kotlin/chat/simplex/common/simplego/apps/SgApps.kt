@@ -92,6 +92,10 @@ object SgApps {
   @Volatile
   var switchedOff: (String) -> Unit = { }
 
+  /** The App with this id was removed, stored: what led to it goes for good. Called on the main thread. */
+  @Volatile
+  var removed: (String) -> Unit = { }
+
   /** The bytes an App keeps on this phone, or null if they cannot be told apart. Called off the main thread. */
   @Volatile
   var storage: (String) -> Long? = { null }
@@ -114,6 +118,9 @@ object SgApps {
   }
 
   fun isOn(id: String): Boolean = state(id).on
+
+  /** The open root's record is here: [isOn] is what the user chose. */
+  val known: Boolean get() = record.value != null
 
   /** The App is on and the open root says so: for what must not happen while nothing is known yet. */
   fun isKnownOn(id: String): Boolean = enabled && record.value != null && isOn(id)
@@ -173,7 +180,10 @@ object SgApps {
         // The switch shows what is in force
         Log.e(TAG, "SgApps: the state could not be stored")
         record.value = record.value?.copy(states = before.states, removing = before.removing)
-      } else if (!state.on) switchedOff(id)
+      } else if (!state.on) {
+        switchedOff(id)
+        if (state == SgAppState.ABSENT) removed(id)
+      }
     }
   }
 

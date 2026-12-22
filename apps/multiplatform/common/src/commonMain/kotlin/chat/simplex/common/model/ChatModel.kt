@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextDecoration
 import chat.simplex.common.model.MsgFilter.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.*
@@ -447,6 +448,8 @@ object ChatModel {
           newCInfo = newCInfo.copy(groupInfo = newCInfo.groupInfo, groupChatScope = null)
         }
         chats[i] = chats[i].copy(chatInfo = newCInfo)
+        // SimpleGo (B35c): a conversation that was deleted while its contact stays leaves the favourites bar
+        if (newCInfo.chatDeleted) SgFavourites.chatRemoved(newCInfo.id)
       }
     }
 
@@ -497,6 +500,8 @@ object ChatModel {
       if (cId != null && getChat(cId) == null) {
         chatId.value = null
       }
+      // SimpleGo (B35c): the favourites bar knows its conversations from here on
+      SgFavourites.chatsLoaded()
     }
 
     suspend fun replaceChat(rhId: Long?, id: String, chat: Chat) {
@@ -918,6 +923,8 @@ object ChatModel {
     }
 
     fun removeChat(rhId: Long?, id: String) {
+      // SimpleGo (B35c): its entry in the favourites bar goes along
+      SgFavourites.chatRemoved(id)
       var groupId: Long? = null
       val i = getChatIndex(rhId, id)
       if (i != -1) {
