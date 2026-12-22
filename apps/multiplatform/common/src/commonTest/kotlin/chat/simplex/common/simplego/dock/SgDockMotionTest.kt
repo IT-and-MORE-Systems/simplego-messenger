@@ -1,6 +1,7 @@
 package chat.simplex.common.simplego.dock
 
 import androidx.compose.ui.unit.dp
+import chat.simplex.common.views.chatlist.GoHeartbeat
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_BASE
 import chat.simplex.common.views.chatlist.goCentreFromBottom
 import kotlin.math.abs
@@ -82,77 +83,110 @@ class SgDockMotionTest {
   }
 
   @Test
-  fun theDockIsGoWithThePhonesSpacing() {
+  fun theDockIsTheReleasesDock() {
+    // Template release 1, section 3, in u: Dock 92, GO 66 at top 13, handles 68 x 44 (42 visible) at top 24,
+    // radius 22, the icon 25 from the box's inner edge, tiles 104 x 92 with dividers 14 short of both ends
+    assertEquals(480f, DockValues.SCREEN_UNITS)
+    assertEquals(92f, DockValues.DOCK_HEIGHT)
+    assertEquals(66f, DockValues.GO_SIZE)
+    assertEquals(13f, DockValues.GO_ABOVE)
+    assertEquals(13f, DockValues.GO_BELOW)
+    assertEquals(2.5f, DockValues.GO_RIM)
+    assertEquals(68f, DockValues.HANDLE_BOX)
+    assertEquals(42f, DockValues.HANDLE_VISIBLE)
+    assertEquals(44f, DockValues.HANDLE_HEIGHT)
+    assertEquals(24f, DockValues.HANDLE_TOP)
+    assertEquals(22f, DockValues.HANDLE_RADIUS)
+    assertEquals(25f, DockValues.ICON_REST_RIGHT)
+    assertEquals(43f, DockValues.ICON_REST_LEFT)
+    assertEquals(24f, DockValues.ICON_BOX)
+    assertEquals(92f, DockValues.TILE_HEIGHT)
+    assertEquals(104f, DockValues.tileWidth(DockValues.SCREEN_UNITS))
+    assertEquals(14f, DockValues.TILE_DIVIDER_INSET)
+    assertEquals(50f, DockValues.TILE_RING)
+    assertEquals(64f, DockValues.CLOSE_WIDTH)
+    assertEquals(430f, travel)
+    // The word GO, and GO's glow
+    assertEquals(20f, DockValues.GO_WORD)
+    assertEquals(3f, DockValues.GO_WORD_SPACING)
+    assertEquals(6f, DockValues.GO_WORD_GLOW)
+    assertEquals(0.45f, DockValues.GO_WORD_GLOW_ALPHA)
+    assertEquals(8f, DockValues.GO_GLOW)
+    assertEquals(0.22f, DockValues.GO_GLOW_ALPHA)
   }
 
   @Test
   fun everythingSitsOnTheDocksCentreLine() {
-    // The design system in u (request 183, ui.dock): Dock 104, GO 72 with 16 above and 16 below, the
-    // handles 76 x 52 with their top at 26, icon box 24, tile 104, ring 50, closing surface 64, globe 46, rim 2.5
-    assertEquals(480f, DockValues.SCREEN_UNITS)
-    assertEquals(104f, DockValues.DOCK_HEIGHT)
-    assertEquals(72f, DockValues.GO_SIZE)
-    assertEquals(16f, DockValues.GO_ABOVE)
-    assertEquals(16f, DockValues.GO_BELOW)
-    assertEquals(76f, DockValues.HANDLE_BOX)
-    assertEquals(52f, DockValues.HANDLE_HEIGHT)
-    assertEquals(26f, DockValues.HANDLE_TOP)
-    assertEquals(24f, DockValues.ICON_BOX)
-    assertEquals(104f, DockValues.TILE_HEIGHT)
-    assertEquals(50f, DockValues.TILE_RING)
-    assertEquals(64f, DockValues.CLOSE_WIDTH)
-    assertEquals(46f, DockValues.GLOBE_SIZE)
-    assertEquals(2.5f, DockValues.GO_RIM)
-    assertEquals(430f, travel)
-    assertEquals(104f, DockValues.tileWidth(DockValues.SCREEN_UNITS))
-    // The token glow-go: 0 0 18 at 0.35
-    assertEquals(18f, DockValues.GO_GLOW)
-    assertEquals(0.35f, DockValues.GO_GLOW_ALPHA)
-    // One line: the Dock's exact vertical centre, equal space above and below GO; the handles on it
+    // One line at 46 u: the Dock's exact vertical centre, equal space above and below GO; the handles on it
+    assertEquals(46f, DockValues.GO_LINE)
     assertEquals(DockValues.DOCK_HEIGHT / 2f, DockValues.GO_LINE)
     assertEquals(DockValues.GO_ABOVE, DockValues.GO_BELOW)
     assertEquals(DockValues.GO_LINE, DockValues.HANDLE_TOP + DockValues.HANDLE_HEIGHT / 2f)
     assertEquals(DockValues.HANDLE_TOP, DockValues.DOCK_HEIGHT - DockValues.HANDLE_TOP - DockValues.HANDLE_HEIGHT)
+    // In whole pixels, as the layout places and sizes them, every centre stays within one pixel of the line
+    for (screen in listOf(720, 1080, 1220, 1440)) {
+      val px = screen / DockValues.SCREEN_UNITS
+      fun round(v: Float) = kotlin.math.round(v)
+      val dock = round(DockValues.DOCK_HEIGHT * px)
+      val line = dock - DockValues.GO_LINE * px
+      val go = dock - round(DockValues.GO_BELOW * px) - round(DockValues.GO_SIZE * px) / 2f
+      val handle = round(DockValues.HANDLE_TOP * px) + round(DockValues.HANDLE_HEIGHT * px) / 2f
+      assertTrue(abs(go - line) <= 1f, "GO at $screen px: $go, line $line")
+      assertTrue(abs(handle - line) <= 1f, "handle at $screen px: $handle, line $line")
+    }
+  }
+
+  @Test
+  fun everyGlowOfGoFitsAboveIt() {
+    // A glow is drawn out to 3 sigma, sigma is blur / 2; the Dock's line is 1 u
+    val room = DockValues.GO_ABOVE - 1f
+    assertTrue(3f * DockValues.GO_GLOW / 2f <= room)
+    assertTrue(3f * GoHeartbeat.GLOW_MAX / 2f <= room + 0.001f)
+    // The strongest pulse of the design (26 u) ends exactly there: scaled, not cut
+    assertEquals(GoHeartbeat.GLOW_MAX, 26f * GoHeartbeat.PULSE_SCALE, 0.001f)
   }
 
   @Test
   fun theDockStandsOnTheScreensEdge() {
-    // The Dock reaches into the swipe-up zone; GO's centre is the Dock's centre, 52 u above the screen's edge
+    // The Dock reaches into the swipe-up zone; GO's centre is the Dock's centre, 46 u above the screen's edge
     assertEquals(0.dp, SIMPLEGO_DOCK_BASE)
-    assertEquals(52.dp, goCentreFromBottom(SIMPLEGO_DOCK_BASE, 1.dp))
+    assertEquals(46.dp, goCentreFromBottom(SIMPLEGO_DOCK_BASE, 1.dp))
     assertEquals(DockValues.DOCK_HEIGHT - DockValues.GO_LINE, goCentreFromBottom(SIMPLEGO_DOCK_BASE, 1.dp).value)
-    // At the Pixel 6's 411.43 dp (1 u = 0.857 dp): 44.57 dp
-    assertEquals(52f * 411.43f / 480f, goCentreFromBottom(SIMPLEGO_DOCK_BASE, (411.43f / 480f).dp).value, 0.001f)
+    // At the Pixel 6's 411.43 dp (1 u = 0.857 dp): 39.43 dp
+    assertEquals(46f * 411.43f / 480f, goCentreFromBottom(SIMPLEGO_DOCK_BASE, (411.43f / 480f).dp).value, 0.001f)
   }
 
   @Test
   fun theHandleBecomesTheClosingSurface() {
     val rest = DockHandleShape.at(0f, DockSide.RIGHT)
-    assertEquals(76f, rest.width)
-    assertEquals(26f, rest.top)
-    assertEquals(52f, rest.height)
-    assertEquals(26f, rest.radius)
+    assertEquals(68f, rest.width)
+    assertEquals(24f, rest.top)
+    assertEquals(44f, rest.height)
+    assertEquals(22f, rest.radius)
     assertEquals(1f, rest.pillAlpha)
     assertEquals(0f, rest.closeAlpha)
-    assertEquals(29.7f, rest.iconX, 0.001f)
+    assertEquals(25f, rest.iconX, 0.001f)
     assertEquals(1f, rest.iconAlpha)
     assertEquals(0f, rest.crossAlpha)
-    assertEquals(46.3f, DockHandleShape.at(0f, DockSide.LEFT).iconX, 0.001f)
+    assertEquals(0f, rest.edge)
+    assertEquals(43f, DockHandleShape.at(0f, DockSide.LEFT).iconX, 0.001f)
     // The icon is in the middle of the handle once the whole pill is in view
-    assertEquals(38f, DockHandleShape.at(0.22f, DockSide.RIGHT).iconX, 0.001f)
-    assertEquals(38f, DockHandleShape.at(0.22f, DockSide.LEFT).iconX, 0.001f)
+    assertEquals(34f, DockHandleShape.at(0.22f, DockSide.RIGHT).iconX, 0.001f)
+    assertEquals(34f, DockHandleShape.at(0.22f, DockSide.LEFT).iconX, 0.001f)
     // Before 0.55 nothing of the shape changes
-    assertEquals(76f, DockHandleShape.at(0.55f, DockSide.RIGHT).width)
+    assertEquals(68f, DockHandleShape.at(0.55f, DockSide.RIGHT).width)
     val open = DockHandleShape.at(1f, DockSide.RIGHT)
     assertEquals(64f, open.width)
     assertEquals(0f, open.top)
-    assertEquals(104f, open.height)
+    assertEquals(92f, open.height)
     assertEquals(0f, open.radius)
     assertEquals(0f, open.pillAlpha)
     assertEquals(1f, open.closeAlpha)
     assertEquals(32f, open.iconX, 0.001f)
     assertEquals(0f, open.iconAlpha)
     assertEquals(1f, open.crossAlpha)
+    // Open, the closing surface ends flush with the screen's edge: 480 - 42 - 8 - 430 = 0
+    assertEquals(0f, DockValues.SCREEN_UNITS - DockValues.HANDLE_VISIBLE - open.edge - travel)
     assertEquals(open, DockHandleShape.at(1.08f, DockSide.RIGHT), "the rubber band does not deform it further")
   }
 

@@ -2784,10 +2784,10 @@
     <string name="sx_vault">Tresor</string>
     <string name="sx_vault_preview">Ihre Dateien und Notizen, nur auf diesem Gerät</string>
     <!-- SimpleGo: GO-Knopf -->
-    <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Doppeltippen: sperren. Halten: Sicherheitszentrale.</string>
+    <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Halten: Sicherheitszentrale.</string>
     <string name="sx_go_description_double">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: QR scannen. Nach links: Einmal-Link erzeugen. Doppeltippen: %s. Halten: Sicherheitszentrale.</string>
-    <string name="sx_go_scan">QR scannen</string>
-    <string name="sx_go_link">Link erzeugen</string>
+    <string name="sx_go_scan">Scannen</string>
+    <string name="sx_go_link">Einladen</string>
     <!-- SimpleGo: Menü -->
     <string name="sx_start_profile">Ihr Profil</string>
     <string name="sx_start_one_time_link">Einmal-Link</string>
@@ -2796,7 +2796,7 @@
     <string name="sx_start_archive">Archiv</string>
     <string name="sx_start_lists">Listen</string>
     <string name="sx_start_settings">Einstellungen</string>
-    <string name="sx_menu_hint">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nDoppeltippen: Rechner · Halten: Sicherheitszentrale</string>
+    <string name="sx_menu_hint">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nHalten: Sicherheitszentrale</string>
     <string name="sx_menu_hint_double">Nach unten wischen: Suche\nRechts: QR scannen · Links: Link erzeugen\nDoppeltippen: %s · Halten: Sicherheitszentrale</string>
     <string name="sx_security_title">Sicherheitszentrale</string>
     <!-- SimpleGo: Suche, Scanner, Einmal-Link -->
@@ -3191,28 +3191,28 @@
   <string name="sx_dock_help_left">Linker Knopf</string>
   <string name="sx_dock_help_how">SO GEHT\'S</string>
   <string name="sx_dock_standby_title">Standby</string>
-  <string name="sx_dock_standby_text">Sperrt zum Rechner. SimpleGo bleibt verbunden und empfängt weiter; der Rechner kann einen Hinweis zeigen (siehe linke Seite).</string>
+  <string name="sx_dock_standby_text">Sperrt zum Rechner. SimpleGo bleibt verbunden und empfängt weiter; der Rechner kann einen Hinweis zeigen.</string>
   <string name="sx_dock_hint_right">Den Hinweis wählst du auf der rechten Seite.</string>
   <string name="sx_dock_hint_left">Den Hinweis wählst du auf der linken Seite.</string>
-  <string name="sx_dock_standby_how_go">Hier auswählen, die Leiste gleitet zurück. Dann auf den rechten Knopf tippen oder GO doppelt tippen.</string>
-  <string name="sx_dock_standby_how">Hier auswählen, die Leiste gleitet zurück. Dann auf den rechten Knopf tippen.</string>
+  <string name="sx_dock_standby_how_go">Hier auswählen, die Leiste gleitet zurück. Dann auf %s tippen oder GO doppelt tippen.</string>
+  <string name="sx_dock_standby_how">Hier auswählen, die Leiste gleitet zurück. Dann auf %s tippen.</string>
   <string name="sx_dock_button_right">den rechten Knopf</string>
   <string name="sx_dock_button_left">den linken Knopf</string>
   <string name="sx_dock_lock">Sperren</string>
   <string name="sx_dock_lock_text">Sperrt zum Rechner. SimpleGo bleibt verbunden und empfängt weiter; der Rechner zeigt keinen Hinweis.</string>
   <string name="sx_dock_deactivated_title">Deaktiviert</string>
   <string name="sx_dock_deactivated_text">Sperrt zum Rechner und schaltet das Netz ab. Die Schlüssel werden aus dem Speicher gelöscht, und nichts kommt an, bis du SimpleGo mit deiner Rechnung wieder öffnest.</string>
-  <string name="sx_dock_deactivated_how_go">Hier auswählen, dann auf den rechten Knopf tippen oder GO doppelt tippen.</string>
-  <string name="sx_dock_deactivated_how">Hier auswählen, dann auf den rechten Knopf tippen.</string>
+  <string name="sx_dock_deactivated_how_go">Hier auswählen, dann auf %s tippen oder GO doppelt tippen.</string>
+  <string name="sx_dock_deactivated_how">Hier auswählen, dann auf %s tippen.</string>
   <string name="sx_dock_mute_title">Stumm</string>
   <string name="sx_dock_mute_text">Nimmt SimpleGo vom Netz. Nichts kommt an, weder im offenen Messenger noch im Standby, bis du es wieder ausschaltest.</string>
-  <string name="sx_dock_mute_how">Hier auswählen, dann auf den linken Knopf tippen, um Stumm ein- oder auszuschalten.</string>
+  <string name="sx_dock_mute_how">Hier auswählen, dann auf %s tippen, um Stumm ein- oder auszuschalten.</string>
   <string name="sx_dock_memory_title">Speicher-Hinweis</string>
   <string name="sx_dock_memory_text">Im Standby zeigt der Rechner ein M in der Anzeige, wenn eine Nachricht wartet. Der Rechner hat echte Speichertasten, ein M sieht also normal aus.</string>
-  <string name="sx_dock_memory_how">Hier auswählen, dann auf den linken Knopf tippen, um den Hinweis ein- oder auszuschalten.</string>
+  <string name="sx_dock_memory_how">Hier auswählen, dann auf %s tippen, um den Hinweis ein- oder auszuschalten.</string>
   <string name="sx_dock_count_title">Zähler-Hinweis</string>
   <string name="sx_dock_count_text">Im Standby zeigt der Rechner die Zahl der wartenden Nachrichten als Zähler offener Klammern, etwa ( 3.</string>
-  <string name="sx_dock_count_how">Hier auswählen, dann auf den linken Knopf tippen, um den Hinweis ein- oder auszuschalten.</string>
+  <string name="sx_dock_count_how">Hier auswählen, dann auf %s tippen, um den Hinweis ein- oder auszuschalten.</string>
   <string name="sx_dock_mute_on">Stumm: Es kommt nichts an</string>
   <string name="sx_dock_mute_off">Stumm aus</string>
   <string name="sx_dock_hint_on">Hinweis an: %s</string>

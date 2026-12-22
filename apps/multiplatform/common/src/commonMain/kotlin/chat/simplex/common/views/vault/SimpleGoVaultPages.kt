@@ -235,11 +235,11 @@ internal fun <T> vaultState(vararg keys: Any?, block: SimpleGoVaultBackend.() ->
 
 /**
  * The Vault home of Vault8-B: the grid of seven areas and a free slot (2 x 4, rows 76, gap 12, 16 from
- * the edges), the location card and the legend, then "Recently added". Shown directly in the Vault tab
- * under the segment bar.
+ * the edges), the location card and the legend, then "Recently added". Shown in the level-2 frame of the
+ * main screen (B35); [below] is what lies over its lower end.
  */
 @Composable
-fun SimpleGoVaultHome(bottomInset: Dp) {
+fun SimpleGoVaultHome(below: Dp) {
   if (!SimpleGoVault.enabled) return
   val home by vaultState { home() }
   val h = home
@@ -249,7 +249,7 @@ fun SimpleGoVaultHome(bottomInset: Dp) {
     Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset + 16.dp)
+      .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = below + 16.dp)
   ) {
     val areas = VaultArea.entries
     val cells: List<VaultArea?> = areas + listOf(null)

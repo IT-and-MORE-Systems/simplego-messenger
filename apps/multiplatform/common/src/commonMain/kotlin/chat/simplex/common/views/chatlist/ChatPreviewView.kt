@@ -424,11 +424,7 @@ fun ChatPreviewView(
     }
   }
 
-  // SimpleGo: the row of the chat list design; the private notes are the vault ("Tresor")
-  if (LocalSimpleGoChatRows.current && cInfo is ChatInfo.Local) {
-    SimpleGoVaultRow()
-    return
-  }
+  // SimpleGo: the row of the main views (B35); the private notes are in the Vault, they have no row
   if (LocalSimpleGoChatRows.current) {
     val n = chat.chatStats.unreadCount
     SimpleGoChatRowLayout(
@@ -436,6 +432,7 @@ fun ChatPreviewView(
       name = cInfo.chatViewName,
       time = getTimestampText(chat.chatItems.lastOrNull()?.takeIf { it.content !is CIContent.ChatBanner }?.meta?.itemTs ?: chat.chatInfo.chatTs),
       unread = if (n > 0) unreadCountStr(n) else if (chat.chatStats.unreadChat) "" else null,
+      count = (cInfo as? ChatInfo.Group)?.groupInfo?.let { simpleGoMemberCount(it) },
       unreadMuted = disabled || (!chat.chatInfo.ntfsEnabled(false) && (cInfo is ChatInfo.Direct || cInfo is ChatInfo.Group)),
     ) {
       chatPreviewText(simpleGoPreviewStyle())

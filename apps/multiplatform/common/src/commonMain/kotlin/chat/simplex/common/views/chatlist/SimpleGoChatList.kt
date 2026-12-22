@@ -2,9 +2,11 @@ package chat.simplex.common.views.chatlist
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -15,10 +17,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,13 +41,26 @@ import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVault
+import chat.simplex.common.simplego.apps.SgApp
+import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.home.SgHome
+import chat.simplex.common.simplego.home.SgPlace
+import chat.simplex.common.simplego.home.SgSection
+import chat.simplex.common.simplego.home.SgSectionPull
+import chat.simplex.common.simplego.text.*
+import chat.simplex.common.simplego.ui.SgMenuLayer
+import chat.simplex.common.simplego.ui.SgMenus
+import chat.simplex.common.simplego.ui.SgWarningLayer
+import chat.simplex.common.simplego.ui.SgWarnings
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.ConnectOnboardingView
 import chat.simplex.common.views.newchat.shouldShowOnboarding
 import chat.simplex.common.views.usersettings.SimpleGoSettingsBoard
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
+import chat.simplex.common.views.usersettings.SimpleGoSettingsPage
+import chat.simplex.common.views.usersettings.simpleGoAppSettings
 import chat.simplex.common.views.vault.SimpleGoVaultHome
 import chat.simplex.common.views.vault.SimpleGoVaultPages
 import chat.simplex.common.views.vault.VaultNav
@@ -92,6 +109,30 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   // conversation is open: a handler registered after the conversation's (a board or the menu that
   // changes below it) would take the Back key and close something hidden instead of the conversation.
   val conversationOpen = chatModel.chatId.value != null
+  // B35: the main view and the level-2 page above it, and the section row under the header bar
+  val place = SgHome.place.value
+  val row = remember { SectionRowState() }
+  val scope = rememberCoroutineScope()
+  // An open page has the row above it, from wherever it was opened; leaving the Vault closes its pages
+  LaunchedEffect(place.page) {
+    if (place.page != null && !row.open) row.openRow(scope)
+    if (place.page != SgSection.VAULT) VaultNav.reset()
+  }
+  // A conversation opened from elsewhere (a notification) is left into the view it belongs to
+  val openChat = chatModel.chatId.value
+  LaunchedEffect(openChat) {
+    val section = openChat?.let { chatModel.getChat(it) }?.let { SgHome.sectionOf(it.chatInfo) } ?: return@LaunchedEffect
+    if (section != SgHome.place.value.main) {
+      row.close(scope)
+      SgHome.open(section)
+    }
+  }
+  if (!place.isHome || row.open) BackHandler(enabled = !conversationOpen) {
+    when {
+      place.page != null || row.open -> { SgHome.closePage(); row.close(scope) }
+      else -> SgHome.home()
+    }
+  }
   if (board.value == GoBoard.SETTINGS) BackHandler(enabled = !conversationOpen) { if (!SimpleGoSettingsNav.back()) board.value = GoBoard.NONE }
   else if (board.value != GoBoard.NONE) BackHandler(enabled = !conversationOpen) { board.value = GoBoard.NONE }
   else if (menuOpen.value) BackHandler(enabled = !conversationOpen) { menuOpen.value = false }
@@ -107,6 +148,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   LaunchedEffect(Unit) { SimpleGoRootSwitches.refresh() }
   // B34: and so does the Dock
   LaunchedEffect(Unit) { SgDock.refresh() }
+  // B35: and which Apps are on
+  LaunchedEffect(Unit) { SgApps.refresh() }
   // B30: "Show in the vault" from a conversation opens the Vault tab at the item
   val openRequest = SimpleGoVault.openRequest.value
   LaunchedEffect(openRequest) {
@@ -114,7 +157,7 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     SimpleGoVault.openRequest.value = null
     menuOpen.value = false
     board.value = GoBoard.NONE
-    SimpleGoChatTab.select(SimpleGoChatTab.Tab.VAULT)
+    SgHome.open(SgSection.VAULT)
     VaultNav.reset()
     when {
       r.itemId != null -> VaultNav.push(VaultPage.Item(r.itemId))
@@ -144,7 +187,13 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { listY.roundToPx() }) }) {
       if (listY > -height) {
         val listCovered = SimpleGoCovered.chatList(conversationOpen, board.value, VaultNav.open.isNotEmpty())
-        Box(Modifier.fillMaxSize().simpleGoCovered(listCovered)) { SimpleGoChatList(listState, bottomInset) }
+        Box(Modifier.fillMaxSize().simpleGoCovered(listCovered || SgMenus.open.value != null || SgWarnings.open.value != null)) {
+          SimpleGoHomeScreen(listState, bottomInset, row, notice = { toast.show(it, check = false) }) { page ->
+            SimpleGoSettingsNav.reset()
+            SimpleGoSettingsNav.push(page)
+            board.value = GoBoard.SETTINGS
+          }
+        }
         SimpleGoVaultPages(bottomInset, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
       }
     }
@@ -168,13 +217,13 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       if (settingsY < height) SimpleGoSettingsBoard(shown = settings, bottomInset = bottomInset)
     }
     // Search, scanner and one-time link open as a circle from the button
-    SimpleGoRevealBoard(board.value == GoBoard.SEARCH, GoReveal.CENTRE, bottomInset) {
+    SimpleGoRevealBoard(board.value == GoBoard.SEARCH, bottomInset) {
       SimpleGoSearchBoard(shown = it, bottomInset = bottomInset)
     }
-    SimpleGoRevealBoard(board.value == GoBoard.SCAN, GoReveal.RIGHT, bottomInset) {
+    SimpleGoRevealBoard(board.value == GoBoard.SCAN, bottomInset) {
       SimpleGoScanBoard(shown = it, bottomInset = bottomInset, toast = toast, close = { board.value = GoBoard.NONE })
     }
-    SimpleGoRevealBoard(board.value == GoBoard.LINK, GoReveal.LEFT, bottomInset) {
+    SimpleGoRevealBoard(board.value == GoBoard.LINK, bottomInset) {
       SimpleGoLinkBoard(shown = it, bottomInset = bottomInset, toast = toast, close = { if (board.value == GoBoard.LINK) board.value = GoBoard.NONE })
     }
     // The connection status bar (B28): slides up from behind the dock, never over a board or the menu
@@ -183,14 +232,25 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       hidden = board.value != GoBoard.NONE || menuOpen.value || conversationOpen
     )
     SimpleGoToast(toast)
+    // B35b: the menu that rises out of the Dock, over everything but the Dock
+    val u = simpleGoDockUnit()
+    SgMenuLayer(Modifier.fillMaxSize().padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset), u)
     // The solid dock with the GO button, always on top
     SimpleGoDock(
       boardOpen = board.value != GoBoard.NONE,
-      showChevrons = board.value == GoBoard.NONE,
+      showChevrons = board.value == GoBoard.NONE && SgMenus.open.value == null,
+      upperMenuOpen = SgMenus.open.value != null,
       bottomInset = bottomInset,
+      // An open conversation or an upstream screen covers the Dock
+      onScreen = !conversationOpen && ModalManager.start.modalCount.value == 0,
     ) { action ->
       when (action) {
-        GoAction.TOGGLE_MENU -> menuOpen.value = !menuOpen.value
+        // GO leads home from everywhere: the row, every page and every other main view close first
+        GoAction.TOGGLE_MENU ->
+          if (!menuOpen.value && (row.at > 1f || !place.isHome)) {
+            row.close(scope)
+            SgHome.home()
+          } else menuOpen.value = !menuOpen.value
         GoAction.CLOSE_BOARD -> if (!(board.value == GoBoard.SETTINGS && SimpleGoSettingsNav.back())) board.value = GoBoard.NONE
         GoAction.LOCK -> {
           menuOpen.value = false
@@ -205,6 +265,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
         GoAction.NONE -> {}
       }
     }
+    // B35b: the warning before an App is removed with everything it keeps, over the whole screen
+    SgWarningLayer(u, simpleGoTopPadding(0.dp), simpleGoBottomInset(), stringResource(MR.strings.sx_settings_back))
   }
 }
 
@@ -254,75 +316,80 @@ fun SimpleGoHeader(title: String, titleSize: Float = 22f) {
 }
 
 /**
- * The three segments of the chat list (B30, Phone handover 14.5): Contacts · Unread · Vault. Contacts and
- * Unread set upstream's filter; Vault shows the Vault home in place of the list. "All" and the row of the
- * private notes conversation are gone from the list.
+ * The main screen of template release 1: the header bar with the section row, below it the list of the main view
+ * that is on, and above that list the level-2 page. While the row is out the list darkens; the Dock does not.
  */
-object SimpleGoChatTab {
-  enum class Tab(val filter: ActiveFilter?) {
-    CONTACTS(ActiveFilter.PresetTag(PresetTagKind.CONTACTS)),
-    UNREAD(ActiveFilter.Unread),
-    VAULT(null);
-  }
-
-  val tab = mutableStateOf(Tab.CONTACTS)
-
-  fun select(t: Tab) {
-    if (t != Tab.VAULT) VaultNav.reset()
-    tab.value = t
-    if (t.filter != null) chatModel.activeChatTagFilter.value = t.filter
-  }
-
-  /** Contacts sorted by name (A-Z, case ignored) or, by default, by the last message (the order of the list). */
-  fun <T> sorted(items: List<T>, byName: Boolean, name: (T) -> String): List<T> =
-    if (byName) items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, name)) else items
-}
-
 @Composable
-private fun SimpleGoChatList(listState: LazyListState, bottomInset: Dp) {
-  // The list starts on Contacts; another filter of upstream (a list of the user) is not shown here
-  LaunchedEffect(Unit) {
-    val t = SimpleGoChatTab.tab.value
-    if (t.filter != null && chatModel.activeChatTagFilter.value != t.filter) chatModel.activeChatTagFilter.value = t.filter
+private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: SectionRowState, notice: (String) -> Unit, openSettings: (SimpleGoSettingsPage) -> Unit) {
+  // Every main view has its own filter ([SgHome.sectionOf]); a filter of upstream is not shown here
+  LaunchedEffect(Unit) { chatModel.activeChatTagFilter.value = null }
+  val u = simpleGoDockUnit()
+  val scope = rememberCoroutineScope()
+  val density = LocalDensity.current
+  val place = SgHome.place.value
+  // An App that is switched off leaves the screen
+  val gone = listOfNotNull(place.main, place.page).any { !SgApps.showsTile(it) }
+  LaunchedEffect(gone) {
+    if (gone) SgHome.place.value = SgPlace(place.main.takeIf(SgApps::showsTile) ?: SgSection.MESSAGES, place.page?.takeIf(SgApps::showsTile))
   }
-  val vault = SimpleGoChatTab.tab.value == SimpleGoChatTab.Tab.VAULT && SimpleGoVault.enabled
-  Column(
-    Modifier
-      .fillMaxSize()
-      .padding(top = simpleGoTopPadding()),
-    verticalArrangement = Arrangement.spacedBy(20.dp)
-  ) {
-    Box(Modifier.padding(horizontal = 20.dp)) { SimpleGoHeader(stringResource(MR.strings.sx_chats_title)) }
-    Box(Modifier.padding(horizontal = 20.dp)) { SimpleGoChatFilter() }
-    if (vault) {
-      // The Vault home: 16 dp from the edges, its own space above the dock
-      Box(Modifier.weight(1f).fillMaxWidth()) { SimpleGoVaultHome(bottomInset) }
-    } else {
-      // The list ends above the dock
-      Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)) {
-        SimpleGoChatListContent(listState)
+  fun tap(s: SgSection) {
+    SgHome.tap(s)
+    if (s.mainView) row.close(scope)
+  }
+  fun appSettings(app: SgApp) = openSettings(simpleGoAppSettings(app.id))
+  fun appInfo(app: SgApp) {
+    SimpleGoSettingsNav.infoApp.value = app.id
+    openSettings(SimpleGoSettingsPage.APP_INFO)
+  }
+  val top = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+  val header = top + u * HeaderValues.HEIGHT
+  val dock = SIMPLEGO_DOCK_HEIGHT + bottomInset
+  val groupsState = rememberLazyListState()
+  Box(Modifier.fillMaxSize()) {
+    SimpleGoPanels(place.main, Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoCovered(place.page != null)) { main ->
+      // The panel that slides out never shares its scroll state with the one that comes in
+      SimpleGoMainView(main, if (main == SgSection.MESSAGES) listState else if (main == SgSection.GROUPS) groupsState else rememberLazyListState())
+    }
+    if (row.at > 0f) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .padding(top = header, bottom = dock)
+          .drawBehind { drawRect(SimpleGo.Dim.copy(alpha = SgSectionPull.DIM * SgSectionPull.progress(row.at))) }
+          .clearAndSetSemantics { }
+          .pointerInput(Unit) { detectTapGestures { row.close(scope) } }
+      )
+    }
+    SimpleGoLevel2(place.page, Modifier.fillMaxSize().padding(top = header + u * HeaderValues.ROW, bottom = dock), u) { page, entrance ->
+      when (page) {
+        SgSection.VAULT -> SimpleGoVaultHome(below = 0.dp)
+        SgSection.APPS -> SimpleGoAppsPage(
+          entrance, u,
+          // An App that is off has nothing to open but its settings
+          open = { app -> if (app.section != null && SgApps.isOn(app.id)) tap(app.section) else appSettings(app) },
+          settings = ::appSettings,
+          info = ::appInfo,
+          notice = notice,
+        )
+        SgSection.SPACES -> SimpleGoSpacesPage(entrance, u) {
+          SgHome.home()
+          row.close(scope)
+        }
+        else -> {}
       }
     }
-  }
-}
-
-@Composable
-private fun SimpleGoChatFilter() {
-  val tabs = SimpleGoChatTab.Tab.entries.filter { it != SimpleGoChatTab.Tab.VAULT || SimpleGoVault.enabled }
-  SimpleGoSegmented(
-    options = tabs.map {
-      stringResource(
-        when (it) {
-          SimpleGoChatTab.Tab.CONTACTS -> MR.strings.sx_chats_filter_contacts
-          SimpleGoChatTab.Tab.UNREAD -> MR.strings.sx_chats_filter_unread
-          SimpleGoChatTab.Tab.VAULT -> MR.strings.sx_chats_filter_data
-        }
-      )
-    },
-    selected = tabs.indexOf(SimpleGoChatTab.tab.value).takeIf { it >= 0 },
-    description = stringResource(MR.strings.sx_chats_filter)
-  ) { i ->
-    SimpleGoChatTab.select(tabs[i])
+    SimpleGoHeaderBar(
+      place, row, top, u,
+      onSection = ::tap,
+      onAppSettings = ::appSettings,
+      onAppInfo = ::appInfo,
+      onHeader = {
+        if (SgHome.place.value.page != null) {
+          SgHome.closePage()
+          row.close(scope)
+        } else row.springTo(scope, SgSectionPull.toggled(row.at))
+      }
+    )
   }
 }
 
@@ -357,42 +424,50 @@ fun SimpleGoSegmented(options: List<String>, selected: Int?, description: String
   }
 }
 
+/** The list of one main view. */
 @Composable
-private fun BoxScope.SimpleGoChatListContent(listState: LazyListState) {
-  val palette = simpleGoPalette()
+private fun SimpleGoMainView(section: SgSection, listState: LazyListState) {
+  val u = simpleGoDockUnit()
   val allChats = remember { chatModel.chats }
-  val activeFilter = remember { chatModel.activeChatTagFilter }
-  when {
-    chatModel.chatRunning.value == null ->
-      Text(stringResource(MR.strings.loading_chats), Modifier.align(Alignment.Center), style = simpleGoTextStyle(14f, palette.secondary, align = TextAlign.Center))
-    shouldShowOnboarding() -> ConnectOnboardingView()
-    else -> {
-      val noLink = remember { mutableStateOf(false) }
-      val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
-      val filtered = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), activeFilter.value)
-      // B30: the private notes conversation is not a row of the list; it shows as "Earlier notes" in the Vault
-      val chats = SimpleGoChatTab.sorted(filtered.filter { it.chatInfo !is ChatInfo.Local }, SimpleGoRootSwitches.contactsByName.value) { it.chatInfo.chatViewName }
-      CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
-        LazyColumn(Modifier.fillMaxSize(), listState) {
-          itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
-            val nextChatSelected = remember(chat.id, chats) { derivedStateOf {
-              chatModel.chatId.value != null && chats.getOrNull(index + 1)?.id == chatModel.chatId.value
-            } }
-            ChatListNavLinkView(chat, nextChatSelected)
+  Box(Modifier.fillMaxSize()) {
+    when {
+      chatModel.chatRunning.value == null -> SimpleGoListNote(stringResource(MR.strings.loading_chats), u)
+      section == SgSection.MESSAGES && shouldShowOnboarding() -> ConnectOnboardingView()
+      else -> {
+        val noLink = remember { mutableStateOf(false) }
+        val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
+        val filtered = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), null)
+        val chats = SgHome.sorted(filtered.filter { SgHome.sectionOf(it.chatInfo) == section }, SimpleGoRootSwitches.contactsByName.value) { it.chatInfo.chatViewName }
+        CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
+          LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(vertical = u * 4f)) {
+            itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
+              val nextChatSelected = remember(chat.id, chats) { derivedStateOf {
+                chatModel.chatId.value != null && chats.getOrNull(index + 1)?.id == chatModel.chatId.value
+              } }
+              Column {
+                ChatListNavLinkView(chat, nextChatSelected)
+                // The gap, with the soft line in its middle
+                if (index < chats.lastIndex) Box(
+                  Modifier.fillMaxWidth().height(u * SimpleGoRowValues.GAP).drawBehind { drawSoftLine(size.height / 2, (u * HeaderValues.PADDING).toPx(), u) }
+                )
+              }
+            }
           }
         }
-      }
-      if (chats.isEmpty()) {
-        val text = when (val f = activeFilter.value) {
-          null -> stringResource(if (allChats.value.isEmpty()) MR.strings.you_have_no_chats else MR.strings.no_chats)
-          is ActiveFilter.Unread -> stringResource(MR.strings.sx_chats_no_unread)
-          is ActiveFilter.UserTag -> String.format(stringResource(MR.strings.no_chats_in_list), f.tag.chatTagText)
-          else -> stringResource(MR.strings.no_filtered_chats)
-        }
-        Text(text, Modifier.align(Alignment.Center), style = simpleGoTextStyle(14f, palette.secondary, align = TextAlign.Center))
+        if (chats.isEmpty()) SimpleGoListNote(
+          stringResource(
+            if (section == SgSection.GROUPS) MR.strings.sx_home_no_groups else MR.strings.sx_home_no_messages
+          ), u
+        )
       }
     }
   }
+}
+
+/** One line in the middle of an empty main view. */
+@Composable
+private fun BoxScope.SimpleGoListNote(text: String, u: Dp) {
+  Text(text, Modifier.align(Alignment.Center).padding(horizontal = u * HeaderValues.PADDING), style = sgExactTextStyle(SgTextSize.PREVIEW.at(SgText.step.value), u, SimpleGo.Secondary, lineHeight = SgRowLayout.PREVIEW_LINE, align = TextAlign.Center))
 }
 
 /**

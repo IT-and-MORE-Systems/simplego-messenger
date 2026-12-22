@@ -1,5 +1,6 @@
 package chat.simplex.common.simplego
 
+import chat.simplex.common.simplego.apps.SgApps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -144,7 +145,8 @@ object SimpleGoVault {
   @Volatile
   var backend: SimpleGoVaultBackend? = null
 
-  val enabled: Boolean get() = backend != null
+  /** The Vault App is there and on (B35). Off, the screens show nothing of it; its data and the filing stay. */
+  val enabled: Boolean get() = backend != null && SgApps.isOn(SgApps.VAULT)
 
   /** Raised after every change of the Vault (by the screens or the automatic filing). */
   val changes = mutableStateOf(0)

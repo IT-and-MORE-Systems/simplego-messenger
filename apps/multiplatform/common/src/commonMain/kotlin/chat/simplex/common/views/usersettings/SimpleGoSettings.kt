@@ -40,6 +40,8 @@ import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.simplego.keyboard.SgTyping
+import chat.simplex.common.simplego.apps.SgAppState
+import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.QuickFunctions
 import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.ui.theme.*
@@ -51,13 +53,29 @@ import chat.simplex.common.views.helpers.ModalManager
 import chat.simplex.common.views.helpers.openUriCatching
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import chat.simplex.common.views.chatlist.SIMPLEGO_PUBLISHER
+import chat.simplex.common.views.chatlist.countText
+import chat.simplex.common.views.chatlist.storageSummary
+import chat.simplex.common.views.chatlist.simpleGoAppState
+import chat.simplex.common.views.chatlist.simpleGoAppVersion
 import kotlin.math.hypot
 import kotlin.math.max
 
 /** The pages of the SimpleGo settings; [MAIN] is always below the others. */
-enum class SimpleGoSettingsPage { MAIN, TOR, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO }
+enum class SimpleGoSettingsPage { MAIN, APPS, INCOGNITO, TOR, GROUPS, VAULT, APP_INFO, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO }
+
+/** The settings page of an App: the same one from its menu and from Settings > Apps. */
+fun simpleGoAppSettings(id: String): SimpleGoSettingsPage = when (id) {
+  SgApps.INCOGNITO -> SimpleGoSettingsPage.INCOGNITO
+  SgApps.TOR -> SimpleGoSettingsPage.TOR
+  SgApps.GROUPS -> SimpleGoSettingsPage.GROUPS
+  SgApps.VAULT -> SimpleGoSettingsPage.VAULT
+  else -> SimpleGoSettingsPage.APPS
+}
 
 enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 
@@ -68,6 +86,9 @@ enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 object SimpleGoSettingsNav {
   val stack = mutableStateListOf(SimpleGoSettingsPage.MAIN)
   val sheet = mutableStateOf(SimpleGoSettingsSheet.NONE)
+
+  /** The App that [SimpleGoSettingsPage.APP_INFO] is about. */
+  val infoApp = mutableStateOf(SgApps.VAULT)
 
   val top: SimpleGoSettingsPage get() = stack.last()
 
@@ -130,7 +151,12 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
       PushLayer(page, stack, width) { pageShown ->
         when (page) {
           SimpleGoSettingsPage.MAIN -> MainPage(shown, bottomInset)
+          SimpleGoSettingsPage.APPS -> AppsSettingsPage(bottomInset)
+          SimpleGoSettingsPage.INCOGNITO -> IncognitoSettingsPage(bottomInset)
           SimpleGoSettingsPage.TOR -> TorPage(pageShown, bottomInset)
+          SimpleGoSettingsPage.GROUPS -> GroupsSettingsPage(bottomInset)
+          SimpleGoSettingsPage.VAULT -> VaultSettingsPage(pageShown, bottomInset)
+          SimpleGoSettingsPage.APP_INFO -> AppInfoPage(pageShown, bottomInset)
           SimpleGoSettingsPage.ABOUT -> AboutPage(bottomInset)
           SimpleGoSettingsPage.CODE_HINT -> CodeHintPage(bottomInset)
           SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset)
@@ -178,37 +204,21 @@ private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPa
 
 @Composable
 private fun MainPage(shown: Boolean, bottomInset: Dp) {
-  val tor = torStatus()
   val ntf = rememberSimpleGoNotificationsSwitch()
   val theme = remember { ChatController.appPrefs.currentTheme.state }.value
   val language = remember { ChatController.appPrefs.appLanguage.state }.value
-  // The Vault's switch is the open root's: read again each time the settings appear
-  LaunchedEffect(shown) {
-    if (shown) {
-      SimpleGoVaultSetting.refresh()
-      // B30: "Remove metadata from received files" and "Contacts sorted by", the open root's too
-      SimpleGoRootSwitches.refresh()
-    }
-  }
+  // "Contacts sorted by" is the open root's (B30): read again each time the settings appear
+  LaunchedEffect(shown) { if (shown) SimpleGoRootSwitches.refresh() }
   PageColumn(bottomInset, title = stringResource(MR.strings.sx_start_settings), back = null) {
     ProfileRow()
-    Section(stringResource(MR.strings.sx_settings_section_connection)) {
-      SettingsRow(SimpleGoIcons.Tor, stringResource(MR.strings.sx_settings_tor), tor.text, tor.color, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.TOR) }
-      SettingsDivider()
-      val torOnly = remember { SimpleGoSettingsHooks.torOnly() }
-      if (torOnly) {
-        SettingsRow(SimpleGoIcons.Mode, stringResource(MR.strings.sx_security_mode_title), stringResource(MR.strings.sx_settings_tor_only), valueIcon = SimpleGoIcons.Lock)
-      } else {
-        SettingsRow(SimpleGoIcons.Mode, stringResource(MR.strings.sx_security_mode_title), stringResource(MR.strings.sx_security_not_as_intended), SimpleGo.Warning)
+    // B35: every App has its settings page here; Tor, the calculator's code and the Vault moved there
+    if (SgApps.enabled) {
+      Section(null) {
+        SettingsRow(SimpleGoDesignIcons.Apps, stringResource(MR.strings.sx_home_apps), "", chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.APPS) }
       }
     }
     Section(stringResource(MR.strings.sx_settings_section_security)) {
       SettingsRow(SimpleGoIcons.Lock, stringResource(MR.strings.sx_security_lock_title), stringResource(MR.strings.sx_settings_lock_immediately))
-      SettingsDivider()
-      SettingsRow(SimpleGoIcons.Calculator, stringResource(MR.strings.sx_settings_change_code), "", chevron = true) {
-        SimpleGoCodeChange.succeeded.value = false
-        SimpleGoSettingsNav.push(SimpleGoSettingsPage.CODE_HINT)
-      }
     }
     Section(stringResource(MR.strings.sx_settings_section_notifications)) {
       SwitchRow(SimpleGoIcons.Bell, stringResource(MR.strings.sx_security_ntf_title), ntf.on) { ntf.set(!ntf.on) }
@@ -238,6 +248,95 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
         SettingsRow(TypingIcon, stringResource(MR.strings.sx_settings_typing), "", chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.TYPING) }
       }
     }
+    Section(stringResource(MR.strings.sx_settings_section_about)) {
+      SettingsRow(SimpleGoIcons.Info, stringResource(MR.strings.sx_settings_about), SIMPLEGO_VERSION, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.ABOUT) }
+    }
+  }
+}
+
+// Settings > Apps and the settings page of each App (B35)
+
+/** Every App this build carries with its state; a tap opens its settings page. */
+@Composable
+private fun AppsSettingsPage(bottomInset: Dp) {
+  LaunchedEffect(Unit) { SgApps.refresh() }
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_apps), back = { SimpleGoSettingsNav.back() }) {
+    SettingsCard {
+      SgApps.carried().forEachIndexed { i, app ->
+        if (i > 0) SettingsDivider()
+        SettingsRow(app.icon, stringResource(app.name), simpleGoAppState(SgApps.state(app.id)), chevron = true, subtitle = "$simpleGoAppVersion · $SIMPLEGO_PUBLISHER") {
+          SimpleGoSettingsNav.push(simpleGoAppSettings(app.id))
+        }
+      }
+    }
+  }
+}
+
+/** What the settings of an App that can be switched start with: its switch. */
+@Composable
+private fun AppSwitch(id: String) {
+  val app = SgApps.byId(id) ?: return
+  if (!SgApps.canSwitch(id)) return
+  val on = SgApps.isOn(id)
+  SettingsCard {
+    SwitchRow(app.icon, stringResource(MR.strings.sx_apps_in_use), on) { SgApps.set(id, if (on) SgAppState.INSTALLED else SgAppState.ACTIVE) }
+  }
+}
+
+/** "App info" from the menu of an App: what it is, not what can be set. */
+@Composable
+private fun AppInfoPage(shown: Boolean, bottomInset: Dp) {
+  val app = SgApps.byId(SimpleGoSettingsNav.infoApp.value) ?: return
+  val state = SgApps.state(app.id)
+  val storage by produceState<Long?>(null, app.id, shown, state) {
+    value = if (shown) withContext(Dispatchers.IO) { runCatching { SgApps.storage(app.id) }.getOrNull() } else null
+  }
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_apps_info), back = { SimpleGoSettingsNav.back() }) {
+    SettingsCard {
+      ValueRow(stringResource(MR.strings.sx_apps_name), stringResource(app.name))
+      SettingsDivider(start = 16.dp)
+      ValueRow(stringResource(MR.strings.sx_apps_version), simpleGoAppVersion)
+      SettingsDivider(start = 16.dp)
+      ValueRow(stringResource(MR.strings.sx_apps_publisher), SIMPLEGO_PUBLISHER)
+      SettingsDivider(start = 16.dp)
+      ValueRow(stringResource(MR.strings.sx_apps_state), simpleGoAppState(state))
+      SettingsDivider(start = 16.dp)
+      // Only the Vault keeps files of its own; the others are part of the messenger and its database
+      ValueRow(stringResource(MR.strings.sx_apps_storage), storage?.let { b -> storageSummary(b, "").let { "${countText(it.value, it.decimals)} ${it.unit}" } } ?: stringResource(MR.strings.sx_apps_storage_none))
+    }
+  }
+}
+
+/** Incognito: the code of the calculator. The hints are switched where they are used, in the Dock. */
+@Composable
+private fun IncognitoSettingsPage(bottomInset: Dp) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_app_incognito), back = { SimpleGoSettingsNav.back() }) {
+    Section(stringResource(MR.strings.sx_settings_section_security)) {
+      SettingsRow(SimpleGoIcons.Calculator, stringResource(MR.strings.sx_settings_change_code), "", chevron = true) {
+        SimpleGoCodeChange.succeeded.value = false
+        SimpleGoSettingsNav.push(SimpleGoSettingsPage.CODE_HINT)
+      }
+    }
+  }
+}
+
+/** Groups: its switch; upstream has no defaults for groups to set here. */
+@Composable
+private fun GroupsSettingsPage(bottomInset: Dp) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_groups), back = { SimpleGoSettingsNav.back() }) { AppSwitch(SgApps.GROUPS) }
+}
+
+/** The Vault: the copy of received files (B29) and the metadata switch (B30), the open root's. */
+@Composable
+private fun VaultSettingsPage(shown: Boolean, bottomInset: Dp) {
+  LaunchedEffect(shown) {
+    if (shown) {
+      SimpleGoVaultSetting.refresh()
+      SimpleGoRootSwitches.refresh()
+    }
+  }
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_vault), back = { SimpleGoSettingsNav.back() }) {
+    AppSwitch(SgApps.VAULT)
     if (SimpleGoVaultSetting.enabled) {
       Section(stringResource(MR.strings.sx_settings_section_storage)) {
         val copyOn = SimpleGoVaultSetting.on.value
@@ -250,9 +349,6 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
           }
         }
       }
-    }
-    Section(stringResource(MR.strings.sx_settings_section_about)) {
-      SettingsRow(SimpleGoIcons.Info, stringResource(MR.strings.sx_settings_about), SIMPLEGO_VERSION, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.ABOUT) }
     }
   }
 }
@@ -499,6 +595,14 @@ private fun TorPage(shown: Boolean, bottomInset: Dp) {
       SettingsRow(SimpleGoIcons.Tor, stringResource(MR.strings.sx_settings_tor_status), tor.text, tor.color)
       SettingsDivider()
       SettingsRow(SimpleGoIcons.Layers, stringResource(MR.strings.sx_settings_tor_service), "Orbot")
+      SettingsDivider()
+      // The network mode, moved here from the main page (B35): shown, not a choice
+      val torOnly = remember { SimpleGoSettingsHooks.torOnly() }
+      if (torOnly) {
+        SettingsRow(SimpleGoIcons.Mode, stringResource(MR.strings.sx_security_mode_title), stringResource(MR.strings.sx_settings_tor_only), valueIcon = SimpleGoIcons.Lock)
+      } else {
+        SettingsRow(SimpleGoIcons.Mode, stringResource(MR.strings.sx_security_mode_title), stringResource(MR.strings.sx_security_not_as_intended), SimpleGo.Warning)
+      }
     }
     Text(
       stringResource(MR.strings.sx_settings_tor_hint),

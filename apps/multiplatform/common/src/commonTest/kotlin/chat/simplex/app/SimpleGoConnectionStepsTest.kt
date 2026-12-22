@@ -516,4 +516,49 @@ class SimpleGoConnectionStepsTest {
     c.on(Tor(reachable = false))
     assertFalse(c.torConnecting, "muted GO shows no globe")
   }
+
+  // The header bar (B35)
+
+  @Test
+  fun theHeaderSaysTorOnlyWhileTorReallyCarriesTheConnection() {
+    val c = collector()
+    c.on(TorOnly(true))
+    c.on(CoreStarted)
+    c.on(connected)
+    assertFalse(c.torConnected, "Orbot has not answered yet")
+    c.on(Tor(reachable = true))
+    assertTrue(c.torConnected)
+    c.on(Tor(reachable = false))
+    assertFalse(c.torConnected)
+    assertEquals(TOR_CONNECTING, c.headerStep)
+    c.on(Tor(reachable = true))
+    c.on(TorOnly(false))
+    assertFalse(c.torConnected, "connected without Tor is not connected over Tor")
+    assertEquals(RELAY_CONNECTED, c.headerStep)
+  }
+
+  @Test
+  fun theHeaderFollowsTheRelaysNotTheContactsAndNotTheSwitchOfTheBar() {
+    val c = collector()
+    c.barSetting = false
+    c.on(CoreStarted)
+    c.on(restoring)
+    assertEquals(SESSION_RESTORING, c.headerStep)
+    c.on(connected)
+    c.on(SimpleGoConnSignal.Contact(CONTACT_UNREACHABLE))
+    t += SimpleGoConnCollector.DONE_MS + 1
+    c.tick()
+    assertEquals(RELAY_CONNECTED, c.headerStep, "it stays as long as the app is connected")
+    c.on(Muted(true))
+    assertEquals(MUTED, c.headerStep)
+    assertFalse(c.torConnected)
+  }
+
+  @Test
+  fun theHeaderSaysNothingWithAStoppedCore() {
+    val c = collector()
+    c.on(CoreStopped)
+    assertNull(c.headerStep)
+    assertFalse(c.torConnected)
+  }
 }

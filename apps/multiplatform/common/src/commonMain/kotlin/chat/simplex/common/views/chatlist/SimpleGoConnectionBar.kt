@@ -35,11 +35,6 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 private val BAR_HEIGHT = 36.dp
-private val BarText = Color(0xFFC9C9CE)
-private val Amber = Color(0xFFF2A23A)
-private val AmberText = Color(0xFFF2C88A)
-/** The grey dot of a note (B34, Phone handover 16.8). */
-private val NoteGrey = Color(0xFF8A8A92)
 private val SlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
@@ -133,7 +128,7 @@ private fun BarLine(step: SimpleGoConnStep) {
     when (step.kind) {
       SimpleGoConnStepKind.DONE -> Tick()
       SimpleGoConnStepKind.NOTE -> NoteDot()
-      else -> Dot(if (problem) Amber else SimpleGo.Gold)
+      else -> Dot(if (problem) SimpleGo.Amber else SimpleGo.Gold)
     }
     Text(
       when (step) {
@@ -142,7 +137,7 @@ private fun BarLine(step: SimpleGoConnStep) {
         else -> stringResource(stepText(step))
       },
       Modifier.weight(1f, fill = false),
-      style = simpleGoTextStyle(14f, if (problem) AmberText else BarText, FontWeight.Medium, align = TextAlign.Center),
+      style = simpleGoTextStyle(14f, if (problem) SimpleGo.AmberText else SimpleGo.TextSoft, FontWeight.Medium, align = TextAlign.Center),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis
     )
@@ -167,7 +162,7 @@ private fun Dot(color: Color) {
 /** The 7 dp grey dot of a note: still, without a glow. */
 @Composable
 private fun NoteDot() {
-  Box(Modifier.size(7.dp).background(NoteGrey, CircleShape))
+  Box(Modifier.size(7.dp).background(SimpleGo.OfflineText, CircleShape))
 }
 
 /**
@@ -203,7 +198,7 @@ private fun Tick() {
   }
 }
 
-private fun stepText(step: SimpleGoConnStep) = when (step) {
+internal fun stepText(step: SimpleGoConnStep) = when (step) {
   SimpleGoConnStep.NETWORK_WAIT -> MR.strings.sx_conn_network_wait
   SimpleGoConnStep.TOR_CONNECTING -> MR.strings.sx_conn_tor_connecting
   SimpleGoConnStep.RELAY_CONNECTING -> MR.strings.sx_conn_relay_connecting

@@ -244,6 +244,17 @@ class SimpleGoConnCollector(private val now: () -> Long) {
   /** The step the status bar shows: none with the setting off. */
   val barStep: SimpleGoConnStep? get() = if (barSetting) step else null
 
+  /** Connected through Tor (Orbot): the mode is Tor only, Orbot answered and the relays are connected. */
+  val torConnected: Boolean get() = torOnly && torReachable == true && phase == SimpleGoConnPhase.CONNECTED
+
+  /**
+   * The step of the header bar (template release 1): the relay layer only, as long as it lasts, and "Relay
+   * connected" while connected. Null while nothing is known, and with a stopped core. The setting of the
+   * status bar does not touch it.
+   */
+  val headerStep: SimpleGoConnStep?
+    get() = currentRelayStep() ?: SimpleGoConnStep.RELAY_CONNECTED.takeIf { phase == SimpleGoConnPhase.CONNECTED }
+
   /**
    * The relays are asked (subscriptions total, at most once a second, by the caller) only while the app
    * connects with a running core, or after a signal that their state may have changed; never once

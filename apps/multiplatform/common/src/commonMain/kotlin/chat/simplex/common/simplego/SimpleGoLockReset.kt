@@ -1,8 +1,10 @@
 package chat.simplex.common.simplego
 
+import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.keyboard.SgTyping
+import chat.simplex.common.simplego.ui.SgMenus
+import chat.simplex.common.simplego.ui.SgWarnings
 import chat.simplex.common.views.chat.SimpleGoConversation
-import chat.simplex.common.views.chatlist.SimpleGoChatTab
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.vault.SimpleGoVaultChat
 import chat.simplex.common.views.vault.VaultNav
@@ -20,8 +22,10 @@ object SimpleGoLockReset {
    */
   fun apply(closeConversation: () -> Unit) {
     closeConversation()
-    // The chat list starts on Contacts; the Vault tab starts at its home
-    SimpleGoChatTab.tab.value = SimpleGoChatTab.Tab.CONTACTS
+    // The messenger starts on Messages with no page above it; the Vault starts at its home
+    SgHome.home()
+    SgMenus.close()
+    SgWarnings.open.value = null
     VaultNav.reset()
     SimpleGoVault.openRequest.value = null
     // The sheets of a conversation

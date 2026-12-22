@@ -140,6 +140,12 @@ object SimpleGoConnectionStatus {
   /** The connecting GO shows is the Tor step (B34: the globe turns violet then). */
   val torStep = mutableStateOf(false)
 
+  /** Connected through Tor, as the header bar says it. */
+  val torConnected = mutableStateOf(false)
+
+  /** What the header bar says in any other state. */
+  val headerStep = mutableStateOf<SimpleGoConnStep?>(null)
+
   /** What the status bar shows: nothing with the setting off. */
   val barStep = mutableStateOf<SimpleGoConnStep?>(null)
 
@@ -212,6 +218,8 @@ object SimpleGoConnectionStatus {
   private fun publish() {
     phase.value = collector.phase
     torStep.value = collector.torConnecting
+    torConnected.value = collector.torConnected
+    headerStep.value = collector.headerStep
     showBar(collector.barStep)
     tickJob?.cancel()
     val next = collector.nextChange() ?: return

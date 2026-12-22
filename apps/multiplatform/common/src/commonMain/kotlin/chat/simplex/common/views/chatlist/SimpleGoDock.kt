@@ -3,13 +3,11 @@ package chat.simplex.common.views.chatlist
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,12 +17,18 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -32,9 +36,11 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +48,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.SimpleGoConnPhase
@@ -51,7 +56,14 @@ import chat.simplex.common.platform.appPlatform
 import chat.simplex.common.views.chat.item.LocalWindowWidth
 import chat.simplex.common.simplego.dock.DockSlide
 import chat.simplex.common.simplego.dock.DockValues
+import chat.simplex.common.simplego.dock.GoOpening
+import chat.simplex.common.simplego.dock.GoOpeningSpring
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.text.sgExactTextStyle
+import chat.simplex.common.simplego.ui.SgMenuClose
+import chat.simplex.common.simplego.ui.SgMenuValues
+import chat.simplex.common.simplego.ui.SgMenus
+import chat.simplex.common.simplego.ui.SgSkyView
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -80,42 +92,39 @@ fun simpleGoDockUnit(): Dp {
   return width / DockValues.SCREEN_UNITS
 }
 
-/** The solid dock: 104 u from the screen's bottom edge. */
+/** The solid dock: 92 u from the screen's bottom edge. */
 val SIMPLEGO_DOCK_HEIGHT: Dp
   @Composable get() = simpleGoDockUnit() * DockValues.DOCK_HEIGHT
-/** Where search, scanner and link open: the centre, and 135 u right or left of it (the ends of the stretched button). */
-private const val REVEAL_SIDE = 135f
-
-/** Where a board opens from: the centre of the button, or one of its stretched ends. */
-enum class GoReveal(val side: Int) { LEFT(-1), CENTRE(0), RIGHT(1) }
-
-/** The centre of the GO button from the bottom edge, for the circle reveal and the shockwave: the Dock's centre line, 52 u. */
+/** The centre of the GO button from the bottom edge, for the circle reveal and the shockwave: the Dock's centre line, 46 u. */
 fun goCentreFromBottom(bottomInset: Dp, u: Dp): Dp = bottomInset + u * (DockValues.DOCK_HEIGHT - DockValues.GO_LINE)
-
-fun goRevealOffset(reveal: GoReveal, u: Dp): Dp = u * (REVEAL_SIDE * reveal.side)
 
 /**
  * The Dock's own area: every GO effect (glow, pulse, flash ring, shockwave, globe) and the sides draw only
- * inside it, below the Dock's 1 dp line; nothing draws over that line.
+ * inside it, below the Dock's 1 u line; nothing draws over that line.
  */
-fun Modifier.simpleGoDockClip(): Modifier = drawWithContent {
-  clipRect(top = 1.dp.toPx()) { this@drawWithContent.drawContent() }
+fun Modifier.simpleGoDockClip(u: Dp): Modifier = drawWithContent {
+  clipRect(top = u.toPx()) { this@drawWithContent.drawContent() }
 }
 
 /**
- * SimpleGo: the solid dock with the round GO button (Main.dc.html). Sizes in u ([simpleGoDockUnit]). The
- * dock is 104 u high from the screen's bottom edge with a straight 1 dp hairline on top; nothing scrolls
- * behind it. GO is a 72 u circle in the Dock's exact vertical centre, 16 u below its line and 16 u above the
- * screen's edge, with the static chevrons on both sides on the same centre line, a gold glint that runs once
- * around the rim when the screen appears, and a gold shockwave when a drag opens a board. Every effect of
- * GO stays inside the Dock. [onAction] gets the decisions of [GoGestures], measured in u.
+ * SimpleGo: the solid dock with the round GO button (template release 1, sections 2, 3 and 11). Sizes in u
+ * ([simpleGoDockUnit]). The dock is 92 u high from the screen's bottom edge, the starry sky with a straight
+ * 1 u hairline on top; nothing scrolls behind it. GO is a 66 u circle in the Dock's exact vertical centre, 13 u
+ * below its top and 13 u above the screen's edge, with the static chevrons on both sides on the same centre
+ * line, a gold glint that runs once around the rim when the screen appears, and a gold shockwave when a drag
+ * opens a board. Pushed sideways GO opens ([GoOpening]): it keeps its place, and an extension with the word
+ * grows out of it under one continuous rim. Every effect of GO stays inside the Dock. [onAction] gets the
+ * decisions of [GoGestures], measured in u.
  *
  * B34: with the Dock's side handles (Phone handover 16): while a side opens, GO and the chevrons move
  * with the parallax and fade, and GO does nothing. The handles show with the chevrons (no board open).
+ *
+ * [onScreen] false (something covers the Dock) stops the sky: it draws nothing new until it is back.
+ *
+ * B35b: while a menu is open above the Dock ([upperMenuOpen]) GO is a small red X, and all it does is close it.
  */
 @Composable
-fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset: Dp, onAction: (GoAction) -> Unit) {
-  val palette = simpleGoPalette()
+fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOpen: Boolean, bottomInset: Dp, onScreen: Boolean, onAction: (GoAction) -> Unit) {
   val density = LocalDensity.current
   val u = simpleGoDockUnit()
   val goSize = u * DockValues.GO_SIZE
@@ -123,7 +132,8 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
   val dockHeight = u * DockValues.DOCK_HEIGHT
   val haptic = LocalHapticFeedback.current
   val scope = rememberCoroutineScope()
-  val gestures = remember { GoGestures() }
+  // The first 6 u only decide the direction; the threshold counts from there
+  val gestures = remember { GoGestures(slopDp = GoOpening.DEAD_ZONE, sideDp = GoOpening.DEAD_ZONE + GoOpening.ARMED_AT) }
   // B34: the slide of the Dock's sides and the help of a tile
   val slide = remember { DockSlideState() }
   val help = remember { mutableStateOf<DockHelpRequest?>(null) }
@@ -134,46 +144,43 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
   val currentSideOpen by rememberUpdatedState(sideOpen)
   val currentBoardOpen by rememberUpdatedState(boardOpen)
   val currentOnAction by rememberUpdatedState(onAction)
+  val currentUpperMenuOpen by rememberUpdatedState(upperMenuOpen)
+  val closeX by animateFloatAsState(if (upperMenuOpen) 1f else 0f, tween(SgMenuValues.RISE_MS, easing = SimpleGoPageEasing), label = "menuX")
 
   var axis by remember { mutableStateOf(GoAxis.NONE) }
-  var dragging by remember { mutableStateOf(false) }
   var pressed by remember { mutableStateOf(false) }
   var dragDown by remember { mutableStateOf(0f) }
-  // The stretch (dp) and its side; it springs back after the release
-  val stretch = remember { Animatable(0f) }
-  var side by remember { mutableStateOf(1) }
-  val scale by animateFloatAsState(if (pressed && !dragging) 0.94f else 1f, SimpleGo.press(), label = "goPress")
+  // GO's sideways travel ([GoOpening], u, > 0 to the right); it springs back after the release
+  val opening = remember { mutableFloatStateOf(0f) }
+  var closing by remember { mutableStateOf<Job?>(null) }
+  val scale by animateFloatAsState(if (pressed) DockValues.GO_PRESSED else 1f, SimpleGo.press(), label = "goPress")
   // The shockwave
-  val wave = remember { Animatable(0f) }
-  var waveReveal by remember { mutableStateOf<GoReveal?>(null) }
+  val wave = remember { Animatable(1f) }
 
   fun act(action: GoAction) {
-    when (action) {
-      GoAction.SEARCH -> waveReveal = GoReveal.CENTRE
-      GoAction.SCAN -> waveReveal = GoReveal.RIGHT
-      GoAction.LINK -> waveReveal = GoReveal.LEFT
-      GoAction.SECURITY_CENTRE -> haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-      else -> {}
-    }
+    if (action == GoAction.SECURITY_CENTRE) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     if (action == GoAction.SEARCH || action == GoAction.SCAN || action == GoAction.LINK) {
       scope.launch {
         wave.snapTo(0f)
         wave.animateTo(1f, tween(760, easing = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f)))
-        waveReveal = null
       }
     }
     if (action != GoAction.NONE) currentOnAction(action)
   }
 
-  // The dock
+  // The dock: the starry sky under the hairline
   Box(
     Modifier
       .align(Alignment.BottomCenter)
       .fillMaxWidth()
       .height(dockHeight + bottomInset)
-      .background(palette.background)
-      .drawBehind { drawRect(SimpleGo.Hairline, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
-  )
+      .drawWithContent {
+        drawContent()
+        drawRect(SimpleGo.Hairline, size = Size(size.width, u.toPx()))
+      }
+  ) {
+    SgSkyView(u, running = onScreen, Modifier.matchParentSize())
+  }
 
   // GO's layer: the shockwave, the chevrons and GO with all its effects, drawn only inside the Dock
   Box(
@@ -181,55 +188,62 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
       .align(Alignment.BottomCenter)
       .fillMaxWidth()
       .height(dockHeight + bottomInset)
-      .simpleGoDockClip()
+      .simpleGoDockClip(u)
   ) {
-    // The shockwave: a 44 u gold ring from the button, scaled from 0.3 to 26 in 760 ms
-    val reveal = waveReveal
-    if (reveal != null) {
+    // The shockwave: GO's circle as a gold ring, growing from 1 to 7 times its size in 760 ms
+    if (wave.value < 1f) {
       Canvas(Modifier.matchParentSize()) {
-        val p = wave.value
-        val r = (u * 22f).toPx() * (0.3f + 25.7f * p)
-        val c = Offset(size.width / 2 + goRevealOffset(reveal, u).toPx(), size.height - goCentreFromBottom(bottomInset, u).toPx())
-        val a = 1f - p
-        drawCircle(SimpleGo.Gold.copy(alpha = 0.35f * a), r, c, style = Stroke((u * 10f).toPx()))
-        drawCircle(SimpleGo.GoldLight.copy(alpha = a), r, c, style = Stroke((u * 2f).toPx()))
+        val a = WAVE_ALPHA * (1f - wave.value)
+        val c = Offset(size.width / 2, size.height - goCentreFromBottom(bottomInset, u).toPx())
+        val r = goSize.toPx() / 2f
+        // The glow keeps its shape while it grows: drawn once at the size of GO and scaled as CSS scales it
+        scale(1f + 6f * wave.value, c) {
+          val outside = Path().apply { addOval(Rect(c, r)) }
+          clipPath(outside, ClipOp.Difference) { drawSimpleGoDiscGlow(c, r, (u * 18f).toPx(), SimpleGo.Gold.copy(alpha = 0.5f * a)) }
+          val w = (u * 2f).toPx()
+          drawCircle(SimpleGo.Gold.copy(alpha = a), r - w / 2, c, style = Stroke(w))
+        }
       }
     }
 
-    // The chevrons: three per side, brightest nearest the button, on GO's centre line; hidden while the
-    // button is dragged
-    val chevronAlpha by animateFloatAsState(if (showChevrons && !dragging) 1f else 0f, tween(200), label = "chevrons")
+    // The chevrons: three per side, brightest nearest the button, on GO's centre line; those on the side GO
+    // opens into fade with its way
+    val chevronAlpha by animateFloatAsState(if (showChevrons && axis != GoAxis.Y) 1f else 0f, tween(200), label = "chevrons")
     if (chevronAlpha > 0f) {
       val room = u * CHEVRON_GLOW_ROOM
-      Row(
-        Modifier
-          .align(Alignment.BottomCenter)
-          // The row's centre (a chevron is 18 u high) on the Dock's centre line
-          .padding(bottom = goCentreFromBottom(bottomInset, u) - u * (CHEVRON_HEIGHT / 2) - room)
-          .graphicsLayer {
-            alpha = chevronAlpha * middleAlpha
-            translationX = (u * middleShift).toPx()
-          }
-          // Room for the glow inside the layer of the fade
-          .padding(room),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        GoChevrons(left = true, u)
-        Spacer(Modifier.width(goSize + u * (CHEVRON_GAP * 2)))
-        GoChevrons(left = false, u)
+      for (right in listOf(false, true)) {
+        val centre = if (right) CHEVRONS_RIGHT else -CHEVRONS_LEFT
+        Box(
+          Modifier
+            .align(Alignment.BottomCenter)
+            // The row's centre (a chevron is 18 u high) on the Dock's centre line
+            .padding(bottom = goCentreFromBottom(bottomInset, u) - u * (CHEVRON_HEIGHT / 2) - room)
+            .graphicsLayer {
+              alpha = chevronAlpha * middleAlpha * GoOpening.chevronAlpha(opening.floatValue, right)
+              translationX = (u * (middleShift + centre)).toPx()
+            }
+            // Room for the glow inside the layer of the fade
+            .padding(room)
+        ) {
+          GoChevrons(left = !right, u)
+        }
       }
     }
 
-    // The button: centred; it stretches towards the side it is pushed to
-    val ext = stretch.value
-    val width = goSize + u * ext
-    val shift = if (side > 0) ext / 2 else -ext / 2
+    // The button: centred, it never moves; pushed sideways it opens towards that side
+    val opened by remember { derivedStateOf { GoOpening.length(opening.floatValue) >= GoOpening.MIN_LENGTH } }
+    val toRight by remember { derivedStateOf { opening.floatValue >= 0f } }
+    val armed by remember { derivedStateOf { GoOpening.armed(opening.floatValue) } }
     val glint = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
       delay(900)
       glint.animateTo(1f, tween(2400, easing = LinearEasing))
     }
-    val description = stringResource(MR.strings.sx_go_description)
+    val doubleTapName = SgDock.slots().doubleTap()?.label?.let { stringResource(it) }
+    val description = if (doubleTapName == null) stringResource(MR.strings.sx_go_description) else String.format(stringResource(MR.strings.sx_go_description_double), doubleTapName)
+    val scanLabel = stringResource(MR.strings.sx_go_scan)
+    val linkLabel = stringResource(MR.strings.sx_go_link)
+    val closeLabel = stringResource(MR.strings.sx_menu_close)
     // B28: the connection state on GO (heartbeat while connecting, grey offline)
     val heartbeat = rememberGoHeartbeat(if (SimpleGoConnectionStatus.enabled) SimpleGoConnectionStatus.phase.value else SimpleGoConnPhase.CONNECTED)
     // The visible button
@@ -237,26 +251,39 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
       Modifier
         .align(Alignment.BottomCenter)
         .padding(bottom = bottomInset + goBottom)
-        .offset { IntOffset((u * shift).roundToPx(), 0) }
-        .size(width, goSize)
+        .size(goSize)
         .graphicsLayer {
-          scaleX = scale
-          scaleY = scale
-          alpha = middleAlpha
+          val s = scale * (1f - 0.4f * closeX)
+          scaleX = s
+          scaleY = s
+          alpha = middleAlpha * (1f - closeX)
           translationX = (u * middleShift).toPx()
-        }
-        .goHeartbeatGround(heartbeat, RoundedCornerShape(50), u) { stretch.value * 0.12f }
-        .drawWithContent {
-          drawContent()
-          drawGoRim(heartbeat, (u * DockValues.GO_RIM).toPx())
-          drawGlint(glint.value, (u * DockValues.GO_RIM).toPx())
         },
       contentAlignment = Alignment.Center
     ) {
-      GoContent(ext, side, axis, dragDown, dragging, heartbeat, u)
+      Box(
+        Modifier
+          .matchParentSize()
+          .then(
+            if (opened) Modifier.drawBehind { drawGoOpened(heartbeat, opening.floatValue, u) }
+            else Modifier.goHeartbeatGround(heartbeat, CircleShape, u)
+          )
+          .drawWithContent {
+            drawContent()
+            if (!opened) {
+              drawGoRim(heartbeat, (u * DockValues.GO_RIM).toPx())
+              drawGlint(glint.value, (u * DockValues.GO_RIM).toPx())
+            }
+          }
+      )
+      if (opened) {
+        GoOpeningLabel(if (toRight) scanLabel else linkLabel, if (toRight) SimpleGoDesignIcons.ScanBold else SimpleGoDesignIcons.LinkBold, armed, u) { opening.floatValue }
+      }
+      GoContent(if (axis == GoAxis.Y) dragDown else 0f, heartbeat, u)
     }
+    SgMenuClose(closeX, u, Modifier.align(Alignment.BottomCenter).padding(bottom = goCentreFromBottom(bottomInset, u) - u * 12f))
     // The touch area: the circle at rest, fixed, so that the drag is measured against the screen
-    // and not against the stretching button. A drag keeps going to it outside its bounds.
+    // and not against what is drawn. A drag keeps going to it outside its bounds.
     Box(
       Modifier
         .align(Alignment.BottomCenter)
@@ -264,10 +291,22 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
         .size(goSize)
         .then(
           if (sideOpen) Modifier.clearAndSetSemantics { }
+          else if (upperMenuOpen) Modifier.semantics(mergeDescendants = true) {
+            contentDescription = closeLabel
+            role = Role.Button
+            onClick { SgMenus.close(); true }
+          }
           else Modifier.semantics(mergeDescendants = true) {
             contentDescription = description
             role = Role.Button
             onClick { act(if (currentBoardOpen) GoAction.CLOSE_BOARD else GoAction.TOGGLE_MENU); true }
+            // What a push to the side does, for TalkBack
+            if (!boardOpen) {
+              customActions = listOf(
+                CustomAccessibilityAction(scanLabel) { act(GoAction.SCAN); true },
+                CustomAccessibilityAction(linkLabel) { act(GoAction.LINK); true },
+              )
+            }
           }
         )
         .pointerInput(u) {
@@ -275,9 +314,14 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
             val down = awaitFirstDown(requireUnconsumed = false)
             // While a side of the Dock is open GO is faded and does nothing
             if (currentSideOpen) return@awaitEachGesture
+            if (currentUpperMenuOpen) {
+              if (waitForUpOrCancellation() != null) SgMenus.close()
+              return@awaitEachGesture
+            }
             val t0 = down.uptimeMillis
             gestures.down(t0, currentBoardOpen)
             pressed = true
+            closing?.cancel()
             val holdJob: Job = scope.launch {
               delay(gestures.holdMs)
               val a = gestures.holdDue(t0 + gestures.holdMs)
@@ -301,13 +345,9 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
               if (gestures.dragging) {
                 holdJob.cancel()
                 change.consume()
-                dragging = true
                 axis = gestures.axis
                 dragDown = gestures.dragDown
-                if (gestures.axis == GoAxis.X) {
-                  side = if (gestures.dragX >= 0) 1 else -1
-                  scope.launch { stretch.snapTo(gestures.stretch) }
-                }
+                if (gestures.axis == GoAxis.X) opening.floatValue = GoOpening.travel(gestures.dragX)
               }
             }
             holdJob.cancel()
@@ -316,10 +356,21 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
               GoAction.NONE
             }
             pressed = false
-            dragging = false
             dragDown = 0f
             axis = GoAxis.NONE
-            scope.launch { stretch.animateTo(0f, SimpleGo.go()) }
+            if (opening.floatValue != 0f) {
+              closing = scope.launch {
+                val spring = GoOpeningSpring(opening.floatValue)
+                var last = withFrameNanos { it }
+                while (true) {
+                  val now = withFrameNanos { it }
+                  val rest = spring.step((now - last) / 1e9f)
+                  last = now
+                  opening.floatValue = spring.travel
+                  if (rest) break
+                }
+              }
+            }
             act(action)
           }
         }
@@ -327,22 +378,90 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
   }
   // B34: the side handles and their panels, and the help of a tile over everything
   if (sides) {
-    SimpleGoDockSides(slide, shown = showChevrons, bottomInset = bottomInset, u = u) { help.value = it }
+    SimpleGoDockSides(slide, shown = showChevrons, bottomInset = bottomInset, u = u, opening = { opening.floatValue }) { help.value = it }
     SimpleGoDockHelp(help.value) { help.value = null }
   }
 }
 
-/** The chevrons' distance from GO, u. */
-private const val CHEVRON_GAP = 10f
-/** The icons of the action labels: CSS "drop-shadow(0 0 4px rgba(212,175,55,.8))" (GoReference-approved). */
+/** The middle of the chevrons left and right of GO, from GO's centre, u (the preview's 152 and 298 of 480, each 34 wide). */
+private const val CHEVRONS_LEFT = 71f
+private const val CHEVRONS_RIGHT = 75f
+/** The shockwave starts at this opacity. */
+private const val WAVE_ALPHA = 0.9f
+/** The search symbol: CSS "drop-shadow(0 0 4px rgba(212,175,55,.8))" (GoReference-approved). */
 private val LabelIconGlow = SimpleGo.Gold.copy(alpha = 0.8f)
-/** Room around a label for its glow, u. */
-private const val GLOW_ROOM = 12f
+/** Room around the word GO for its glow, u: the text shadow of CSS 6 u (sigma 3 u) reaches 9 u (3 sigma). */
+private const val WORD_GLOW_ROOM = 12f
+
 /**
- * Room around the word GO for its glow, u: the text shadow of CSS 14 u (sigma 7 u) reaches 21 u (3 sigma);
- * 24 u leaves it whole, also while the word fades or is blurred by a push.
+ * GO opened by [travel] (section 11): the circle and the extension as one shape, filled with GO's ground,
+ * one rim around their union without a seam, and the glow of that union. Past the threshold rim and glow
+ * brighten. Drawn to the right, mirrored for the left. This scope is GO's circle.
  */
-private const val WORD_GLOW_ROOM = 24f
+private fun DrawScope.drawGoOpened(hb: GoHeartbeat, travel: Float, u: Dp) {
+  val px = u.toPx()
+  val c = Offset(size.width / 2, size.height / 2)
+  val r = size.width / 2
+  val rim = DockValues.GO_RIM * px
+  val half = GoOpening.HEIGHT * px / 2
+  val end = c.x + r + GoOpening.length(travel) * px
+  // The union, [inset] px inside its outer edge
+  fun shape(inset: Float): Path {
+    val circle = Path().apply { addOval(Rect(c, r - inset)) }
+    val h = half + rim - inset
+    val extension = Path().apply { addRoundRect(RoundRect(c.x - rim + inset, c.y - h, end - inset, c.y + h, CornerRadius(h))) }
+    return Path.combine(PathOperation.Union, circle, extension)
+  }
+  val armed = GoOpening.armed(travel)
+  val outer = shape(0f)
+  scale(if (travel < 0f) -1f else 1f, 1f, c) {
+    if (armed) drawSimpleGoOpenedGlow(c, r, 2 * (half + rim), end, GoOpening.ARMED_GLOW * px, SimpleGo.Gold.copy(alpha = GoOpening.ARMED_GLOW_ALPHA), outer)
+    else drawSimpleGoOpenedGlow(c, r, 2 * (half + rim), end, hb.glowRadius * px, hb.glowColor, outer)
+    // The outer ring of the pulse while connecting runs around the circle, outside the union
+    clipPath(outer, ClipOp.Difference) { drawGoRing(hb, u) }
+    // The ground reaches under the middle of the rim, so that its edge does not show
+    clipPath(shape(rim / 2)) { drawGoGround(hb, rim, right = end) }
+    val edge = Path.combine(PathOperation.Difference, outer, shape(rim))
+    drawPath(edge, if (armed) SimpleGo.GoldArmed else hb.rimColor.copy(alpha = hb.rimAlpha))
+  }
+}
+
+/**
+ * The word in GO's extension with its icon: "Scan QR" to the right, "Create link" to the left. Laid out once;
+ * while GO opens it only moves with the middle of the visible extension and fades in. A word wider than the
+ * visible extension is drawn smaller as a whole, so that no language ever shows it cut.
+ */
+@Composable
+private fun GoOpeningLabel(text: String, icon: SimpleGoIcon, armed: Boolean, u: Dp, travel: () -> Float) {
+  Box(
+    Modifier
+      .requiredSize(u * GoOpening.labelWidth(GoOpening.MAX_LENGTH), u * GoOpening.HEIGHT)
+      .graphicsLayer {
+        val t = travel()
+        val length = GoOpening.length(t)
+        val x = DockValues.GO_SIZE / 2f - GoOpening.LABEL_OVERLAP + GoOpening.labelWidth(length) / 2f
+        translationX = (u * (if (t < 0f) -x else x)).toPx()
+        alpha = GoOpening.labelAlpha(length)
+      }
+      .clearAndSetSemantics { },
+    contentAlignment = Alignment.Center
+  ) {
+    Row(
+      Modifier
+        .wrapContentSize(unbounded = true)
+        .graphicsLayer {
+          val fit = GoOpening.labelScale(size.width / u.toPx(), GoOpening.length(travel()))
+          scaleX = fit
+          scaleY = fit
+        },
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(u * GoOpening.LABEL_GAP)
+    ) {
+      SimpleGoIconView(icon, u * GoOpening.LABEL_ICON, if (armed) SimpleGo.GoldArmed else SimpleGo.Gold)
+      Text(text, style = sgExactTextStyle(GoOpening.LABEL_SIZE, u, SimpleGo.Glint, FontWeight.SemiBold, lineHeight = 1f), maxLines = 1, softWrap = false)
+    }
+  }
+}
 
 @Composable
 private fun GoChevrons(left: Boolean, u: Dp) {
@@ -364,7 +483,7 @@ private fun GoChevrons(left: Boolean, u: Dp) {
           drawShapeGlow(if (left) "go.chevron.left" else "go.chevron.right", CHEVRON_GLOW_SIGMA * s, SimpleGo.Gold.copy(alpha = CHEVRON_GLOW_ALPHA)) {
             drawPath(path, Color.White, style = Stroke(CHEVRON_STROKE * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
           }
-          drawPath(path, SimpleGo.GoldLight, style = Stroke(CHEVRON_STROKE * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+          drawPath(path, SimpleGo.Glint, style = Stroke(CHEVRON_STROKE * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
       }
     }
@@ -380,35 +499,21 @@ private const val CHEVRON_GLOW_SIGMA = 4f
 private const val CHEVRON_GLOW_ALPHA = 0.7f
 
 /**
- * The label and the action labels of the button, as in the design: while stretching, "GO"
- * slides out sideways and fades (progress = stretch / 28 u); the action label wipes in from the
- * stretched end (progress = (stretch - 36 u) / 64 u). Dragging down shows the search symbol. Every size
- * in [u], the text too.
+ * What is in GO's circle: the word, while connecting the globe, and while GO is pulled down ([dragDown], u)
+ * the search symbol in their place. The word stays when GO opens sideways. Every size in [u], the text too.
  */
 @Composable
-private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Float, dragging: Boolean, heartbeat: GoHeartbeat, u: Dp) {
+private fun BoxScope.GoContent(dragDown: Float, heartbeat: GoHeartbeat, u: Dp) {
   val density = LocalDensity.current
-  val out = when {
-    axis == GoAxis.Y -> (dragDown / 12f).coerceIn(0f, 1f)
-    else -> (ext / 28f).coerceIn(0f, 1f)
-  }
-  val inn = ((ext - 36f) / 64f).coerceIn(0f, 1f)
-  val down = if (axis == GoAxis.Y) ((dragDown - 14f) / 18f).coerceIn(0f, 1f) else 0f
-  val labelStyle = TextStyle(
-    fontFamily = Inter,
-    fontSize = 16.sp * u.value,
-    fontWeight = FontWeight.SemiBold,
-    letterSpacing = 0.2.sp * u.value,
-    color = SimpleGo.GoldLight,
-    shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.6f), Offset.Zero, with(density) { cssTextShadowRadius(u * 10f) })
-  )
+  val out = (dragDown / 12f).coerceIn(0f, 1f)
+  val down = ((dragDown - 14f) / 18f).coerceIn(0f, 1f)
 
   // GO, centred by its letters on the Dock's centre line: the letters' middle (G and O run from -14 to 714
   // of 1000 in Space Grotesk Bold: 0.35 em above the baseline) exactly on the middle of the button, not the
   // middle of the line box placed in whole pixels; while connecting the globe takes its place (B34),
   // offline it is grey
   val grey = heartbeat.grey.value
-  val wordSize = 22.sp * u.value
+  val wordSize = with(density) { (u * DockValues.GO_WORD).toSp() }
   var baseline by remember { mutableFloatStateOf(Float.NaN) }
   var textTop by remember { mutableFloatStateOf(0f) }
   var buttonHeight by remember { mutableFloatStateOf(0f) }
@@ -426,9 +531,9 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
         // While it fades its opacity applies to each drawing, without an offscreen copy cut to the layer
         compositingStrategy = CompositingStrategy.ModulateAlpha
         val capShift = if (baseline.isNaN() || buttonHeight <= 0f) 0f else buttonHeight / 2f + 0.35f * wordSize.toPx() - (textTop + baseline)
-        val move = with(density) { if (axis == GoAxis.Y) 0f else (-side * out * (u * 34f).toPx()) }
-        translationX = move
-        translationY = capShift + if (axis == GoAxis.Y) with(density) { out * (u * 18f).toPx() } else 0f
+        // The spacing after the last letter does not count: the two letters are centred, as in the preview
+        translationX = (u * (DockValues.GO_WORD_SPACING / 2f)).toPx()
+        translationY = capShift + with(density) { out * (u * 18f).toPx() }
         val s = (1f - 0.45f * out) * heartbeat.wordScale
         scaleX = s
         scaleY = s
@@ -440,52 +545,16 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
       fontFamily = SpaceGrotesk,
       fontSize = wordSize,
       fontWeight = FontWeight.Bold,
-      letterSpacing = 3.sp * u.value,
-      color = lerp(SimpleGo.GoldLight, GoHeartbeat.OfflineWord, grey),
-      shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.75f * (1f - grey)), Offset.Zero, with(density) { cssTextShadowRadius(u * 14f) })
+      letterSpacing = with(density) { (u * DockValues.GO_WORD_SPACING).toSp() },
+      color = lerp(SimpleGo.Glint, GoHeartbeat.OfflineWord, grey),
+      shadow = Shadow(SimpleGo.Gold.copy(alpha = DockValues.GO_WORD_GLOW_ALPHA * (1f - grey)), Offset.Zero, with(density) { cssTextShadowRadius(u * DockValues.GO_WORD_GLOW) })
     ),
     maxLines = 1,
     onTextLayout = { r -> baseline = r.firstBaseline }
   )
-  // The globe while connecting (B34), in the circle of the button; it leaves as GO does when the button is pushed
-  GoGlobe(heartbeat, u, Modifier.graphicsLayer {
-    translationX = with(density) { if (axis == GoAxis.Y) 0f else (-side * out * (u * 34f).toPx()) }
-    alpha = 1f - out
-  })
+  // The globe while connecting (B34), in the circle of the button; it leaves as GO does when the button is pulled down
+  GoGlobe(heartbeat, u, Modifier.graphicsLayer { alpha = 1f - out })
 
-  // Right: "QR scannen" with the scan symbol, wiping in from the right end. The wipe clips with
-  // GLOW_ROOM around the label, so that its glow is not cut off
-  if (side > 0 && inn > 0f) {
-    Row(
-      Modifier
-        .align(Alignment.CenterEnd)
-        .padding(end = u * (22f - GLOW_ROOM))
-        .graphicsLayer { translationX = with(density) { (1f - inn) * (u * 26f).toPx() } }
-        .drawWithContent { clipRect(left = size.width * (1f - inn)) { this@drawWithContent.drawContent() } }
-        .padding(u * GLOW_ROOM),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(u * 8f)
-    ) {
-      Text(stringResource(MR.strings.sx_go_scan), style = labelStyle, maxLines = 1)
-      SimpleGoGlowIcon(SimpleGoDesignIcons.ScanBold, u * 20f, SimpleGo.GoldLight, LabelIconGlow, u * 4f)
-    }
-  }
-  // Left: "Link erzeugen" with the link symbol, wiping in from the left end
-  if (side < 0 && inn > 0f) {
-    Row(
-      Modifier
-        .align(Alignment.CenterStart)
-        .padding(start = u * (22f - GLOW_ROOM))
-        .graphicsLayer { translationX = with(density) { -(1f - inn) * (u * 26f).toPx() } }
-        .drawWithContent { clipRect(right = size.width * inn) { this@drawWithContent.drawContent() } }
-        .padding(u * GLOW_ROOM),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(u * 8f)
-    ) {
-      SimpleGoGlowIcon(SimpleGoDesignIcons.LinkBold, u * 20f, SimpleGo.GoldLight, LabelIconGlow, u * 4f)
-      Text(stringResource(MR.strings.sx_go_link), style = labelStyle, maxLines = 1)
-    }
-  }
   // Down: the search symbol
   if (down > 0f) {
     SimpleGoGlowIcon(
@@ -501,11 +570,8 @@ private fun BoxScope.GoContent(ext: Float, side: Int, axis: GoAxis, dragDown: Fl
   }
 }
 
-private val TorLand = Color(0xFFB98BDC)
-private val TorGround = Color(0xFF1F132B)
-
 /**
- * The globe in GO while it connects (16.9): 46 u, 13 u from the rim, one turn in 12 s counted from the start of
+ * The globe in GO while it connects (16.9), [DockValues.GLOBE_SIZE], one turn in 12 s counted from the start of
  * connecting; violet while Tor connects (on Android: waiting for Orbot), else the accent's top colour on its
  * dark surface. It turns only while it shows.
  */
@@ -525,8 +591,8 @@ private fun GoGlobe(heartbeat: GoHeartbeat, u: Dp, modifier: Modifier) {
   if (!visible) return
   val accent = SimpleGoAccent.current.value
   val tor = SimpleGoConnectionStatus.torStep.value
-  val land by animateColorAsState(if (tor) TorLand else accent.top, tween(300), label = "globeLand")
-  val ground by animateColorAsState(if (tor) TorGround else accent.surface, tween(300), label = "globeGround")
+  val land by animateColorAsState(if (tor) SimpleGo.TorLand else accent.top, tween(300), label = "globeLand")
+  val ground by animateColorAsState(if (tor) SimpleGo.TorGround else accent.surface, tween(300), label = "globeGround")
   Canvas(modifier.size(u * DockValues.GLOBE_SIZE)) {
     with(globe) { draw(center, size.minDimension / 2 * GLOBE_RADIUS, angle.floatValue, land, ground, heartbeat.globeAlpha) }
   }
@@ -550,7 +616,7 @@ private val SheenEase = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
  * whole time [t] (0 to 1, linear), the opacity rises over the first 12 % and falls over the last 15 %,
  * each part eased on its own. It then rests.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlint(t: Float, w: Float) {
+private fun DrawScope.drawGlint(t: Float, w: Float) {
   if (t <= 0f || t >= 1f) return
   val a = when {
     t < 0.12f -> SheenEase.transform(t / 0.12f)
@@ -569,8 +635,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlint(t: Float,
     drawRoundRect(
       brush,
       topLeft = Offset(w / 2, w / 2),
-      size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-      cornerRadius = androidx.compose.ui.geometry.CornerRadius((size.height - w) / 2),
+      size = Size(size.width - w, size.height - w),
+      cornerRadius = CornerRadius((size.height - w) / 2),
       style = Stroke(w)
     )
   }

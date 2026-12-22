@@ -38,9 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.text.SgFitText
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.*
+import chat.simplex.common.views.remote.appBehindIsOff
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.UserProfileView
 import chat.simplex.res.*
@@ -129,8 +132,9 @@ fun SimpleGoMenuBoard(shown: Boolean, bottomInset: Dp, openBoard: (GoBoard) -> U
         }
       }
     }
+    val doubleTap = SgDock.slots().doubleTap()?.label?.let { stringResource(it) }
     Text(
-      stringResource(MR.strings.sx_menu_hint),
+      if (doubleTap == null) stringResource(MR.strings.sx_menu_hint) else String.format(stringResource(MR.strings.sx_menu_hint_double), doubleTap),
       Modifier.simpleGoFadeIn(shown, 300, 300),
       style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 1.5f, align = TextAlign.Center)
     )
@@ -178,20 +182,21 @@ private fun MenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, enab
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
   ) {
     Leuchtring(icon, 52.dp, iconSize = 22.dp)
-    Text(label, style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = 2)
+    // One word stays in one piece: it gets smaller, down to three quarters, instead of breaking in the middle
+    SgFitText(label, style = simpleGoTextStyle(14f, Color(0xFFEDEDEF), FontWeight.Medium, lineHeight = 18f / 14f, align = TextAlign.Center), maxLines = if (' ' in label) 2 else 1)
   }
 }
 
 // The circle reveal
 
 /**
- * A board that opens as a circle from the GO button: from its centre or one of its stretched
- * ends (620 ms, cubic-bezier(.65, 0, .15, 1)), and closes back into it (420 ms,
+ * A board that opens as a circle from the GO button: from its centre
+ * (620 ms, cubic-bezier(.65, 0, .15, 1)), and closes back into it (420 ms,
  * cubic-bezier(.4, 0, .6, 1)). Its content exists only while it is visible, so that the camera
  * and the timers stop when it is closed.
  */
 @Composable
-fun BoxScope.SimpleGoRevealBoard(open: Boolean, from: GoReveal, bottomInset: Dp, content: @Composable (shown: Boolean) -> Unit) {
+fun BoxScope.SimpleGoRevealBoard(open: Boolean, bottomInset: Dp, content: @Composable (shown: Boolean) -> Unit) {
   val p = remember { Animatable(0f) }
   LaunchedEffect(open) {
     if (open) p.animateTo(1f, tween(620, easing = CubicBezierEasing(0.65f, 0f, 0.15f, 1f)))
@@ -204,7 +209,7 @@ fun BoxScope.SimpleGoRevealBoard(open: Boolean, from: GoReveal, bottomInset: Dp,
     Modifier
       .matchParentSize()
       .graphicsLayer {
-        val c = Offset(size.width / 2 + with(density) { goRevealOffset(from, u).toPx() }, size.height - with(density) { goCentreFromBottom(bottomInset, u).toPx() })
+        val c = Offset(size.width / 2, size.height - with(density) { goCentreFromBottom(bottomInset, u).toPx() })
         val far = max(max(hypot(c.x, c.y), hypot(size.width - c.x, c.y)), max(hypot(c.x, size.height - c.y), hypot(size.width - c.x, size.height - c.y)))
         clip = true
         shape = CircleRevealShape(c, far * p.value)
@@ -238,7 +243,8 @@ fun SimpleGoSearchBoard(shown: Boolean, bottomInset: Dp) {
   val noLink = remember { mutableStateOf(false) }
   val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
   val q = query.trim()
-  val results = filteredChats(noLink, noLinkChats, q, chatModel.chats.value.toList(), null)
+  // B35b: nothing of an App that is off is found
+  val results = filteredChats(noLink, noLinkChats, q, chatModel.chats.value.toList(), null).filter { !appBehindIsOff(it.chatInfo) }
   Column(
     Modifier
       .fillMaxSize()

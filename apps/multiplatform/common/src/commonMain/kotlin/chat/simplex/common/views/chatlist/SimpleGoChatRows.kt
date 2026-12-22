@@ -10,13 +10,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import chat.simplex.common.model.*
+import chat.simplex.common.simplego.text.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.ProfileImage
 import chat.simplex.res.*
@@ -37,16 +41,22 @@ val LocalSimpleGoChatRows = staticCompositionLocalOf { false }
  */
 fun simpleGoUncaptionedPhoto(mc: MsgContent?): Boolean = mc is MsgContent.MCImage && mc.text.isBlank()
 
-/** Padding of one row of the design: 72 dp high with the 48 dp disc; the separators span the whole list width. */
-val SimpleGoChatRowPadding = PaddingValues(vertical = 12.dp)
+/** The rows of the main views in u: 12 from the edges, 8 between two rows. Their sizes follow the text size ([SgRowLayout]). */
+object SimpleGoRowValues {
+  const val MARGIN = 12f
+  const val GAP = 8f
+  const val RADIUS = 10f
+}
 
-/** The style of the one preview line: 14 sp, secondary text. */
+/** The style of the one preview line. */
 @Composable
-fun simpleGoPreviewStyle(): TextStyle = simpleGoTextStyle(14f, simpleGoPalette().secondary, lineHeight = 1.3f)
+fun simpleGoPreviewStyle(): TextStyle =
+  sgExactTextStyle(SgTextSize.PREVIEW.at(SgText.step.value), simpleGoDockUnit(), SimpleGo.Secondary, lineHeight = SgRowLayout.PREVIEW_LINE)
 
 /**
- * One row of the chat list design (Main.dc.html): a 48 dp disc, the name and one line of preview,
- * on the right the time and, if there are unread messages, the gold badge below it.
+ * One row of a main view (template release 2, section 3): the disc, the name with an optional [count] after it and
+ * one line of preview. With Small and Normal the time stands beside the name and the badge of the unread messages
+ * below it; with the large steps the badge ends the name's line and the time stands on the second one.
  */
 @Composable
 fun SimpleGoChatRowLayout(
@@ -55,51 +65,77 @@ fun SimpleGoChatRowLayout(
   time: String?,
   unread: String?,
   unreadMuted: Boolean,
+  count: String? = null,
   preview: @Composable () -> Unit,
 ) {
-  val palette = simpleGoPalette()
-  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-    disc()
-    Spacer(Modifier.width(14.dp))
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      Text(name, style = simpleGoTextStyle(16f, palette.text, FontWeight.SemiBold, lineHeight = 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Box(Modifier.fillMaxWidth()) { preview() }
+  val u = simpleGoDockUnit()
+  val step = SgText.step.value
+  val layout = remember(step) { SgRowLayout(step) }
+  val timeText: @Composable (Modifier) -> Unit = { m ->
+    if (time != null) Text(
+      time, m.padding(top = u * layout.timeTop),
+      style = sgExactTextStyle(SgTextSize.TIME.at(step), u, SimpleGo.Secondary, lineHeight = SgRowLayout.TIME_LINE), maxLines = 1
+    )
+  }
+  val badge: @Composable (Modifier) -> Unit = { m ->
+    if (unread != null) Box(
+      m
+        .padding(top = u * layout.badgeTop)
+        .defaultMinSize(minWidth = u * SgDerivedSize.badge(step))
+        .height(u * SgDerivedSize.badge(step))
+        .background(if (unreadMuted) SimpleGo.Secondary else SimpleGo.Gold, RoundedCornerShape(50))
+        .padding(horizontal = u * 6f),
+      contentAlignment = Alignment.Center
+    ) {
+      Text(unread, style = sgExactTextStyle(SgDerivedSize.badgeText(step), u, SimpleGo.OnGoldGlyph, FontWeight.Bold, align = TextAlign.Center), maxLines = 1)
     }
-    if (time == null && unread == null) return@Row
-    Spacer(Modifier.width(14.dp))
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      if (time != null) Text(time, style = simpleGoTextStyle(12f, palette.secondary, lineHeight = 1.3f), maxLines = 1)
-      if (unread != null) {
-        Box(
-          Modifier
-            .defaultMinSize(minWidth = 20.dp)
-            .height(20.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (unreadMuted) palette.secondary else palette.goldFill)
-            .padding(horizontal = 6.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(unread, style = simpleGoTextStyle(12f, palette.onGold, FontWeight.SemiBold, align = TextAlign.Center), maxLines = 1)
-        }
+  }
+  val atEnd = Modifier.padding(start = u * SgRowLayout.NAME_GAP)
+  Box(Modifier.fillMaxWidth().height(u * layout.height)) {
+    Box(Modifier.padding(start = u * SgRowLayout.PORTRAIT_LEFT, top = u * layout.portraitTop)) { disc() }
+    Row(Modifier.padding(start = u * layout.textLeft, end = u * SgRowLayout.RIGHT)) {
+      Row(Modifier.weight(1f).padding(top = u * layout.nameTop)) {
+        SgFitText(
+          name,
+          Modifier.weight(1f, fill = false).alignByBaseline(),
+          style = sgExactTextStyle(SgTextSize.LIST_NAME.at(step), u, SimpleGo.Text, FontWeight.SemiBold, lineHeight = SgRowLayout.NAME_LINE)
+        )
+        if (count != null) Text(
+          count,
+          Modifier.padding(start = u * 6f).alignByBaseline(),
+          style = sgExactTextStyle(SgDerivedSize.memberCount(step), u, SimpleGo.Technical, FontWeight.Medium, SpaceGrotesk, letterSpacing = 0.2f), maxLines = 1
+        )
       }
+      if (layout.badgeBesideName) badge(atEnd) else timeText(atEnd)
     }
+    Box(Modifier.padding(start = u * layout.textLeft, end = u * layout.previewRight(unread != null), top = u * layout.previewTop).fillMaxWidth()) { preview() }
+    val secondLine = Modifier.align(Alignment.TopEnd).padding(end = u * SgRowLayout.RIGHT)
+    if (layout.badgeBesideName) timeText(secondLine) else badge(secondLine)
   }
 }
 
-/**
- * The vault ("Tresor"): the private notes of upstream, renamed, with a 48 dp Leuchtring and no
- * time (Main.dc.html; folders and the vault design come with B18).
- */
+/** The disc of a row: a round portrait, or a ring icon with a line icon or the first letter of the name. */
 @Composable
-fun SimpleGoVaultRow() {
-  SimpleGoChatRowLayout(
-    disc = { Leuchtring(SimpleGoDesignIcons.Vault, 48.dp, iconSize = 22.dp) },
-    name = stringResource(MR.strings.sx_vault),
-    time = null,
-    unread = null,
-    unreadMuted = false,
+fun SimpleGoRowDisc(icon: SimpleGoIcon?, initials: String?, image: String? = null) {
+  val u = simpleGoDockUnit()
+  val portrait = u * SgTextSize.PORTRAIT.at(SgText.step.value)
+  if (image != null) {
+    ProfileImage(size = portrait, image = image)
+    return
+  }
+  Box(
+    Modifier.size(portrait).drawBehind {
+      val px = u.toPx()
+      val r = size.minDimension / 2
+      drawSimpleGoDiscGlow(center, r, 10f * px, SimpleGo.Gold.copy(alpha = 0.28f))
+      drawCircle(SimpleGo.RingGround, r)
+      drawCircle(SimpleGo.Gold, r - px, style = Stroke(2f * px))
+    },
+    contentAlignment = Alignment.Center
   ) {
-    SimpleGoPreviewText(stringResource(MR.strings.sx_vault_preview))
+    // The icon is 46 % of the ring in every step; the letter keeps its size
+    if (icon != null) SimpleGoGlowIcon(icon, portrait * 0.46f, SimpleGo.Glint, SimpleGo.Gold.copy(alpha = 0.7f), u * 3f)
+    else if (initials != null) Text(initials, style = sgExactTextStyle(15f, u, SimpleGo.Glint, FontWeight.Bold, SpaceGrotesk, align = TextAlign.Center))
   }
 }
 
@@ -110,14 +146,15 @@ fun SimpleGoPreviewText(text: String, color: Color = Color.Unspecified) {
   Text(text, style = if (color == Color.Unspecified) style else style.copy(color = color), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** The disc of a chat: its picture if it has one, else gold initials (avatars keep plain discs). */
+/** The disc of a chat: its picture if it has one, else the first letter; a group has the icon of its view. */
 @Composable
 fun SimpleGoChatDisc(chatInfo: ChatInfo) {
   val image = when (chatInfo) {
     is ChatInfo.Direct, is ChatInfo.Group, is ChatInfo.ContactRequest -> chatInfo.image
     else -> null
   }
-  SimpleGoDisc(icon = null, initials = simpleGoInitials(chatInfo.chatViewName), image = image)
+  if (chatInfo is ChatInfo.Group) SimpleGoRowDisc(if (chatInfo.groupInfo.isChannel) SimpleGoDesignIcons.Channels else SimpleGoDesignIcons.Groups, initials = null, image = image)
+  else SimpleGoRowDisc(icon = null, initials = simpleGoInitials(chatInfo.chatViewName), image = image)
 }
 
 @Composable
@@ -140,9 +177,9 @@ fun SimpleGoDisc(icon: SimpleGoIcon?, initials: String?, image: String? = null, 
 @Composable
 private fun SimpleGoConnectionDisc(connection: PendingContactConnection) {
   if (connection.pccConnId == SimpleGoSupport.pendingConnectionId.value || connection.localAlias == SimpleGoSupport.LOCAL_NAME) {
-    SimpleGoDisc(icon = null, initials = simpleGoInitials(connection.displayName))
+    SimpleGoRowDisc(icon = null, initials = simpleGoInitials(connection.displayName))
   } else {
-    SimpleGoDisc(icon = SimpleGoDesignIcons.Link, initials = null)
+    SimpleGoRowDisc(icon = SimpleGoDesignIcons.Link, initials = null)
   }
 }
 

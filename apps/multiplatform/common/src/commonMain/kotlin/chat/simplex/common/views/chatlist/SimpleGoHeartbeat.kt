@@ -69,7 +69,7 @@ class GoHeartbeat internal constructor() {
       return when {
         flashing && t < 360f -> lerpF(PULSE_LOW_GLOW, FLASH_GLOW, t / 360f)
         flashing -> lerpF(FLASH_GLOW, REST_GLOW, ((t - 360f) / 960f).coerceIn(0f, 1f))
-        else -> lerpF(REST_GLOW, 10f + 16f * p, mix.value)
+        else -> lerpF(REST_GLOW, (10f + 16f * p) * PULSE_SCALE, mix.value)
       }
     }
 
@@ -122,22 +122,24 @@ class GoHeartbeat internal constructor() {
 
   companion object {
     internal const val FLASH_END = 1320f
-    /** At rest: the token glow-go, "0 0 18 at 0.35" (design system, request 183). */
+    /** At rest: "0 0 8 at 0.22" (template release 1, section 3). */
     private const val REST_GLOW = DockValues.GO_GLOW
     private const val REST_GLOW_ALPHA = DockValues.GO_GLOW_ALPHA
-    private const val PULSE_LOW_GLOW = 10f
     /**
-     * The connect flash fits inside the Dock by itself (Sascha): the glow is drawn out to 3 sigma (blur / 2)
-     * from GO's edge, so a blur of 2 / 3 x (16 - 1.5) u ends 1.5 u short of the Dock's edge, below its
-     * 1 dp line (1 dp is at most 1.5 u on a screen of 320 dp or more).
+     * Every glow of GO fits inside the Dock by itself (Sascha): it is drawn out to 3 sigma (blur / 2) from
+     * GO's edge, so a blur of 2 / 3 x (13 - 1) u ends at the lower edge of the Dock's 1 u line.
      */
-    private const val FLASH_GLOW = 2f * (DockValues.GO_ABOVE - 1.5f) / 3f
-    /** The light ring (4 u outside the rim, 3 u wide) grows to an outer radius of 50 u: 2 u inside the Dock's edge. */
-    private const val FLASH_RING_END = (DockValues.GO_SIZE / 2f + 14f) / (DockValues.GO_SIZE / 2f + 4f)
-    val OfflineRim = Color(0xFF4A4A50)
-    val OfflineWord = Color(0xFF8A8A92)
-    val OfflineDiscTop = Color(0xFF1E1E22)
-    private val FlashGold = Color(0xFFEACB6B)
+    internal const val GLOW_MAX = 2f * (DockValues.GO_ABOVE - 1f) / 3f
+    private const val FLASH_GLOW = GLOW_MAX
+    /** The pulse while connecting: the design's blur of 10 to 26, scaled as a whole so that it fits too. */
+    internal const val PULSE_SCALE = GLOW_MAX / 26f
+    private const val PULSE_LOW_GLOW = 10f * PULSE_SCALE
+    /** The light ring (4 u outside the rim, 3 u wide) grows to an outer radius of 44 u: 2 u inside the Dock's edge. */
+    private const val FLASH_RING_END = (DockValues.GO_LINE - 2f) / (DockValues.GO_SIZE / 2f + 4f)
+    val OfflineRim = SimpleGo.Offline
+    val OfflineWord = SimpleGo.OfflineText
+    val OfflineDiscTop = SimpleGo.OfflineDiscTop
+    private val FlashGold = SimpleGo.GoldTop
   }
 }
 
@@ -204,11 +206,10 @@ fun rememberGoHeartbeat(phase: SimpleGoConnPhase): GoHeartbeat {
 
 /**
  * The glow, the outer ring and the dark ground of the Dock's GO under [hb], for a button of [shape]
- * (round or a stretched pill); every size in [u] of the Dock; [extraGlow] in u adds to the glow (the
- * stretch). Clips to the shape.
+ * (round); every size in [u] of the Dock. Clips to the shape.
  */
-fun Modifier.goHeartbeatGround(hb: GoHeartbeat, shape: Shape, u: Dp, extraGlow: () -> Float = { 0f }): Modifier =
-  drawBehind { drawSimpleGoGlow((u * (hb.glowRadius + extraGlow())).toPx(), hb.glowColor, shape) }
+fun Modifier.goHeartbeatGround(hb: GoHeartbeat, shape: Shape, u: Dp): Modifier =
+  drawBehind { drawSimpleGoGlow((u * hb.glowRadius).toPx(), hb.glowColor, shape) }
     .goHeartbeatRing(hb, u)
     // The light ring of the connect moment, over the button and not clipped by it
     .drawWithContent {
@@ -221,7 +222,7 @@ fun Modifier.goHeartbeatGround(hb: GoHeartbeat, shape: Shape, u: Dp, extraGlow: 
         val width = (size.width + 2 * inset) * sc - w
         val height = (size.height + 2 * inset) * sc - w
         drawRoundRect(
-          FlashRing.copy(alpha = a),
+          SimpleGo.Glint.copy(alpha = a),
           topLeft = Offset((size.width - width) / 2, (size.height - height) / 2),
           size = Size(width, height),
           cornerRadius = CornerRadius(height / 2),
@@ -230,28 +231,33 @@ fun Modifier.goHeartbeatGround(hb: GoHeartbeat, shape: Shape, u: Dp, extraGlow: 
       }
     }
     .clip(shape)
-    .drawBehind {
-      val top = lerp(SimpleGo.DiscTop, GoHeartbeat.OfflineDiscTop, hb.grey.value)
-      // CSS "radial-gradient(120% 140% at 50% 0%, #2A2416 0%, #0F0F11 70%)" in the padding box (inside the
-      // 2.5 u rim): an ellipse 1.2 x its width and 1.4 x its height around its top centre, drawn as a
-      // circle of the vertical radius scaled sideways
-      val b = (u * DockValues.GO_RIM).toPx()
-      val ry = maxOf((size.height - 2 * b) * 1.4f, 1f)
-      val sx = maxOf((size.width - 2 * b) * 1.2f, 1f) / ry
-      val c = Offset(size.width / 2, b)
-      scale(sx, 1f, pivot = c) {
-        drawRect(
-          Brush.radialGradient(0f to top, 0.7f to SimpleGo.Sheet, 1f to SimpleGo.Sheet, center = c, radius = ry),
-          topLeft = Offset(c.x - size.width / 2 / sx, 0f),
-          size = Size(size.width / sx, size.height)
-        )
-      }
-    }
+    .drawBehind { drawGoGround(hb, (u * DockValues.GO_RIM).toPx(), right = size.width) }
 
-private val FlashRing = Color(0xFFFFF3C4)
+/**
+ * GO's dark ground over this scope (the circle), on to [right] when GO is open: CSS "radial-gradient(120% 140%
+ * at 50% 0%, #2A2416 0%, #0F0F11 70%)" in the padding box of the circle (inside the [rim]), an ellipse 1.2 x
+ * its width and 1.4 x its height around its top centre, drawn as a circle of the vertical radius scaled
+ * sideways. Grey offline.
+ */
+fun DrawScope.drawGoGround(hb: GoHeartbeat, rim: Float, right: Float) {
+  val top = lerp(SimpleGo.DiscTop, GoHeartbeat.OfflineDiscTop, hb.grey.value)
+  val ry = maxOf((size.height - 2 * rim) * 1.4f, 1f)
+  val sx = maxOf((size.width - 2 * rim) * 1.2f, 1f) / ry
+  val c = Offset(size.width / 2, rim)
+  scale(sx, 1f, pivot = c) {
+    drawRect(
+      Brush.radialGradient(0f to top, 0.7f to SimpleGo.Sheet, 1f to SimpleGo.Sheet, center = c, radius = ry),
+      topLeft = Offset(c.x - size.width / 2 / sx, 0f),
+      size = Size((size.width / 2 + right - c.x) / sx, size.height)
+    )
+  }
+}
 
 /** The outer ring of the pulse (CSS spread 0 to 6 [u] at gold 10 %), outside the bounds of a round or pill button. */
-fun Modifier.goHeartbeatRing(hb: GoHeartbeat, u: Dp = 1.dp): Modifier = drawBehind {
+fun Modifier.goHeartbeatRing(hb: GoHeartbeat, u: Dp = 1.dp): Modifier = drawBehind { drawGoRing(hb, u) }
+
+/** [goHeartbeatRing] in this scope. */
+fun DrawScope.drawGoRing(hb: GoHeartbeat, u: Dp) {
   val s = (u * hb.ring).toPx()
   if (s > 0f) {
     val r = size.height / 2

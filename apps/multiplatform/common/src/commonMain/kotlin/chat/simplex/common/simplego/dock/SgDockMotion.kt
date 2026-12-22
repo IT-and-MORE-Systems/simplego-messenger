@@ -17,36 +17,46 @@ object DockValues {
   // Geometry (16.1, 16.4)
   /** The design system's unit (request 183): 1 u is the screen's width / 480, measured at runtime. */
   const val SCREEN_UNITS = 480f
-  /** GO: 72 u, 16 u below the Dock's top line and 16 u above the screen's edge, so that it sits in the Dock's exact vertical centre (ui.dock, Sascha 12:28). */
-  const val GO_SIZE = 72f
-  const val GO_ABOVE = 16f
-  const val GO_BELOW = 16f
-  /** The Dock from the screen's bottom edge: 16 + 72 + 16 = 104 u. */
+  /** GO: 66 u, 13 u below the Dock's top and 13 u above the screen's edge, so that it sits in the Dock's exact vertical centre (template release 1, section 3). */
+  const val GO_SIZE = 66f
+  const val GO_ABOVE = 13f
+  const val GO_BELOW = 13f
+  /** The Dock from the screen's bottom edge: 13 + 66 + 13 = 92 u. */
   const val DOCK_HEIGHT = GO_ABOVE + GO_SIZE + GO_BELOW
   /**
-   * The Dock's centre line, 52 u from its top and from the screen's edge: GO, the word GO, the chevrons, both
+   * The Dock's centre line, 46 u from its top and from the screen's edge: GO, the word GO, the chevrons, both
    * handles and their icons share it.
    */
   const val GO_LINE = GO_ABOVE + GO_SIZE / 2f
-  /** GO's rim and the globe in GO (46 u, 13 u from the rim on every side). */
+  /** GO's rim, and the globe in GO (the 46 u on the 72 u GO of the Phone, for the 66 u GO). */
   const val GO_RIM = 2.5f
-  const val GLOBE_SIZE = 46f
-  /** GO's glow at rest, the token glow-go: "0 0 18 at 0.35" in u. */
-  const val GO_GLOW = 18f
-  const val GO_GLOW_ALPHA = 0.35f
-  const val HANDLE_BOX = 76f
-  const val HANDLE_VISIBLE = 50f
-  const val HANDLE_HEIGHT = 52f
+  const val GLOBE_SIZE = 46f * GO_SIZE / 72f
+  /** GO's glow at rest, "0 0 8 at 0.22" in u. */
+  const val GO_GLOW = 8f
+  const val GO_GLOW_ALPHA = 0.22f
+  /** The word GO: Space Grotesk 700, 20 u, spacing 3 u, glow "0 0 6 at 0.45". */
+  const val GO_WORD = 20f
+  const val GO_WORD_SPACING = 3f
+  const val GO_WORD_GLOW = 6f
+  const val GO_WORD_GLOW_ALPHA = 0.45f
+  /** GO while it is pressed. */
+  const val GO_PRESSED = 0.92f
+  /** The handles: 68 x 44 u, 42 u of it visible, on the centre line. */
+  const val HANDLE_BOX = 68f
+  const val HANDLE_VISIBLE = 42f
+  const val HANDLE_HEIGHT = 44f
   const val HANDLE_TOP = GO_LINE - HANDLE_HEIGHT / 2f
-  const val HANDLE_RADIUS = 26f
+  const val HANDLE_RADIUS = 22f
   const val HANDLE_TOUCH_EXTRA = 8f
   const val HANDLE_BORDER = 2f
   const val HANDLE_GLOW = 14f
   const val HANDLE_GLOW_ALPHA = 0.28f
   const val ICON_BOX = 24f
-  /** The icon's centre from the left edge of the right handle's box at rest; the left handle mirrored. */
-  const val ICON_REST_RIGHT = 29.7f
-  const val ICON_REST_LEFT = 46.3f
+  /** The icon's centre at rest, 25 u from the inner edge of the box; from the box's left edge, so the left handle is mirrored. */
+  const val ICON_REST_RIGHT = 25f
+  const val ICON_REST_LEFT = HANDLE_BOX - ICON_REST_RIGHT
+  /** The screen's width less the travel: a side slides 430 of 480 u. */
+  const val TRAVEL_INSET = 50f
   const val ICON_OFF_ALPHA = 0.38f
   const val CLOSE_WIDTH = 64f
   const val CLOSE_X_SIZE = 24f
@@ -59,9 +69,9 @@ object DockValues {
   const val TILE_CHOSEN_GLOW = 18f
   const val TILE_CHOSEN_GLOW_ALPHA = 0.55f
   const val TILE_LABEL_GAP = 7f
-  const val TILE_LABEL_SIZE = 13f
-  const val TILE_LABEL_LINE = 16f
-  const val TILE_DIVIDER_INSET = 18f
+  /** The line of a tile's label, times its size, which follows the text size (`SgTextSize.TILE_LABEL`). */
+  const val TILE_LABEL_LINE = 16f / 13f
+  const val TILE_DIVIDER_INSET = 14f
 
   // The slide (16.3)
   const val P_MAX = 1.08f
@@ -102,7 +112,7 @@ object DockValues {
   const val HELP_ICON_SCALE = 1.7f
   const val HELP_DOTS_ROW = 64f
 
-  fun travel(screenWidth: Float): Float = screenWidth - HANDLE_VISIBLE
+  fun travel(screenWidth: Float): Float = screenWidth - TRAVEL_INSET
 
   fun tileWidth(screenWidth: Float): Float = (screenWidth - CLOSE_WIDTH) / 4f
 }
@@ -221,6 +231,8 @@ data class DockHandleShape(
   val iconAlpha: Float,
   /** The red X in the middle of the closing surface: its opacity. */
   val crossAlpha: Float,
+  /** How far the box has moved in from its resting place, 0 to 8 u: the closing surface ends flush with the edge. */
+  val edge: Float,
 ) {
   companion object {
     fun at(p: Float, side: DockSide): DockHandleShape {
@@ -240,6 +252,7 @@ data class DockHandleShape(
         iconX = restX + (w / 2f - restX) * c,
         iconAlpha = 1f - xo,
         crossAlpha = xo,
+        edge = (DockValues.TRAVEL_INSET - DockValues.HANDLE_VISIBLE) * m,
       )
     }
   }

@@ -1,6 +1,8 @@
 package chat.simplex.common.simplego
 
-import chat.simplex.common.views.chatlist.SimpleGoChatTab
+import chat.simplex.common.simplego.home.SgHome
+import chat.simplex.common.simplego.home.SgPlace
+import chat.simplex.common.simplego.home.SgSection
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.SimpleGoSettingsPage
 import chat.simplex.common.views.vault.VaultDialog
@@ -14,7 +16,7 @@ import kotlin.test.assertTrue
 /** B32: after a lock the messenger starts on its start page and the Vault at its home. */
 class SimpleGoLockResetTest {
   private fun vaultOpenedDeep() {
-    SimpleGoChatTab.tab.value = SimpleGoChatTab.Tab.VAULT
+    SgHome.place.value = SgPlace(SgSection.GROUPS, SgSection.VAULT)
     VaultNav.entries.clear()
     VaultNav.push(VaultPage.Area(VaultArea.DOCUMENTS))
     VaultNav.push(VaultPage.Item(7L))
@@ -39,7 +41,7 @@ class SimpleGoLockResetTest {
   fun theChatListStartsOnContactsNotOnTheVaultTab() {
     vaultOpenedDeep()
     SimpleGoLockReset.apply {}
-    assertEquals(SimpleGoChatTab.Tab.CONTACTS, SimpleGoChatTab.tab.value)
+    assertEquals(SgPlace(SgSection.MESSAGES), SgHome.place.value)
   }
 
   @Test

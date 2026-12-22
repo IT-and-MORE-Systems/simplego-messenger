@@ -8,7 +8,7 @@ import chat.simplex.common.simplego.VaultMarkKind
 import chat.simplex.common.simplego.VaultMetaKind
 import chat.simplex.common.views.chatlist.ActiveFilter
 import chat.simplex.common.views.chatlist.PresetTagKind
-import chat.simplex.common.views.chatlist.SimpleGoChatTab
+import chat.simplex.common.simplego.home.SgHome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -51,20 +51,12 @@ class SimpleGoVaultLogicTest {
   }
 
   @Test
-  fun theSegmentsAreContactsUnreadAndVault() {
-    assertEquals(listOf("CONTACTS", "UNREAD", "VAULT"), SimpleGoChatTab.Tab.entries.map { it.name })
-    assertEquals(ActiveFilter.PresetTag(PresetTagKind.CONTACTS), SimpleGoChatTab.Tab.CONTACTS.filter)
-    assertEquals(ActiveFilter.Unread, SimpleGoChatTab.Tab.UNREAD.filter)
-    assertEquals(null, SimpleGoChatTab.Tab.VAULT.filter)
-  }
-
-  @Test
   fun contactsAreSortedByTheLastMessageOrByName() {
     // The list's own order is the order of the last message
     val list = listOf(1 to "carol", 2 to "Anna", 3 to "ben")
-    assertEquals(listOf(1, 2, 3), SimpleGoChatTab.sorted(list, byName = false) { it.second }.map { it.first })
+    assertEquals(listOf(1, 2, 3), SgHome.sorted(list, byName = false) { it.second }.map { it.first })
     // A to Z, case ignored
-    assertEquals(listOf("Anna", "ben", "carol"), SimpleGoChatTab.sorted(list, byName = true) { it.second }.map { it.second })
-    assertTrue(SimpleGoChatTab.sorted(emptyList<Pair<Int, String>>(), true) { it.second }.isEmpty())
+    assertEquals(listOf("Anna", "ben", "carol"), SgHome.sorted(list, byName = true) { it.second }.map { it.second })
+    assertTrue(SgHome.sorted(emptyList<Pair<Int, String>>(), true) { it.second }.isEmpty())
   }
 }

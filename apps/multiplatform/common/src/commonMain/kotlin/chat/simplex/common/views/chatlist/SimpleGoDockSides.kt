@@ -46,6 +46,10 @@ import androidx.compose.ui.unit.sp
 import chat.simplex.common.platform.BackHandler
 import chat.simplex.common.platform.simpleGoGestureExclusion
 import chat.simplex.common.simplego.dock.*
+import chat.simplex.common.simplego.text.SgFitText
+import chat.simplex.common.simplego.text.SgText
+import chat.simplex.common.simplego.text.SgTextSize
+import chat.simplex.common.simplego.text.sgExactTextStyle
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -104,24 +108,6 @@ class DockSlideState {
 /** Which help is open: the side and the function its pages open on. */
 data class DockHelpRequest(val side: DockSide, val functionId: String)
 
-private val CloseRed = Color(0xFFE8857B)
-private val MuteAmber = Color(0xFFF2A23A)
-private val MutedBell = Color(0xFFF2C88A)
-private val PillLow = Color(0xFF14120C)
-private val CloseTop = Color(0xFF19191C)
-private val CloseLow = Color(0xFF111113)
-private val CloseLine = Color(0xFF2E2E33)
-private val TileDivider = Color(0xFF26262A)
-private val TileLabel = Color(0xFFE8E2CC)
-private val FreeRing = Color(0xFF34343A)
-private val FreeLabel = Color(0xFF4A4A50)
-private val ChosenGlyph = Color(0xFF1A160C)
-private val HelpGround = Color(0xFF0A0A0B)
-private val HelpText = Color(0xFFC9C9CE)
-private val HowBorder = Color(0xFF232327)
-private val HowFill = Color(0xFF161618)
-private val HowText = Color(0xFFF2F2F2)
-private val DotOff = Color(0xFF3A3A40)
 private val StageEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 /**
@@ -129,11 +115,12 @@ private val StageEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
  * a handle on each side of GO, on its centre line, a half pill flush to the screen edge; pulled towards the
  * centre, that side's panel of four
  * tiles slides in and the handle becomes the closing surface. [shown] false lets the handles slide away
- * (a board is open); they slide in from the edges in 520 ms when they appear. [onHelp] opens the help of a
- * tile held for 2 s.
+ * (a board is open); they slide in from the edges in 520 ms when they appear. [opening] is GO's sideways
+ * travel ([GoOpening], signed): the handle on the side GO opens into slides out past the screen's edge.
+ * [onHelp] opens the help of a tile held for 2 s.
  */
 @Composable
-fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInset: Dp, u: Dp, onHelp: (DockHelpRequest) -> Unit) {
+fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInset: Dp, u: Dp, opening: () -> Float, onHelp: (DockHelpRequest) -> Unit) {
   val scope = rememberCoroutineScope()
   val slideIn = remember { Animatable(1f) }
   LaunchedEffect(shown) {
@@ -152,7 +139,7 @@ fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInse
       .padding(bottom = bottomInset)
       .fillMaxWidth()
       .height(u * DockValues.DOCK_HEIGHT)
-      .simpleGoDockClip()
+      .simpleGoDockClip(u)
   ) {
     // The screen's width in u: 480
     val width = maxWidth / u
@@ -161,7 +148,7 @@ fun BoxScope.SimpleGoDockSides(state: DockSlideState, shown: Boolean, bottomInse
     SgDock.changes.intValue
     val slots = SgDock.slots()
     for (side in DockSide.entries) {
-      DockSideLayer(side, state, slots, width, u, slideIn.value, scope, onHelp)
+      DockSideLayer(side, state, slots, width, u, slideIn.value, opening, scope, onHelp)
     }
   }
 }
@@ -174,6 +161,7 @@ private fun BoxScope.DockSideLayer(
   width: Float,
   u: Dp,
   slideIn: Float,
+  opening: () -> Float,
   scope: CoroutineScope,
   onHelp: (DockHelpRequest) -> Unit,
 ) {
@@ -190,8 +178,9 @@ private fun BoxScope.DockSideLayer(
   if (alpha < DockValues.HIDDEN_BELOW) return
   val shape = DockHandleShape.at(p, side)
   val tile = DockValues.tileWidth(width)
-  val handleLeft = if (right) width - DockValues.HANDLE_VISIBLE else DockValues.HANDLE_VISIBLE - shape.width
-  val panelLeft = if (right) width + (DockValues.CLOSE_WIDTH - DockValues.HANDLE_VISIBLE) else DockValues.HANDLE_VISIBLE - width
+  // The box moves shape.edge u further in while it becomes the closing surface, so that it ends flush
+  val handleLeft = if (right) width - DockValues.HANDLE_VISIBLE - shape.edge else DockValues.HANDLE_VISIBLE + shape.edge - shape.width
+  val panelLeft = if (right) width + (DockValues.CLOSE_WIDTH - DockValues.TRAVEL_INSET) else DockValues.TRAVEL_INSET - width
   val shownSlot = slots.shownSlot(side)
   val shownFn = shownSlot?.let { slots.slot(side, it) }
   val muted = shownFn?.id == QuickFunctions.MUTE && SgDock.isOn(QuickFunctions.MUTE)
@@ -203,7 +192,7 @@ private fun BoxScope.DockSideLayer(
     Modifier
       .matchParentSize()
       .graphicsLayer {
-        translationX = (u * (shift + inSlide)).toPx()
+        translationX = (u * (shift + inSlide + GoOpening.handleShift(opening(), right))).toPx()
         this.alpha = alpha
       }
       .then(if (otherOpen) Modifier.clearAndSetSemantics { } else Modifier)
@@ -213,7 +202,7 @@ private fun BoxScope.DockSideLayer(
       DockPanel(side, slots, panelLeft, tile, u, p, open = p >= 0.95f && state.openSide == side, scope, state, onHelp)
     }
     // The handle: the pill at rest, the closing surface when open
-    val border = if (muted) MuteAmber else accent.main
+    val border = if (muted) SimpleGo.Amber else accent.main
     val radius = u * shape.radius
     Box(
       Modifier
@@ -227,7 +216,7 @@ private fun BoxScope.DockSideLayer(
             .graphicsLayer { this.alpha = shape.pillAlpha }
             .simpleGoGlow(u * DockValues.HANDLE_GLOW, border.copy(alpha = DockValues.HANDLE_GLOW_ALPHA), RoundedCornerShape(radius))
             .clip(RoundedCornerShape(radius))
-            .background(Brush.verticalGradient(listOf(accent.surface, PillLow)))
+            .background(Brush.verticalGradient(listOf(accent.surface, SimpleGo.RingGround)))
             .border(u * DockValues.HANDLE_BORDER, border, RoundedCornerShape(radius))
         )
       }
@@ -236,11 +225,11 @@ private fun BoxScope.DockSideLayer(
           Modifier
             .matchParentSize()
             .graphicsLayer { this.alpha = shape.closeAlpha }
-            .background(Brush.verticalGradient(listOf(CloseTop, CloseLow)))
+            .background(Brush.verticalGradient(listOf(SimpleGo.CloseTop, SimpleGo.CloseLow)))
             .drawBehind {
               val line = u.toPx()
               val x = if (right) size.width - line / 2 else line / 2
-              drawLine(CloseLine, Offset(x, 0f), Offset(x, size.height), line)
+              drawLine(SimpleGo.CloseLine, Offset(x, 0f), Offset(x, size.height), line)
             }
         )
       }
@@ -248,8 +237,8 @@ private fun BoxScope.DockSideLayer(
         val icon = if (shownFn.tap == QuickTap.TOGGLE && SgDock.isOn(shownFn.id)) shownFn.iconOn else shownFn.icon
         DockGlyph(
           icon,
-          color = if (muted) MutedBell else accent.glyph,
-          glow = if (muted) MuteAmber else accent.top,
+          color = if (muted) SimpleGo.AmberText else accent.glyph,
+          glow = if (muted) SimpleGo.Amber else accent.top,
           modifier = Modifier
             // Centred in the pill's height by the layout, on the pill's centre line
             .align(Alignment.CenterStart)
@@ -269,8 +258,8 @@ private fun BoxScope.DockSideLayer(
         ) {
           val s = size.width / 24f
           val w = DockValues.CLOSE_X_STROKE * s
-          drawLine(CloseRed, Offset(6.5f * s, 6.5f * s), Offset(17.5f * s, 17.5f * s), w, StrokeCap.Round)
-          drawLine(CloseRed, Offset(17.5f * s, 6.5f * s), Offset(6.5f * s, 17.5f * s), w, StrokeCap.Round)
+          drawLine(SimpleGo.CloseRed, Offset(6.5f * s, 6.5f * s), Offset(17.5f * s, 17.5f * s), w, StrokeCap.Round)
+          drawLine(SimpleGo.CloseRed, Offset(17.5f * s, 6.5f * s), Offset(6.5f * s, 17.5f * s), w, StrokeCap.Round)
         }
       }
     }
@@ -388,11 +377,11 @@ private fun DockPanel(
       .offset { IntOffset((u * panelLeft).roundToPx(), 0) }
       .size(u * (tile * 4), u * DockValues.TILE_HEIGHT)
       .drawBehind {
-        // A 1 u line between neighbours, 18 u short of the top and bottom
+        // A 1 u line between neighbours, 14 u short of the top and bottom
         val inset = (u * DockValues.TILE_DIVIDER_INSET).toPx()
         for (k in 1..3) {
           val x = (u * (tile * k)).toPx()
-          drawLine(TileDivider, Offset(x, inset), Offset(x, size.height - inset), u.toPx())
+          drawLine(SimpleGo.CellDivider, Offset(x, inset), Offset(x, size.height - inset), u.toPx())
         }
       }
   ) {
@@ -491,7 +480,7 @@ private fun DockTile(
       val ringMod = when {
         fn == null -> Modifier.size(ring).drawBehind {
           val w = (u * DockValues.TILE_RING_BORDER).toPx()
-          drawCircle(FreeRing, radius = size.minDimension / 2 - w / 2, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf((u * 5f).toPx(), (u * 4f).toPx()))))
+          drawCircle(SimpleGo.FreeRing, radius = size.minDimension / 2 - w / 2, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf((u * 5f).toPx(), (u * 4f).toPx()))))
         }
         chosen -> Modifier
           .size(ring)
@@ -502,20 +491,20 @@ private fun DockTile(
           .size(ring)
           .simpleGoGlow(u * DockValues.TILE_RING_GLOW, accent.main.copy(alpha = DockValues.TILE_RING_GLOW_ALPHA))
           .clip(CircleShape)
-          .background(PillLow)
+          .background(SimpleGo.RingGround)
           .border(u * DockValues.TILE_RING_BORDER, accent.main, CircleShape)
       }
       Box(ringMod, contentAlignment = Alignment.Center) {
         if (fn != null) {
           val icon = if (fn.tap == QuickTap.TOGGLE && fn.id == QuickFunctions.MUTE) fn.iconOn else fn.icon
-          DockGlyph(icon, color = if (chosen) ChosenGlyph else accent.glyph, glow = if (chosen) null else accent.top, modifier = Modifier.size(u * DockValues.ICON_BOX), glowSigma = u * 4f, glowAlpha = 0.8f, unit = u)
+          DockGlyph(icon, color = if (chosen) SimpleGo.OnGoldGlyph else accent.glyph, glow = if (chosen) null else accent.top, modifier = Modifier.size(u * DockValues.ICON_BOX), glowSigma = u * 4f, glowAlpha = 0.8f, unit = u)
         }
       }
       Spacer(Modifier.height(u * DockValues.TILE_LABEL_GAP))
-      Text(
+      SgFitText(
         label,
-        style = simpleGoTextStyle(DockValues.TILE_LABEL_SIZE * u.value, if (fn == null) FreeLabel else TileLabel, FontWeight.SemiBold, lineHeight = DockValues.TILE_LABEL_LINE / DockValues.TILE_LABEL_SIZE, align = TextAlign.Center),
-        maxLines = 1
+        Modifier.padding(horizontal = u * 2f),
+        style = sgExactTextStyle(SgTextSize.TILE_LABEL.at(SgText.step.value), u, if (fn == null) SimpleGo.Offline else SimpleGo.Label, FontWeight.SemiBold, lineHeight = DockValues.TILE_LABEL_LINE, align = TextAlign.Center)
       )
     }
   }
@@ -524,6 +513,7 @@ private fun DockTile(
 // The glyphs of 16.1, in a 24 box, each centred by its drawn shape (Phone 19 prototype paths)
 private val GlyphPaths: Map<QuickIcon, List<String>> = mapOf(
   QuickIcon.MOON to listOf("M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"),
+  QuickIcon.LOCK to SimpleGoDesignIcons.Lock.paths,
   QuickIcon.POWER to listOf("M12 3.5v8", "M7 6.5a7.5 7.5 0 1 0 10 0"),
   QuickIcon.BELL to listOf("M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0"),
   QuickIcon.BELL_CROSSED to listOf("M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0", "M3.5 3.5l17 17"),
@@ -558,11 +548,11 @@ fun DockGlyph(icon: QuickIcon, color: Color, glow: Color?, modifier: Modifier = 
   }
   if (text != null) {
     val measurer = rememberTextMeasurer()
-    val size = (if (icon == QuickIcon.MEMORY) 20f else 16f) * unit.value
-    val style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = size.sp, color = color)
+    val size = with(LocalDensity.current) { (unit * (if (icon == QuickIcon.MEMORY) 20f else 16f)).toSp() }
+    val style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = size, color = color)
     Canvas(modifier) {
       val layout = measurer.measure(text, style)
-      val em = size.sp.toPx()
+      val em = size.toPx()
       // Centred by the shape: the cap height (0.7 em of Space Grotesk) around the box's middle
       val x = (this.size.width - layout.size.width) / 2
       val y = this.size.height / 2 + 0.35f * em - layout.firstBaseline
@@ -618,14 +608,14 @@ fun BoxScope.SimpleGoDockHelp(request: DockHelpRequest?, close: () -> Unit) {
   val pages = slots.helpPages(r.side)
   if (pages.isEmpty()) return
   val accent = SimpleGoAccent.current.value
-  val doubleTap = SgDock.assignment.value.doubleTap
+  val doubleTap = slots.doubleTap()?.id
   BoxWithConstraints(Modifier.matchParentSize()) {
     val height = maxHeight
     Column(
       Modifier
         .fillMaxSize()
         .graphicsLayer { translationY = (1f - shown.value) * height.toPx() }
-        .background(HelpGround)
+        .background(SimpleGo.Background)
         .windowInsetsPadding(WindowInsets.systemBars)
         // Nothing below the page reacts while it shows
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }
@@ -655,7 +645,7 @@ fun BoxScope.SimpleGoDockHelp(request: DockHelpRequest?, close: () -> Unit) {
       val pager = rememberPagerState(initialPage = start) { pages.size }
       LaunchedEffect(r) { pager.scrollToPage(start) }
       HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
-        HelpPage(pages[i], doubleTap, accent)
+        HelpPage(pages[i], r.side, slots.hintSide(), doubleTap, accent)
       }
       // The dots: the current one 24 dp wide in the accent colour
       val pageLabel = stringResource(MR.strings.sx_dock_a11y_page, pager.currentPage + 1, pages.size)
@@ -667,7 +657,7 @@ fun BoxScope.SimpleGoDockHelp(request: DockHelpRequest?, close: () -> Unit) {
         for (i in pages.indices) {
           val on = i == pager.currentPage
           val w by animateDpAsState(if (on) 24.dp else 8.dp, tween(DockValues.HELP_DOTS_MS, easing = StageEasing), label = "dot")
-          val c by animateColorAsState(if (on) accent.main else DotOff, tween(DockValues.HELP_DOTS_MS), label = "dotColor")
+          val c by animateColorAsState(if (on) accent.main else SimpleGo.DotOff, tween(DockValues.HELP_DOTS_MS), label = "dotColor")
           Box(Modifier.size(w, 8.dp).clip(RoundedCornerShape(4.dp)).background(c))
         }
       }
@@ -676,7 +666,7 @@ fun BoxScope.SimpleGoDockHelp(request: DockHelpRequest?, close: () -> Unit) {
 }
 
 @Composable
-private fun HelpPage(fn: QuickFunction, doubleTap: String?, accent: SimpleGoAccentColors) {
+private fun HelpPage(fn: QuickFunction, side: DockSide, hintSide: DockSide?, doubleTap: String?, accent: SimpleGoAccentColors) {
   Column(
     Modifier
       .fillMaxSize()
@@ -689,7 +679,7 @@ private fun HelpPage(fn: QuickFunction, doubleTap: String?, accent: SimpleGoAcce
         .size(ring)
         .simpleGoGlow(22.dp, accent.main.copy(alpha = 0.35f))
         .clip(CircleShape)
-        .background(PillLow)
+        .background(SimpleGo.RingGround)
         .border(2.dp, accent.main, CircleShape),
       contentAlignment = Alignment.Center
     ) {
@@ -703,7 +693,9 @@ private fun HelpPage(fn: QuickFunction, doubleTap: String?, accent: SimpleGoAcce
     }
     Spacer(Modifier.height(12.dp))
     fn.text?.let {
-      Text(stringResource(it), style = simpleGoTextStyle(16f, HelpText, lineHeight = 24f / 16f, align = TextAlign.Center))
+      // Standby names the side its hint is chosen on, wherever that is
+      val hint = hintSide.takeIf { fn.id == QuickFunctions.STANDBY }?.let { s -> " " + stringResource(if (s == DockSide.RIGHT) MR.strings.sx_dock_hint_right else MR.strings.sx_dock_hint_left) }
+      Text(stringResource(it) + hint.orEmpty(), style = simpleGoTextStyle(16f, SimpleGo.TextSoft, lineHeight = 24f / 16f, align = TextAlign.Center))
     }
     Spacer(Modifier.height(24.dp))
     fn.howFor(doubleTap)?.let { how ->
@@ -711,13 +703,14 @@ private fun HelpPage(fn: QuickFunction, doubleTap: String?, accent: SimpleGoAcce
         Modifier
           .fillMaxWidth()
           .clip(RoundedCornerShape(18.dp))
-          .background(HowFill)
-          .border(2.dp, HowBorder, RoundedCornerShape(18.dp))
+          .background(SimpleGo.Surface)
+          .border(2.dp, SimpleGo.HowBorder, RoundedCornerShape(18.dp))
           .padding(horizontal = 18.dp, vertical = 14.dp)
       ) {
         Text(stringResource(MR.strings.sx_dock_help_how), style = simpleGoTextStyle(12f, accent.main, FontWeight.Bold, letterSpacing = 2.sp))
         Spacer(Modifier.height(6.dp))
-        Text(stringResource(how), style = simpleGoTextStyle(15f, HowText, lineHeight = 22f / 15f))
+        val button = stringResource(if (side == DockSide.RIGHT) MR.strings.sx_dock_button_right else MR.strings.sx_dock_button_left)
+        Text(String.format(stringResource(how), button), style = simpleGoTextStyle(15f, SimpleGo.Text, lineHeight = 22f / 15f))
       }
     }
   }
