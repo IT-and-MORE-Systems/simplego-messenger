@@ -8,25 +8,20 @@ import org.junit.Test
 /** The test entry of B35b: not in a release build, nothing while locked. */
 class HomeTestEntryTest {
   private val set = mutableListOf<SgTextStep?>()
-  private var opened = 0
 
-  private fun entry(enabled: Boolean = true, unlocked: Boolean = true) = HomeTestEntry(enabled, { unlocked }, { set.add(it) }, { opened++ })
+  private fun entry(enabled: Boolean = true, unlocked: Boolean = true) = HomeTestEntry(enabled, { unlocked }, { set.add(it) })
 
   @Test
   fun aReleaseBuildHasNoneOfIt() {
     val release = entry(enabled = LockTestEntry.enabled("release"))
     assertNull(release.handle(HomeTestEntry.METHOD_TEXT_SIZE, "large"))
-    assertNull(release.handle(HomeTestEntry.METHOD_CREATE_GROUP, null))
     assertEquals(emptyList<SgTextStep?>(), set)
-    assertEquals(0, opened)
   }
 
   @Test
   fun lockedItOnlySaysSo() {
     assertEquals(EmergencyCalculation.ERROR_LOCKED, entry(unlocked = false).handle(HomeTestEntry.METHOD_TEXT_SIZE, "large"))
-    assertEquals(EmergencyCalculation.ERROR_LOCKED, entry(unlocked = false).handle(HomeTestEntry.METHOD_CREATE_GROUP, null))
     assertEquals(emptyList<SgTextStep?>(), set)
-    assertEquals(0, opened)
   }
 
   @Test

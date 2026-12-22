@@ -117,19 +117,11 @@ class ActivationProvider : ContentProvider() {
     )
   }
 
-  // Debug and staging builds only, as the lock's test entry (B35b): the text size and the creation of a group
+  // Debug and staging builds only, as the lock's test entry (B35b): the text size
   private fun homeEntry() = HomeTestEntry(
     enabled = LockTestEntry.enabled(chat.simplex.app.BuildConfig.BUILD_TYPE),
     unlocked = { Unlock.awaitReady(); UnlockState.isUnlocked },
     setTextStep = { step -> TextStepSetting(Roots.layout, Unlock::openRoot).set(step).also { if (it) Unlock.redrawMessenger() } },
-    createGroup = {
-      android.os.Handler(android.os.Looper.getMainLooper()).post {
-        val model = chat.simplex.common.platform.chatModel
-        chat.simplex.common.views.helpers.ModalManager.start.showCustomModal { close ->
-          chat.simplex.common.views.newchat.AddGroupView(model, null, close, close)
-        }
-      }
-    },
   )
 
   // Debug and staging builds only; a release build answers none of these methods and reports none of these keys
