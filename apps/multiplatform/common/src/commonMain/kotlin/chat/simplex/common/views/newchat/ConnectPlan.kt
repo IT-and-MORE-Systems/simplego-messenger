@@ -14,7 +14,9 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.views.chat.subscriberCountStr
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.helpers.*
-import chat.simplex.common.views.remote.GROUPS_ENABLED
+import chat.simplex.common.views.remote.BUSINESS_CHATS_ENABLED
+import chat.simplex.common.views.remote.CHANNELS_ENABLED
+import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.views.remote.showGroupLinkAsInvalidAlert
 import chat.simplex.res.*
 import kotlinx.coroutines.*
@@ -42,7 +44,7 @@ suspend fun planAndConnect(
         cleanup?.invoke()
         return CompletableDeferred(false)
       }
-      if (!GROUPS_ENABLED && (target.linkType == SimplexLinkType.group || target.linkType == SimplexLinkType.channel)) {
+      if ((!groupsEnabled && target.linkType == SimplexLinkType.group) || (!CHANNELS_ENABLED && target.linkType == SimplexLinkType.channel)) {
         showGroupLinkAsInvalidAlert()
         cleanup?.invoke()
         return CompletableDeferred(false)
@@ -84,12 +86,12 @@ private suspend fun planAndConnectTask(
   if (!inProgress.value) { return completable }
   if (result != null) {
     val (connectionLink, planSimplexName, otherSimplexName_, connectionPlan) = result
-    if (!GROUPS_ENABLED && joinsGroup(connectionPlan)) {
+    if (joinsWhatIsOff(connectionPlan)) {
       showGroupLinkAsInvalidAlert()
       cleanup()
       return completable
     }
-    val otherSimplexName = otherSimplexName_?.takeIf { GROUPS_ENABLED || it.nameType != SimplexNameType.publicGroup }
+    val otherSimplexName = otherSimplexName_?.takeIf { CHANNELS_ENABLED || it.nameType != SimplexNameType.publicGroup }
     val target = strConnectTarget(shortOrFullLink.trim())
     val linkText = if (target is ConnectTarget.Link) "<br><br><u>${target.linkText}</u>" else ""
     // the name can also resolve to the other kind; its type picks the verb, its short form the label and target
@@ -416,11 +418,23 @@ private suspend fun planAndConnectTask(
   return completable
 }
 
-// Group and channel links, and someone else's business address, which creates a group on this side
-private fun joinsGroup(plan: ConnectionPlan): Boolean = when (plan) {
-  is ConnectionPlan.GroupLink -> true
-  is ConnectionPlan.ContactAddress -> (plan.contactAddressPlan as? ContactAddressPlan.Ok)?.contactSLinkData_?.business == true
+// Group and channel links, and someone else's business address, which creates a group on this side, each while its
+// kind is off. A link that goes over relays or carries a public group's data is a channel.
+internal fun joinsWhatIsOff(plan: ConnectionPlan, groups: Boolean = groupsEnabled): Boolean = when (plan) {
+  is ConnectionPlan.GroupLink -> if (isChannelLink(plan.groupLinkPlan)) !CHANNELS_ENABLED else !groups
+  is ConnectionPlan.ContactAddress -> !BUSINESS_CHATS_ENABLED && (plan.contactAddressPlan as? ContactAddressPlan.Ok)?.contactSLinkData_?.business == true
   else -> false
+}
+
+private fun isChannelLink(plan: GroupLinkPlan): Boolean = when (plan) {
+  is GroupLinkPlan.Ok -> plan.groupSLinkInfo_?.direct == false || plan.groupSLinkData_?.groupProfile?.isChannel == true
+  is GroupLinkPlan.OwnLink -> plan.groupInfo.useRelays || plan.groupInfo.isChannel
+  is GroupLinkPlan.ConnectingConfirmReconnect -> false
+  is GroupLinkPlan.ConnectingProhibit -> plan.groupInfo_?.let { it.useRelays || it.isChannel } == true
+  is GroupLinkPlan.Known -> plan.groupInfo.useRelays || plan.groupInfo.isChannel
+  // Only a group behind relays can be without them
+  is GroupLinkPlan.NoRelays -> true
+  is GroupLinkPlan.UpdateRequired -> plan.groupSLinkData_?.groupProfile?.isChannel == true
 }
 
 suspend fun connectViaUri(

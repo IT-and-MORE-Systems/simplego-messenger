@@ -36,6 +36,7 @@ import chat.simplex.common.views.chatlist.openGroupChat
 import chat.simplex.common.views.database.deleteDatabaseBackups
 import chat.simplex.common.views.migration.MigrationFileLinkData
 import chat.simplex.common.views.onboarding.OnboardingStage
+import chat.simplex.common.views.remote.silencedByApps
 import chat.simplex.common.views.remote.turnOffGroupInvitationAutoAccept
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.common.views.usersettings.networkAndServers.defaultConditionsLink
@@ -2888,7 +2889,7 @@ object ChatController {
             receiveFile(rhId, r.user, file.fileId, auto = true)
           }
           ntfManager.notifyMessageReceived(rhId, r.user, cInfo, cItem)
-          if (rhId == null) SimpleGoCoreEvents.messageReceived(cItem)
+          if (rhId == null && !silencedByApps(cInfo, cItem)) SimpleGoCoreEvents.messageReceived(cItem)
         }
       }
       is CR.ChatItemsStatusesUpdated ->

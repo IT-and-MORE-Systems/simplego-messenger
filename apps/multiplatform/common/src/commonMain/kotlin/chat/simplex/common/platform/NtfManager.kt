@@ -6,6 +6,7 @@ import chat.simplex.common.views.chatlist.acceptContactRequest
 import chat.simplex.common.views.chatlist.openChat
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.onboarding.OnboardingStage
+import chat.simplex.common.views.remote.silencedByApps
 import chat.simplex.res.*
 import kotlinx.coroutines.delay
 
@@ -36,7 +37,9 @@ abstract class NtfManager {
   )
 
   fun notifyMessageReceived(rhId: Long?, user: UserLike, cInfo: ChatInfo, cItem: ChatItem) {
+    // SimpleGo (B35b): nothing of an App that is off is announced
     if (
+      !silencedByApps(cInfo, cItem) &&
       cItem.showNotification &&
       cInfo.ntfsEnabled(cItem) &&
       (

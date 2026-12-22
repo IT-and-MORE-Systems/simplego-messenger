@@ -31,7 +31,8 @@ import chat.simplex.common.views.helpers.DatabaseUtils.ksSelfDestructPassword
 import chat.simplex.common.views.isValidDisplayName
 import chat.simplex.common.views.localauth.SetAppPasscodeView
 import chat.simplex.common.views.onboarding.ReadableText
-import chat.simplex.common.views.remote.GROUPS_ENABLED
+import chat.simplex.common.views.remote.GROUP_INVITATIONS_AUTO_ACCEPT
+import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.model.ChatModel
 import chat.simplex.common.platform.*
 import kotlinx.coroutines.*
@@ -87,7 +88,7 @@ fun PrivacySettingsView(
 
     val currentUser = chatModel.currentUser.value
     // Both items of this section are about groups
-    if (GROUPS_ENABLED && currentUser != null && !chatModel.desktopNoUserNoRemote) {
+    if (groupsEnabled && currentUser != null && !chatModel.desktopNoUserNoRemote) {
       SectionDividerSpaced()
       AutoAcceptSection(
         currentUser = currentUser,
@@ -354,7 +355,7 @@ private fun AutoAcceptSection(
         }
       )
     }
-    SettingsActionItemWithContent(painterResource(MR.images.ic_group), stringResource(MR.strings.group_invitations)) {
+    if (GROUP_INVITATIONS_AUTO_ACCEPT) SettingsActionItemWithContent(painterResource(MR.images.ic_group), stringResource(MR.strings.group_invitations)) {
       DefaultSwitch(
         checked = currentUser.autoAcceptGroupInvitations,
         onCheckedChange = { enable ->
@@ -391,7 +392,7 @@ private fun DeliveryReceiptsSection(
         }
       )
     }
-    if (GROUPS_ENABLED) {
+    if (groupsEnabled) {
       SettingsActionItemWithContent(painterResource(MR.images.ic_group), stringResource(MR.strings.receipts_section_groups)) {
         DefaultSwitch(
           checked = currentUser.sendRcptsSmallGroups,

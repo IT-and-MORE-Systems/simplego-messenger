@@ -1,18 +1,59 @@
 package chat.simplex.common.views.remote
 
+import chat.simplex.common.model.CIContent
+import chat.simplex.common.model.ChatInfo
+import chat.simplex.common.model.ChatItem
 import chat.simplex.common.model.ChatModel
+import chat.simplex.common.model.GroupInfo
 import chat.simplex.common.model.UserInfo
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.TAG
+import chat.simplex.common.platform.appPlatform
+import chat.simplex.common.simplego.apps.SgApps
+import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.res.*
 
-// SimpleGo: groups and channels stay off. Creating, joining and being added
-// automatically are blocked; group and channel links and someone else's
-// business address are treated as invalid links. Every entry point checks
-// this switch, so the feature can come back later.
-const val GROUPS_ENABLED = false
+// SimpleGo: on Android groups are the Groups App (B35b): on while the App is on
+// in the open root, really off otherwise. Off means that joining is blocked,
+// an invitation is not offered, a group link is an invalid link and no group
+// is announced; the groups stay in the database. The desktop has no Apps, its
+// groups stay off as before. Every entry point checks one of these switches.
+val groupsEnabled: Boolean get() = appPlatform.isAndroid && SgApps.isKnownOn(SgApps.GROUPS)
+
+// Channels are an App of their own that this build does not carry; business
+// chats stay off. Their links are treated as invalid links.
+const val CHANNELS_ENABLED = false
+const val BUSINESS_CHATS_ENABLED = false
+
+// Invitations are never accepted by themselves (turnOffGroupInvitationAutoAccept),
+// so there is no setting for it.
+const val GROUP_INVITATIONS_AUTO_ACCEPT = false
+
+/** The switch behind [g]: a business chat and a channel are kinds of their own. */
+fun groupEnabled(g: GroupInfo): Boolean = when {
+  g.businessChat != null -> BUSINESS_CHATS_ENABLED
+  g.useRelays || g.isChannel -> CHANNELS_ENABLED
+  else -> groupsEnabled
+}
+
+/**
+ * The App behind [chat] is off in the open root (Android only, B35b): the chat is not offered anywhere (search,
+ * sharing) and nothing of it is announced. It stays in the database.
+ */
+fun appBehindIsOff(chat: ChatInfo): Boolean {
+  if (!appPlatform.isAndroid || !SgApps.enabled) return false
+  // The private notes are the Vault's "Earlier notes"
+  val app = (if (chat is ChatInfo.Local) SgApps.byId(SgApps.VAULT) else SgHome.sectionOf(chat)?.let(SgApps::of)) ?: return false
+  return !SgApps.isKnownOn(app.id)
+}
+
+/** Nothing says that [item] arrived in [chat]: its App is off, or it is an invitation to a group while groups are off. */
+fun silencedByApps(chat: ChatInfo, item: ChatItem): Boolean = silencedByApps(chat, item.content is CIContent.RcvGroupInvitation)
+
+internal fun silencedByApps(chat: ChatInfo, groupInvitation: Boolean): Boolean =
+  appBehindIsOff(chat) || (appPlatform.isAndroid && SgApps.enabled && groupInvitation && !groupsEnabled)
 
 // The alert of the core for a link it cannot use (InvalidConnReq), so that a
 // group link looks like any other invalid link.
@@ -27,7 +68,7 @@ fun showGroupLinkAsInvalidAlert() {
 // on. It can only be changed while the chat runs, so it is turned off right
 // after the start for every profile that still has it on.
 suspend fun turnOffGroupInvitationAutoAccept(chatModel: ChatModel, users: List<UserInfo>) {
-  if (GROUPS_ENABLED) return
+  if (GROUP_INVITATIONS_AUTO_ACCEPT) return
   for (u in users) {
     if (!u.user.autoAcceptGroupInvitations) continue
     try {
