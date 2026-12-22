@@ -68,7 +68,8 @@ fun SimpleGoPanels(section: SgSection, modifier: Modifier = Modifier, content: @
  */
 @Composable
 fun SimpleGoLevel2(page: SgSection?, modifier: Modifier, u: Dp, content: @Composable (SgSection, Boolean) -> Unit) {
-  val slide = remember { Animatable(0f) }
+  // Coming back from a board the page is simply there: it slides down only when it is opened
+  val slide = remember { Animatable(if (page != null) 1f else 0f) }
   val last = remember { mutableStateOf(page) }
   if (page != null) last.value = page
   LaunchedEffect(page != null) {
@@ -81,7 +82,7 @@ fun SimpleGoLevel2(page: SgSection?, modifier: Modifier, u: Dp, content: @Compos
   val shown = last.value ?: return
   Box(modifier.clipToBounds()) {
     // The first page of an open frame is the one that came down with it
-    val first = remember { mutableStateOf(true) }
+    val first = remember { mutableStateOf(slide.value < 1f) }
     Box(
       Modifier
         .fillMaxSize()

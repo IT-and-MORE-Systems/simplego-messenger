@@ -193,8 +193,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
         val listCovered = SimpleGoCovered.chatList(conversationOpen, board.value, VaultNav.open.isNotEmpty())
         Box(Modifier.fillMaxSize().simpleGoCovered(listCovered || SgMenus.open.value != null || SgWarnings.open.value != null)) {
           SimpleGoHomeScreen(listState, bottomInset, row, bar = { bar.value }, notice = { toast.show(it, check = false) }) { page ->
-            SimpleGoSettingsNav.reset()
-            SimpleGoSettingsNav.push(page)
+            // Only this page: Back closes the settings and leads to where it was opened
+            SimpleGoSettingsNav.reset(page)
             board.value = GoBoard.SETTINGS
           }
         }
@@ -218,7 +218,7 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     }
     // The SimpleGo settings
     Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { settingsY.roundToPx() }) }) {
-      if (settingsY < height) SimpleGoSettingsBoard(shown = settings, bottomInset = bottomInset)
+      if (settingsY < height) SimpleGoSettingsBoard(shown = settings, bottomInset = bottomInset) { board.value = GoBoard.NONE }
     }
     // Search, scanner and one-time link open as a circle from the button
     SimpleGoRevealBoard(board.value == GoBoard.SEARCH, bottomInset) {

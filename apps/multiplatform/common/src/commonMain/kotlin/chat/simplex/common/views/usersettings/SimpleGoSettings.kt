@@ -65,7 +65,7 @@ import chat.simplex.common.views.chatlist.simpleGoAppVersion
 import kotlin.math.hypot
 import kotlin.math.max
 
-/** The pages of the SimpleGo settings; [MAIN] is always below the others. */
+/** The pages of the SimpleGo settings; [MAIN] is below the others. */
 enum class SimpleGoSettingsPage { MAIN, APPS, INCOGNITO, TOR, GROUPS, VAULT, APP_INFO, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO }
 
 /** The settings page of an App: the same one from its menu and from Settings > Apps. */
@@ -81,7 +81,8 @@ enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
 
 /**
  * Where the settings are: the stack of pages and an open sheet. In memory, reset whenever the
- * settings open from the menu; GO and back close a sheet first, then a page, then the settings.
+ * settings open; GO and back close a sheet first, then a page, then the settings. The first page is
+ * [SimpleGoSettingsPage.MAIN] from the menu, and the page of an App from the Apps page.
  */
 object SimpleGoSettingsNav {
   val stack = mutableStateListOf(SimpleGoSettingsPage.MAIN)
@@ -92,9 +93,9 @@ object SimpleGoSettingsNav {
 
   val top: SimpleGoSettingsPage get() = stack.last()
 
-  fun reset() {
+  fun reset(first: SimpleGoSettingsPage = SimpleGoSettingsPage.MAIN) {
     stack.clear()
-    stack.add(SimpleGoSettingsPage.MAIN)
+    stack.add(first)
     sheet.value = SimpleGoSettingsSheet.NONE
   }
 
@@ -102,7 +103,7 @@ object SimpleGoSettingsNav {
     if (top != page) stack.add(page)
   }
 
-  /** One step back; false when the main page is shown without a sheet: the settings close. */
+  /** One step back; false when the first page is shown without a sheet: the settings close. */
   fun back(): Boolean {
     if (sheet.value != SimpleGoSettingsSheet.NONE) {
       sheet.value = SimpleGoSettingsSheet.NONE
@@ -139,7 +140,8 @@ private fun <T> knobSpring(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiff
  * backed by a real setting or state; the read-only rows show what is in force.
  */
 @Composable
-fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
+fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp, close: () -> Unit) {
+  val back = { if (!SimpleGoSettingsNav.back()) close() }
   // The last Tor result is the one of the security centre; without one, checks 1 and 2 run
   LaunchedEffect(shown) {
     if (shown && SimpleGoSecurityCentre.results.value[SecurityCheck.TOR] == null) SimpleGoSecurityCentre.runTor()
@@ -151,17 +153,17 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
       PushLayer(page, stack, width) { pageShown ->
         when (page) {
           SimpleGoSettingsPage.MAIN -> MainPage(shown, bottomInset)
-          SimpleGoSettingsPage.APPS -> AppsSettingsPage(bottomInset)
-          SimpleGoSettingsPage.INCOGNITO -> IncognitoSettingsPage(bottomInset)
-          SimpleGoSettingsPage.TOR -> TorPage(pageShown, bottomInset)
-          SimpleGoSettingsPage.GROUPS -> GroupsSettingsPage(bottomInset)
-          SimpleGoSettingsPage.VAULT -> VaultSettingsPage(pageShown, bottomInset)
-          SimpleGoSettingsPage.APP_INFO -> AppInfoPage(pageShown, bottomInset)
-          SimpleGoSettingsPage.ABOUT -> AboutPage(bottomInset)
-          SimpleGoSettingsPage.CODE_HINT -> CodeHintPage(bottomInset)
-          SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset)
-          SimpleGoSettingsPage.TYPING -> TypingPage(pageShown, bottomInset)
-          SimpleGoSettingsPage.GO -> GoPage(bottomInset)
+          SimpleGoSettingsPage.APPS -> AppsSettingsPage(bottomInset, back)
+          SimpleGoSettingsPage.INCOGNITO -> IncognitoSettingsPage(bottomInset, back)
+          SimpleGoSettingsPage.TOR -> TorPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.GROUPS -> GroupsSettingsPage(bottomInset, back)
+          SimpleGoSettingsPage.VAULT -> VaultSettingsPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.APP_INFO -> AppInfoPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.ABOUT -> AboutPage(bottomInset, back)
+          SimpleGoSettingsPage.CODE_HINT -> CodeHintPage(bottomInset, back)
+          SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset, back)
+          SimpleGoSettingsPage.TYPING -> TypingPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.GO -> GoPage(bottomInset, back)
         }
       }
     }
@@ -178,7 +180,7 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp) {
 private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPage>, width: Dp, content: @Composable (shown: Boolean) -> Unit) {
   val inStack = page in stack
   val covered = inStack && stack.last() != page
-  val enter = remember { Animatable(if (page == SimpleGoSettingsPage.MAIN || inStack) 1f else 0f) }
+  val enter = remember { Animatable(if (inStack) 1f else 0f) }
   val cover = remember { Animatable(if (covered) 1f else 0f) }
   LaunchedEffect(inStack) { enter.animateTo(if (inStack) 1f else 0f, tween(560, easing = PushEasing)) }
   LaunchedEffect(covered) { cover.animateTo(if (covered) 1f else 0f, tween(if (covered) 380 else 560, easing = if (covered) CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f) else PushEasing)) }
@@ -258,9 +260,9 @@ private fun MainPage(shown: Boolean, bottomInset: Dp) {
 
 /** Every App this build carries with its state; a tap opens its settings page. */
 @Composable
-private fun AppsSettingsPage(bottomInset: Dp) {
+private fun AppsSettingsPage(bottomInset: Dp, back: () -> Unit) {
   LaunchedEffect(Unit) { SgApps.refresh() }
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_apps), back = { SimpleGoSettingsNav.back() }) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_apps), back = back) {
     SettingsCard {
       SgApps.carried().forEachIndexed { i, app ->
         if (i > 0) SettingsDivider()
@@ -287,13 +289,13 @@ private fun AppSwitch(id: String) {
 
 /** "App info" from the menu of an App: what it is, not what can be set. */
 @Composable
-private fun AppInfoPage(shown: Boolean, bottomInset: Dp) {
+private fun AppInfoPage(shown: Boolean, bottomInset: Dp, back: () -> Unit) {
   val app = SgApps.byId(SimpleGoSettingsNav.infoApp.value) ?: return
   val state = SgApps.state(app.id)
   val storage by produceState<Long?>(null, app.id, shown, state) {
     value = if (shown) withContext(Dispatchers.IO) { runCatching { SgApps.storage(app.id) }.getOrNull() } else null
   }
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_apps_info), back = { SimpleGoSettingsNav.back() }) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_apps_info), back = back) {
     SettingsCard {
       ValueRow(stringResource(MR.strings.sx_apps_name), stringResource(app.name))
       SettingsDivider(start = 16.dp)
@@ -311,8 +313,8 @@ private fun AppInfoPage(shown: Boolean, bottomInset: Dp) {
 
 /** Incognito: the code of the calculator. The hints are switched where they are used, in the Dock. */
 @Composable
-private fun IncognitoSettingsPage(bottomInset: Dp) {
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_app_incognito), back = { SimpleGoSettingsNav.back() }) {
+private fun IncognitoSettingsPage(bottomInset: Dp, back: () -> Unit) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_app_incognito), back = back) {
     Section(stringResource(MR.strings.sx_settings_section_security)) {
       SettingsRow(SimpleGoIcons.Calculator, stringResource(MR.strings.sx_settings_change_code), "", chevron = true) {
         SimpleGoCodeChange.succeeded.value = false
@@ -324,20 +326,20 @@ private fun IncognitoSettingsPage(bottomInset: Dp) {
 
 /** Groups: its switch; upstream has no defaults for groups to set here. */
 @Composable
-private fun GroupsSettingsPage(bottomInset: Dp) {
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_groups), back = { SimpleGoSettingsNav.back() }) { AppSwitch(SgApps.GROUPS) }
+private fun GroupsSettingsPage(bottomInset: Dp, back: () -> Unit) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_home_groups), back = back) { AppSwitch(SgApps.GROUPS) }
 }
 
 /** The Vault: the copy of received files (B29) and the metadata switch (B30), the open root's. */
 @Composable
-private fun VaultSettingsPage(shown: Boolean, bottomInset: Dp) {
+private fun VaultSettingsPage(shown: Boolean, bottomInset: Dp, back: () -> Unit) {
   LaunchedEffect(shown) {
     if (shown) {
       SimpleGoVaultSetting.refresh()
       SimpleGoRootSwitches.refresh()
     }
   }
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_vault), back = { SimpleGoSettingsNav.back() }) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_vault), back = back) {
     AppSwitch(SgApps.VAULT)
     if (SimpleGoVaultSetting.enabled) {
       Section(stringResource(MR.strings.sx_settings_section_storage)) {
@@ -372,9 +374,9 @@ private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.D
  * conversation has no Dock), so it is not shown.
  */
 @Composable
-private fun GoPage(bottomInset: Dp) {
+private fun GoPage(bottomInset: Dp, back: () -> Unit) {
   LaunchedEffect(Unit) { SgDock.refresh() }
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_go), back = { SimpleGoSettingsNav.back() }) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_go), back = back) {
     if (SgDock.enabled) {
       val choices = DOUBLE_TAP_CHOICES.mapNotNull { QuickFunctions.byId(it) }.filter { QuickFunctions.available(it, SgDock.environment) }
       val current = SgDock.assignment.value.doubleTap
@@ -436,7 +438,7 @@ private val TYPING_ROWS = listOf(
  * press" of the open profile root. The rows come in one by one (Phone handover 9.3).
  */
 @Composable
-private fun TypingPage(shown: Boolean, bottomInset: Dp) {
+private fun TypingPage(shown: Boolean, bottomInset: Dp, back: () -> Unit) {
   LaunchedEffect(shown) { if (shown) SgTyping.refresh() }
   // A tap ends the rows' movement at once (and still works)
   var settled by remember { mutableStateOf(false) }
@@ -450,7 +452,7 @@ private fun TypingPage(shown: Boolean, bottomInset: Dp) {
       }
     }
   ) {
-    PageColumn(bottomInset, title = stringResource(MR.strings.sx_typing_title), back = { SimpleGoSettingsNav.back() }) {
+    PageColumn(bottomInset, title = stringResource(MR.strings.sx_typing_title), back = back) {
       Section(stringResource(MR.strings.sx_typing_section_gestures)) {
         TYPING_ROWS.forEachIndexed { i, (title, line) ->
           if (i > 0) SettingsDivider(start = 14.dp)
@@ -585,12 +587,12 @@ private fun languageLabel(code: String?): String = when (code) {
 // The Tor page
 
 @Composable
-private fun TorPage(shown: Boolean, bottomInset: Dp) {
+private fun TorPage(shown: Boolean, bottomInset: Dp, back: () -> Unit) {
   val tor = torStatus()
   val running = SimpleGoSecurityCentre.runningTor.value
   val results = SimpleGoSecurityCentre.results.value
   val bad = results[SecurityCheck.TOR]?.passed == false || results[SecurityCheck.SERVERS]?.passed == false
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_tor), back = { SimpleGoSettingsNav.back() }) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_tor), back = back) {
     // The route plays after the page has arrived
     SimpleGoRoute(Modifier, shown, running, bad, delayMs = 800)
     Section(stringResource(MR.strings.sx_settings_section_connection)) {
@@ -632,8 +634,8 @@ private fun TorPage(shown: Boolean, bottomInset: Dp) {
 // About SimpleGo
 
 @Composable
-private fun AboutPage(bottomInset: Dp) {
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_about), back = { SimpleGoSettingsNav.back() }, topGap = 8.dp) {
+private fun AboutPage(bottomInset: Dp, back: () -> Unit) {
+  PageColumn(bottomInset, title = stringResource(MR.strings.sx_settings_about), back = back, topGap = 8.dp) {
     Column(
       Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -682,8 +684,8 @@ private fun ValueRow(title: String, value: String) {
 private val platePosition = mutableStateOf(Offset.Zero)
 
 @Composable
-private fun CodeHintPage(bottomInset: Dp) {
-  CodePane(bottomInset, back = { SimpleGoSettingsNav.back() }, plate = stringResource(MR.strings.sx_code_change_open), onPlate = {
+private fun CodeHintPage(bottomInset: Dp, back: () -> Unit) {
+  CodePane(bottomInset, back = back, plate = stringResource(MR.strings.sx_code_change_open), onPlate = {
     if (SimpleGoCodeChange.phase.value == SimpleGoCodeChange.Phase.IDLE) SimpleGoCodeChange.phase.value = SimpleGoCodeChange.Phase.OPENING
   }) {
     Leuchtring(KeyIcon, 72.dp, iconSize = 32.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -700,8 +702,8 @@ private fun CodeHintPage(bottomInset: Dp) {
 }
 
 @Composable
-private fun CodeDonePage(bottomInset: Dp) {
-  CodePane(bottomInset, back = null, plate = stringResource(MR.strings.sx_code_change_done), onPlate = { SimpleGoSettingsNav.back() }) {
+private fun CodeDonePage(bottomInset: Dp, back: () -> Unit) {
+  CodePane(bottomInset, back = null, plate = stringResource(MR.strings.sx_code_change_done), onPlate = back) {
     Leuchtring(SimpleGoDesignIcons.Check, 96.dp, iconSize = 40.dp, modifier = Modifier.align(Alignment.CenterHorizontally).simpleGoGlow(26.dp, SimpleGo.Gold.copy(alpha = 0.3f)))
     Spacer(Modifier.height(6.dp))
     PaneTitle(stringResource(MR.strings.sx_code_change_done_title))
@@ -948,9 +950,16 @@ private fun RadioMark(on: Boolean) {
 
 // Building blocks
 
-/** A page: the title at 56 dp (with the back chevron on subpages), the content below, above the dock. */
+/** Where the line of the title and the back chevron starts: 48 dp in the design, and never higher than the status bar allows the title. */
 @Composable
-private fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topGap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun headerLineTop(): Dp = simpleGoTopPadding(56.dp) - 8.dp
+
+/** The height of that line; both stand in its middle, whatever the text size is. */
+private val HEADER_LINE = 44.dp
+
+/** A page: the title (with the back chevron on subpages), the content below, above the dock. */
+@Composable
+internal fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topGap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
   Box(Modifier.fillMaxSize()) {
     Column(
       Modifier
@@ -959,7 +968,7 @@ private fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topG
         .verticalScroll(rememberScrollState())
         .padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)
     ) {
-      Box(Modifier.fillMaxWidth().padding(top = simpleGoTopPadding(56.dp)).height(44.dp), contentAlignment = Alignment.TopCenter) {
+      Box(Modifier.fillMaxWidth().padding(top = headerLineTop(), bottom = 8.dp).height(HEADER_LINE), contentAlignment = Alignment.Center) {
         Text(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center), maxLines = 1)
       }
       Column(
@@ -977,8 +986,8 @@ private fun BackButton(onClick: () -> Unit) {
   val description = stringResource(MR.strings.sx_settings_back)
   Box(
     Modifier
-      .padding(start = 10.dp, top = simpleGoTopPadding(48.dp))
-      .size(44.dp)
+      .padding(start = 10.dp, top = headerLineTop())
+      .size(HEADER_LINE)
       .clip(CircleShape)
       .clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = description },
