@@ -3483,6 +3483,7 @@
   <string name="sx_apps_state_required">Required</string>
   <string name="sx_apps_state_off">Off</string>
   <string name="sx_apps_state_removed">Removed</string>
+  <string name="sx_apps_state_removing">Removing…</string>
   <string name="sx_apps_manage">Manage</string>
   <string name="sx_apps_open">Open</string>
   <string name="sx_apps_settings">Settings</string>
@@ -3501,7 +3502,9 @@
   <string name="sx_apps_settings_of">%s settings</string>
   <string name="sx_apps_vault_off_text">Its files stay encrypted on this phone, and received files are still filed in it. You can switch it on again under Settings, Apps.</string>
   <string name="sx_apps_groups_off_text">Your groups stay in the database. Until you switch the App on again under Settings, Apps, no group is shown or announced and you cannot join one.</string>
-  <string name="sx_apps_groups_remove_text">The App is hidden, your groups stay in the database. You can switch it on again under Settings, Apps.</string>
+  <string name="sx_apps_groups_remove_text">You leave all your groups, and they are deleted from this phone with all messages. This cannot be undone.</string>
+  <string name="sx_apps_groups_ownerless_one">1 group stays without an owner: its members can go on writing, but nobody can change its name or its rules any more or delete it for everyone.</string>
+  <string name="sx_apps_groups_ownerless">%d groups stay without an owner: their members can go on writing, but nobody can change their names or their rules any more or delete them for everyone.</string>
   <string name="sx_apps_remove_vault_text">All files in the Vault are deleted. This cannot be undone.</string>
   <string name="sx_apps_name">Name</string>
   <string name="sx_apps_storage_none">None of its own</string>

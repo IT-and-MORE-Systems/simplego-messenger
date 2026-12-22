@@ -1,14 +1,20 @@
 package chat.simplex.common.views.remote
 
+import chat.simplex.common.model.API
+import chat.simplex.common.model.CC
 import chat.simplex.common.model.CIContent
+import chat.simplex.common.model.CR
 import chat.simplex.common.model.ChatInfo
 import chat.simplex.common.model.ChatItem
 import chat.simplex.common.model.ChatModel
 import chat.simplex.common.model.GroupInfo
+import chat.simplex.common.model.GroupMember
+import chat.simplex.common.model.GroupMemberRole
 import chat.simplex.common.model.UserInfo
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.TAG
 import chat.simplex.common.platform.appPlatform
+import chat.simplex.common.platform.chatModel
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.views.helpers.AlertManager
@@ -36,6 +42,32 @@ fun groupEnabled(g: GroupInfo): Boolean = when {
   g.businessChat != null -> BUSINESS_CHATS_ENABLED
   g.useRelays || g.isChannel -> CHANNELS_ENABLED
   else -> groupsEnabled
+}
+
+/** A group of the Groups App: no channel and no business chat. */
+val GroupInfo.isPlainGroup: Boolean get() = businessChat == null && !useRelays && !isChannel
+
+/**
+ * How many groups have no owner any more once this phone leaves them all: it is their only owner and somebody stays.
+ * The core lets the last owner go and makes nobody else the owner: the members go on writing, but the profile and
+ * the settings of the group can never be changed again, and nobody can delete it for everyone. A group whose
+ * members cannot be read counts, so that the warning never says too little.
+ */
+suspend fun groupsLeftWithoutOwner(): Int {
+  val controller = chatModel.controller
+  if (!controller.hasChatCtrl()) return 0
+  return chatModel.chats.value.toList().mapNotNull { (it.chatInfo as? ChatInfo.Group)?.groupInfo }
+    .filter { it.isPlainGroup && it.isOwner }
+    .count { g ->
+      val answer = controller.sendCmd(null, CC.ApiListMembers(g.groupId)) as? API.Result
+      losesItsOwner(g.membership, (answer?.res as? CR.GroupMembers)?.group?.members)
+    }
+}
+
+internal fun losesItsOwner(me: GroupMember, members: List<GroupMember>?): Boolean {
+  if (me.memberRole != GroupMemberRole.Owner || !me.memberCurrent) return false
+  val others = (members ?: return true).filter { it.groupMemberId != me.groupMemberId && it.memberCurrent }
+  return others.isNotEmpty() && others.none { it.memberRole == GroupMemberRole.Owner }
 }
 
 /**

@@ -33,8 +33,11 @@ class SgApp(
   val carried: Boolean = true,
 )
 
-/** What the open root says about the Apps: the [states] the user chose and the [order] of the Apps page (ids, may be incomplete). */
-data class SgAppsRecord(val states: Map<String, SgAppState> = emptyMap(), val order: List<String> = emptyList())
+/**
+ * What the open root says about the Apps: the [states] the user chose, the [order] of the Apps page (ids, may be
+ * incomplete) and the Apps whose removal is not finished yet ([removing]).
+ */
+data class SgAppsRecord(val states: Map<String, SgAppState> = emptyMap(), val order: List<String> = emptyList(), val removing: Set<String> = emptySet())
 
 /**
  * The registry of the Apps (B35): the one place that says which Apps this build has and in which state each of
@@ -118,6 +121,14 @@ object SgApps {
   /** The App can be switched off, on and removed. */
   fun canSwitch(id: String): Boolean = byId[id]?.let { it.carried && it.initial != SgAppState.REQUIRED } ?: false
 
+  /** [id] was removed, and what it keeps is not all gone yet: it stays away and cannot be switched on before that. */
+  fun isRemoving(id: String): Boolean = id in record.value?.removing.orEmpty()
+
+  /** The removal of [id] is done: it can be switched on again, and then starts with nothing. */
+  fun removalFinished(id: String) {
+    record.value = record.value?.let { it.copy(removing = it.removing - id) }
+  }
+
   /** The Apps of the Apps page in the user's order: everything on this phone, in use or not. */
   fun installed(): List<SgApp> = inOrder(all, record.value?.order.orEmpty()).filter { state(it.id) != SgAppState.ABSENT }
 
@@ -149,9 +160,11 @@ object SgApps {
 
   /** Switches [id] to [state] at once and stores it; a required App and one that is not in this build stay as they are. */
   fun set(id: String, state: SgAppState) {
-    if (!canSwitch(id) || state == SgAppState.REQUIRED) return
+    if (!canSwitch(id) || state == SgAppState.REQUIRED || isRemoving(id)) return
     val before = record.value ?: SgAppsRecord()
-    record.value = before.copy(states = before.states + (id to state))
+    // Leaving the groups takes a connection: the only removal that is not done at once
+    val removing = enabled && id == GROUPS && state == SgAppState.ABSENT
+    record.value = before.copy(states = before.states + (id to state), removing = if (removing) before.removing + id else before.removing)
     if (!state.on) byId[id]?.section?.let(SgHome::leave)
     if (!enabled) return
     scope.launch {
@@ -159,7 +172,7 @@ object SgApps {
       if (!stored) {
         // The switch shows what is in force
         Log.e(TAG, "SgApps: the state could not be stored")
-        record.value = record.value?.copy(states = before.states)
+        record.value = record.value?.copy(states = before.states, removing = before.removing)
       } else if (!state.on) switchedOff(id)
     }
   }

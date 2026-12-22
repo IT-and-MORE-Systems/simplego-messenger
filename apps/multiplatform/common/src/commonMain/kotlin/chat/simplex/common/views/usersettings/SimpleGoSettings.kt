@@ -264,7 +264,7 @@ private fun AppsSettingsPage(bottomInset: Dp) {
     SettingsCard {
       SgApps.carried().forEachIndexed { i, app ->
         if (i > 0) SettingsDivider()
-        SettingsRow(app.icon, stringResource(app.name), simpleGoAppState(SgApps.state(app.id)), chevron = true, subtitle = "$simpleGoAppVersion · $SIMPLEGO_PUBLISHER") {
+        SettingsRow(app.icon, stringResource(app.name), simpleGoAppState(app), chevron = true, subtitle = "$simpleGoAppVersion · $SIMPLEGO_PUBLISHER") {
           SimpleGoSettingsNav.push(simpleGoAppSettings(app.id))
         }
       }
@@ -279,7 +279,9 @@ private fun AppSwitch(id: String) {
   if (!SgApps.canSwitch(id)) return
   val on = SgApps.isOn(id)
   SettingsCard {
-    SwitchRow(app.icon, stringResource(MR.strings.sx_apps_in_use), on) { SgApps.set(id, if (on) SgAppState.INSTALLED else SgAppState.ACTIVE) }
+    // Its removal is not finished: until then there is nothing to switch
+    if (SgApps.isRemoving(id)) ValueRow(stringResource(MR.strings.sx_apps_state), stringResource(MR.strings.sx_apps_state_removing))
+    else SwitchRow(app.icon, stringResource(MR.strings.sx_apps_in_use), on) { SgApps.set(id, if (on) SgAppState.INSTALLED else SgAppState.ACTIVE) }
   }
 }
 
@@ -299,7 +301,7 @@ private fun AppInfoPage(shown: Boolean, bottomInset: Dp) {
       SettingsDivider(start = 16.dp)
       ValueRow(stringResource(MR.strings.sx_apps_publisher), SIMPLEGO_PUBLISHER)
       SettingsDivider(start = 16.dp)
-      ValueRow(stringResource(MR.strings.sx_apps_state), simpleGoAppState(state))
+      ValueRow(stringResource(MR.strings.sx_apps_state), simpleGoAppState(app))
       SettingsDivider(start = 16.dp)
       // Only the Vault keeps files of its own; the others are part of the messenger and its database
       ValueRow(stringResource(MR.strings.sx_apps_storage), storage?.let { b -> storageSummary(b, "").let { "${countText(it.value, it.decimals)} ${it.unit}" } } ?: stringResource(MR.strings.sx_apps_storage_none))

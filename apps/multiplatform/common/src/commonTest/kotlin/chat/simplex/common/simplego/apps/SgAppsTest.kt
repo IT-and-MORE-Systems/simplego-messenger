@@ -55,6 +55,25 @@ class SgAppsTest {
   }
 
   @Test
+  fun anAppWhoseRemovalIsNotDoneStaysAwayUntilItIs() {
+    SgApps.load(SgAppsRecord(mapOf(SgApps.GROUPS to SgAppState.ABSENT), removing = setOf(SgApps.GROUPS)))
+    assertTrue(SgApps.isRemoving(SgApps.GROUPS))
+    SgApps.set(SgApps.GROUPS, SgAppState.ACTIVE)
+    assertFalse(SgApps.isOn(SgApps.GROUPS))
+    assertFalse(SgSection.GROUPS in tiles())
+    assertFalse(SgApps.installed().any { it.id == SgApps.GROUPS })
+    assertTrue(SgApps.carried().any { it.id == SgApps.GROUPS })
+    // Another App is not held up
+    SgApps.set(SgApps.VAULT, SgAppState.INSTALLED)
+    assertEquals(SgAppState.INSTALLED, SgApps.state(SgApps.VAULT))
+    SgApps.removalFinished(SgApps.GROUPS)
+    assertFalse(SgApps.isRemoving(SgApps.GROUPS))
+    assertEquals(SgAppState.ABSENT, SgApps.state(SgApps.GROUPS))
+    SgApps.set(SgApps.GROUPS, SgAppState.ACTIVE)
+    assertTrue(SgApps.isOn(SgApps.GROUPS))
+  }
+
+  @Test
   fun aRequiredAppAndOneThatIsNotInTheBuildCannotBeSwitched() {
     for (id in listOf(SgApps.INCOGNITO, SgApps.TOR, SgApps.CHANNELS, SgApps.SPACES)) {
       val before = SgApps.state(id)

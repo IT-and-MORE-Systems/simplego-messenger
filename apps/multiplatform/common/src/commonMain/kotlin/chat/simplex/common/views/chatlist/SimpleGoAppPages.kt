@@ -30,6 +30,8 @@ import chat.simplex.common.simplego.ui.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.generalGetString
+import chat.simplex.common.views.helpers.withBGApi
+import chat.simplex.common.views.remote.groupsLeftWithoutOwner
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,7 @@ const val SIMPLEGO_PUBLISHER = "SimpleGo"
 val simpleGoAppVersion: String get() = appVersionInfo.first.replace('-', ' ')
 
 @Composable
-fun simpleGoAppState(state: SgAppState): String = stringResource(
+private fun simpleGoAppState(state: SgAppState): String = stringResource(
   when (state) {
     SgAppState.ACTIVE -> MR.strings.sx_apps_state_active
     SgAppState.REQUIRED -> MR.strings.sx_apps_state_required
@@ -52,6 +54,11 @@ fun simpleGoAppState(state: SgAppState): String = stringResource(
   }
 )
 
+/** The state of [app] in words: an App that is removed but not all gone yet says so. */
+@Composable
+fun simpleGoAppState(app: SgApp): String =
+  if (SgApps.isRemoving(app.id)) stringResource(MR.strings.sx_apps_state_removing) else simpleGoAppState(SgApps.state(app.id))
+
 /** Bytes for the summary row: whole MB, from 1000 MB on GB with one digit. */
 internal fun storageSummary(bytes: Long, label: String): SgSummary {
   val mb = bytes / 1_000_000.0
@@ -59,14 +66,23 @@ internal fun storageSummary(bytes: Long, label: String): SgSummary {
 }
 
 /**
- * Asks before an App is switched off or removed, with what is true for that App. Removing the Vault deletes
- * everything in it: that is a warning over the whole screen, not a question.
+ * Asks before an App is switched off or removed, with what is true for that App. Switched off, an App keeps all it
+ * has; removing it deletes everything in it, the files of the Vault or the groups, which this phone leaves: that is a
+ * warning over the whole screen, not a question.
  */
 fun askToSwitchAppOff(app: SgApp, state: SgAppState) {
   val remove = state == SgAppState.ABSENT
+  if (remove && SgApps.isRemoving(app.id)) return
   val title = String.format(generalGetString(if (remove) MR.strings.sx_apps_remove_title else MR.strings.sx_apps_deactivate_title), generalGetString(app.name))
-  if (remove && app.id == SgApps.VAULT) {
-    SgWarnings.open.value = SgWarning(title, generalGetString(MR.strings.sx_apps_remove_vault_text), generalGetString(MR.strings.sx_apps_remove)) { SgApps.set(app.id, state) }
+  if (remove) {
+    fun warn(text: String) {
+      SgWarnings.open.value = SgWarning(title, text, generalGetString(MR.strings.sx_apps_remove)) { SgApps.set(app.id, state) }
+    }
+    if (app.id == SgApps.VAULT) warn(generalGetString(MR.strings.sx_apps_remove_vault_text))
+    else withBGApi {
+      val ownerless = groupsLeftWithoutOwner()
+      withContext(Dispatchers.Main) { warn(removeGroupsText(ownerless)) }
+    }
     return
   }
   AlertManager.shared.showAlertDialog(
@@ -74,13 +90,22 @@ fun askToSwitchAppOff(app: SgApp, state: SgAppState) {
     text = generalGetString(
       when {
         app.id == SgApps.VAULT -> MR.strings.sx_apps_vault_off_text
-        remove -> MR.strings.sx_apps_groups_remove_text
         else -> MR.strings.sx_apps_groups_off_text
       }
     ),
-    confirmText = generalGetString(if (remove) MR.strings.sx_apps_remove else MR.strings.sx_apps_deactivate),
+    confirmText = generalGetString(MR.strings.sx_apps_deactivate),
     onConfirm = { SgApps.set(app.id, state) },
   )
+}
+
+/** What removing the Groups does, and with [ownerless] groups what becomes of those. */
+private fun removeGroupsText(ownerless: Int): String {
+  val text = generalGetString(MR.strings.sx_apps_groups_remove_text)
+  return when (ownerless) {
+    0 -> text
+    1 -> text + "\n\n" + generalGetString(MR.strings.sx_apps_groups_ownerless_one)
+    else -> text + "\n\n" + String.format(generalGetString(MR.strings.sx_apps_groups_ownerless), ownerless)
+  }
 }
 
 /**
@@ -145,7 +170,7 @@ fun SimpleGoAppsPage(entrance: Boolean, u: Dp, open: (SgApp) -> Unit, settings: 
           name = name,
           // The number only: with "alpha" behind it the publisher does not fit; the settings show all of it
           technical = "v${simpleGoAppVersion.substringBefore(' ')} · $SIMPLEGO_PUBLISHER",
-          status = simpleGoAppState(state),
+          status = simpleGoAppState(app),
           statusColor = when (state) {
             SgAppState.ACTIVE -> SimpleGo.Active
             SgAppState.REQUIRED -> SimpleGo.GoldTop

@@ -3254,6 +3254,7 @@
   <string name="sx_apps_state_required">Erforderlich</string>
   <string name="sx_apps_state_off">Aus</string>
   <string name="sx_apps_state_removed">Entfernt</string>
+  <string name="sx_apps_state_removing">Wird entfernt…</string>
   <string name="sx_apps_manage">Verwalten</string>
   <string name="sx_apps_open">Öffnen</string>
   <string name="sx_apps_settings">Einstellungen</string>
@@ -3272,7 +3273,9 @@
   <string name="sx_apps_settings_of">Einstellungen: %s</string>
   <string name="sx_apps_vault_off_text">Seine Dateien bleiben verschlüsselt auf diesem Gerät, und empfangene Dateien werden weiter darin abgelegt. Du kannst ihn unter Einstellungen, Apps wieder einschalten.</string>
   <string name="sx_apps_groups_off_text">Deine Gruppen bleiben in der Datenbank. Bis du die App unter Einstellungen, Apps wieder einschaltest, wird keine Gruppe gezeigt oder gemeldet, und du kannst keiner beitreten.</string>
-  <string name="sx_apps_groups_remove_text">Die App wird ausgeblendet, deine Gruppen bleiben in der Datenbank. Du kannst sie unter Einstellungen, Apps wieder einschalten.</string>
+  <string name="sx_apps_groups_remove_text">Du verlässt alle deine Gruppen, und sie werden mit allen Nachrichten von diesem Telefon gelöscht. Das lässt sich nicht rückgängig machen.</string>
+  <string name="sx_apps_groups_ownerless_one">1 Gruppe bleibt ohne Besitzer: Die Mitglieder können weiter schreiben, aber niemand kann mehr ihren Namen oder ihre Regeln ändern oder sie für alle löschen.</string>
+  <string name="sx_apps_groups_ownerless">%d Gruppen bleiben ohne Besitzer: Die Mitglieder können weiter schreiben, aber niemand kann mehr ihre Namen oder ihre Regeln ändern oder sie für alle löschen.</string>
   <string name="sx_apps_remove_vault_text">Alle Dateien im Tresor werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
   <string name="sx_apps_name">Name</string>
   <string name="sx_apps_storage_none">Kein eigener</string>
