@@ -57,21 +57,20 @@ SimpleGo is one security suite. Messenger, desktop, operating system, phone, har
 | SimpleGo OS | [simplego-os](https://github.com/IT-and-MORE-Systems/simplego-os) | The hardened laptop system; off means encrypted |
 | SimpleGo Server | [simplego-server](https://github.com/IT-and-MORE-Systems/simplego-server) | Our own relay servers for messages and files, onion only |
 | SimpleGo Phone | [simplego-phone](https://github.com/IT-and-MORE-Systems/simplego-phone) | Our own phone with an ESP32-P4 and a touchscreen |
-| SimpleGo Hardware | [SimpleGo](https://github.com/IT-and-MORE-Systems/SimpleGo) | The ESP32 messenger: dedicated secure communication devices |
 | SimpleGo MCU | [simplego-mcu](https://github.com/IT-and-MORE-Systems/simplego-mcu) | Control and automation on ESP32 microcontrollers |
 | SimpleGo Provisioning | [simplego-provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning) | The admin tool: checks, prepares, activates and delivers every device of a customer, sets its options, prepares its groups and directory |
 | SimpleGo Distribution | [simplego-distribution](https://github.com/IT-and-MORE-Systems/simplego-distribution) | Install images and packages, built from source |
 
 ### How the parts work together
 
-[SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning) prepares and delivers the phones and laptops of a customer. The customer's own relays carry the messages, reached only over Tor. [SimpleGo Messenger](https://github.com/IT-and-MORE-Systems/simplego-messenger) runs on the phone; [SimpleGo Desktop](https://github.com/IT-and-MORE-Systems/simplego-messenger/tree/main/apps/multiplatform/desktop) runs inside [SimpleGo OS](https://github.com/IT-and-MORE-Systems/simplego-os) on the laptop. [SimpleGo Phone](https://github.com/IT-and-MORE-Systems/simplego-phone) (in development) and the [SimpleGo hardware client](https://github.com/IT-and-MORE-Systems/SimpleGo) speak the same SimpleX protocol. [SimpleGo Distribution](https://github.com/IT-and-MORE-Systems/simplego-distribution) builds the install images.
+[SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning) prepares and delivers the phones and laptops of a customer. The customer's own relays carry the messages, reached only over Tor. [SimpleGo Messenger](https://github.com/IT-and-MORE-Systems/simplego-messenger) runs on the phone; [SimpleGo Desktop](https://github.com/IT-and-MORE-Systems/simplego-messenger/tree/main/apps/multiplatform/desktop) runs inside [SimpleGo OS](https://github.com/IT-and-MORE-Systems/simplego-os) on the laptop. [SimpleGo Phone](https://github.com/IT-and-MORE-Systems/simplego-phone) (in development) speaks the same SimpleX protocol. [SimpleGo Distribution](https://github.com/IT-and-MORE-Systems/simplego-distribution) builds the install images.
 
 ```text
 SimpleGo Provisioning --prepares and delivers--> phones and laptops
 
 SimpleGo Messenger (phone)          --+
 SimpleGo Desktop in SimpleGo OS     --+-- SimpleX protocol over Tor --> the customer's own relays
-SimpleGo Phone, hardware client     --+
+SimpleGo Phone                      --+
 
 SimpleGo Distribution --builds--> install images
 ```
