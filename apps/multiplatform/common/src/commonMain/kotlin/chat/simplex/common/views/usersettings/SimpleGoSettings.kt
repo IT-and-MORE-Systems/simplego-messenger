@@ -1,5 +1,8 @@
 package chat.simplex.common.views.usersettings
 
+import chat.simplex.common.simplego.text.SgFitText
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -1060,21 +1063,48 @@ private fun SettingsRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     RowIcon(icon)
-    if (subtitle == null) {
-      Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = simpleGoTextStyle(16f, SimpleGo.Text))
-    } else {
-      Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
-        Text(subtitle, style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+    TitleBesideValue(
+      Modifier.weight(1f),
+      title = {
+        if (subtitle == null) {
+          Text(title, Modifier.padding(vertical = 8.dp), style = simpleGoTextStyle(16f, SimpleGo.Text))
+        } else {
+          Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
+            Text(subtitle, style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+          }
+        }
+      },
+      value = {
+        if (value.isNotEmpty() || valueIcon != null) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (valueIcon != null) SimpleGoIconView(valueIcon, 14.dp, SimpleGo.Gold)
+            SgFitText(value, style = simpleGoTextStyle(15f, color), maxLines = 2)
+          }
+        }
       }
-    }
-    if (value.isNotEmpty() || valueIcon != null) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (valueIcon != null) SimpleGoIconView(valueIcon, 14.dp, SimpleGo.Gold)
-        Text(value, style = simpleGoTextStyle(15f, color), maxLines = 1)
-      }
-    }
+    )
     if (chevron) SimpleGoIconView(SimpleGoIcons.RowChevron, 14.dp, Chevron)
+  }
+}
+
+/**
+ * The title of a row with its value at the right. The value gives way (two lines, then smaller) before the title
+ * would break inside a word (B35e: "Über SimpleGo" beside the version).
+ */
+@Composable
+private fun TitleBesideValue(modifier: Modifier, title: @Composable () -> Unit, value: @Composable () -> Unit) {
+  Layout(contents = listOf(title, value), modifier = modifier) { (titles, values), constraints ->
+    val gap = if (values.isEmpty()) 0 else 12.dp.roundToPx()
+    val longestWord = titles.first().minIntrinsicWidth(constraints.maxHeight)
+    val room = (constraints.maxWidth - longestWord - gap).coerceAtLeast(constraints.maxWidth / 3)
+    val v = values.firstOrNull()?.measure(Constraints(maxWidth = room))
+    val t = titles.first().measure(Constraints(maxWidth = (constraints.maxWidth - (v?.width ?: 0) - gap).coerceAtLeast(0)))
+    val height = maxOf(t.height, v?.height ?: 0)
+    layout(constraints.maxWidth, height) {
+      t.placeRelative(0, (height - t.height) / 2)
+      v?.placeRelative(constraints.maxWidth - v.width, (height - v.height) / 2)
+    }
   }
 }
 

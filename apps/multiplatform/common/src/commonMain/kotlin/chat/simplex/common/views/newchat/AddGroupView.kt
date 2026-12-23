@@ -36,8 +36,10 @@ import kotlinx.coroutines.*
 import java.net.URI
 
 @Composable
-fun AddGroupView(chatModel: ChatModel, rh: RemoteHostInfo?, close: () -> Unit, closeAll: () -> Unit) {
+fun ModalData.AddGroupView(chatModel: ChatModel, rh: RemoteHostInfo?, close: () -> Unit, closeAll: () -> Unit) {
   val rhId = rh?.remoteHostId
+  // SimpleGo (B35e): kept by this opening of the view only (it outlives a recreated activity), so it starts empty
+  val displayName = remember { stateGetOrPut("groupName") { "" } }
   val view = LocalMultiplatformView()
   val inProgress = remember { mutableStateOf(false) }
   AddGroupLayout(
@@ -53,15 +55,18 @@ fun AddGroupView(chatModel: ChatModel, rh: RemoteHostInfo?, close: () -> Unit, c
             openGroupChat(rhId, groupInfo.groupId)
           }
           setGroupMembers(rhId, groupInfo, chatModel)
-          closeAll.invoke()
+          // SimpleGo (B35e): the next page is opened on the main thread; from here it once gave "View crashed"
+          withContext(Dispatchers.Main) {
+            closeAll.invoke()
 
-          if (!groupInfo.incognito) {
-            ModalManager.end.showModalCloseable(showClose = true) { close ->
-              AddGroupMembersView(rhId, groupInfo, creatingGroup = true, chatModel, close)
-            }
-          } else {
-            ModalManager.end.showModalCloseable(showClose = true, cardScreen = true) { close ->
-              GroupLinkView(chatModel, rhId, groupInfo, groupLink = null, onGroupLinkUpdated = null, creatingGroup = true, close = close)
+            if (!groupInfo.incognito) {
+              ModalManager.end.showModalCloseable(showClose = true) { close ->
+                AddGroupMembersView(rhId, groupInfo, creatingGroup = true, chatModel, close)
+              }
+            } else {
+              ModalManager.end.showModalCloseable(showClose = true, cardScreen = true) { close ->
+                GroupLinkView(chatModel, rhId, groupInfo, groupLink = null, onGroupLinkUpdated = null, creatingGroup = true, close = close)
+              }
             }
           }
         } else {
@@ -71,7 +76,8 @@ fun AddGroupView(chatModel: ChatModel, rh: RemoteHostInfo?, close: () -> Unit, c
     },
     incognitoPref = chatModel.controller.appPrefs.incognito,
     rhId,
-    close
+    close,
+    displayName
   )
 }
 
@@ -80,11 +86,11 @@ fun AddGroupLayout(
   createGroup: (Boolean, GroupProfile) -> Unit,
   incognitoPref: SharedPreference<Boolean>,
   rhId: Long?,
-  close: () -> Unit
+  close: () -> Unit,
+  displayName: MutableState<String> = rememberSaveable { mutableStateOf("") }
 ) {
   val bottomSheetModalState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden)
   val scope = rememberCoroutineScope()
-  val displayName = rememberSaveable { mutableStateOf("") }
   val chosenImage = rememberSaveable { mutableStateOf<URI?>(null) }
   val profileImage = rememberSaveable { mutableStateOf<String?>(null) }
   val focusRequester = remember { FocusRequester() }

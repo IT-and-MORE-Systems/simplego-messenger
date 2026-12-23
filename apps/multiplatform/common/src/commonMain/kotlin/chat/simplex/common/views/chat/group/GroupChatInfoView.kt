@@ -576,24 +576,26 @@ fun ModalData.GroupChatInfoLayout(
         contentAlignment = Alignment.Center
       ) {
         val showThreeButtons = if (groupInfo.useRelays) groupInfo.isOwner else groupInfo.canAddMembers
-        Row(
-          Modifier
-            .widthIn(max = if (showThreeButtons) 320.dp else 230.dp)
-            .padding(horizontal = DEFAULT_PADDING),
-          horizontalArrangement = Arrangement.SpaceEvenly,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          if (groupInfo.useRelays && groupInfo.isOwner) {
-            SearchButton(modifier = Modifier.fillMaxWidth(0.33f), chat, groupInfo, close, onSearchClicked)
-            ChannelLinkActionButton(modifier = Modifier.fillMaxWidth(0.5f), groupInfo, groupLinkLoaded, manageGroupLink)
-            MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
-          } else if (!groupInfo.useRelays && groupInfo.canAddMembers) {
-            SearchButton(modifier = Modifier.fillMaxWidth(0.33f), chat, groupInfo, close, onSearchClicked)
-            AddGroupMembersButton(modifier = Modifier.fillMaxWidth(0.5f), chat, groupInfo)
-            MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
-          } else {
-            SearchButton(modifier = Modifier.fillMaxWidth(0.5f), chat, groupInfo, close, onSearchClicked)
-            MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
+        InfoActionRowFit {
+          Row(
+            Modifier
+              .widthIn(max = if (showThreeButtons) 320.dp else 230.dp)
+              .padding(horizontal = DEFAULT_PADDING),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            if (groupInfo.useRelays && groupInfo.isOwner) {
+              SearchButton(modifier = Modifier.fillMaxWidth(0.33f), chat, groupInfo, close, onSearchClicked)
+              ChannelLinkActionButton(modifier = Modifier.fillMaxWidth(0.5f), groupInfo, groupLinkLoaded, manageGroupLink)
+              MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
+            } else if (!groupInfo.useRelays && groupInfo.canAddMembers) {
+              SearchButton(modifier = Modifier.fillMaxWidth(0.33f), chat, groupInfo, close, onSearchClicked)
+              AddGroupMembersButton(modifier = Modifier.fillMaxWidth(0.5f), chat, groupInfo)
+              MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
+            } else {
+              SearchButton(modifier = Modifier.fillMaxWidth(0.5f), chat, groupInfo, close, onSearchClicked)
+              MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, groupInfo)
+            }
           }
         }
       }

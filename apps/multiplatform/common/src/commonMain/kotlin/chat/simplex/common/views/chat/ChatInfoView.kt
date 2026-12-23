@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import chat.simplex.common.simplego.keyboard.SgEmojiSmiley
@@ -570,15 +571,17 @@ fun ChatInfoLayout(
       Modifier.fillMaxWidth(),
       contentAlignment = Alignment.Center
     ) {
-      Row(
-        Modifier
-          .widthIn(max = 460.dp)
-          .padding(horizontal = DEFAULT_PADDING),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        SearchButton(modifier = Modifier.fillMaxWidth(0.5f), chat, contact, close, onSearchClicked)
-        MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, contact)
+      InfoActionRowFit {
+        Row(
+          Modifier
+            .widthIn(max = 460.dp)
+            .padding(horizontal = DEFAULT_PADDING),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          SearchButton(modifier = Modifier.fillMaxWidth(0.5f), chat, contact, close, onSearchClicked)
+          MuteButton(modifier = Modifier.fillMaxWidth(1f), chat, contact)
+        }
       }
     }
 
@@ -926,6 +929,47 @@ fun MuteButton(
   )
 }
 
+/** The labels of one row of action buttons: what each needs, and the size of the smallest for all. */
+class SgActionLabelSizes {
+  private val factors = mutableStateMapOf<Any, Float>()
+  fun put(key: Any, factor: Float) { if (factors[key] != factor) factors[key] = factor }
+  fun drop(key: Any) { factors.remove(key) }
+  val factor: Float get() = factors.values.minOrNull() ?: 1f
+}
+
+private val LocalSgActionLabelSizes = compositionLocalOf<SgActionLabelSizes?> { null }
+
+/** SimpleGo (B35e): the labels of this row of buttons share one size, the largest in which all of them fit. */
+@Composable
+fun InfoActionRowFit(row: @Composable () -> Unit) =
+  CompositionLocalProvider(LocalSgActionLabelSizes provides remember { SgActionLabelSizes() }, content = row)
+
+@Composable
+private fun InfoViewActionLabel(text: String, modifier: Modifier) {
+  val style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp)
+  val color = MaterialTheme.colors.secondary
+  if (!appPlatform.isAndroid) {
+    Text(text, modifier, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    return
+  }
+  val sizes = LocalSgActionLabelSizes.current
+  val key = remember { Any() }
+  DisposableEffect(sizes) { onDispose { sizes?.drop(key) } }
+  val measurer = rememberTextMeasurer()
+  BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val width = constraints.maxWidth
+    // Down to half before three dots: the label of a narrow button may need more than the 75 % of a name
+    val own = remember(text, width, style) {
+      var k = 1f
+      while (k > 0.5f && measurer.measure(text, style.copy(fontSize = style.fontSize * k), maxLines = 1, softWrap = false).size.width > width) k -= 0.02f
+      k
+    }
+    SideEffect { sizes?.put(key, own) }
+    val k = minOf(own, sizes?.factor ?: own)
+    Text(text, style = style.copy(fontSize = style.fontSize * k), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
 @Composable
 fun InfoViewActionButton(
   modifier: Modifier,
@@ -963,13 +1007,9 @@ fun InfoViewActionButton(
           )
         }
       }
-      Text(
+      InfoViewActionLabel(
         title.capitalize(Locale.current),
         Modifier.padding(top = DEFAULT_SPACE_AFTER_ICON),
-        style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp),
-        color = MaterialTheme.colors.secondary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
       )
     }
   }

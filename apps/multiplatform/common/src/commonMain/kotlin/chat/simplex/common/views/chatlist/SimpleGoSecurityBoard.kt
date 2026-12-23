@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chatlist
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -162,18 +163,21 @@ private fun Ring(modifier: Modifier, shown: Boolean, running: Boolean, done: Int
         drawArc(color, -90f, sweep, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
       }
     }
+    // B35e: with larger text the disc grows towards the ring (and the icon's air shrinks), and the label
+    // "Prüfungen bestanden" breaks between its words inside the disc: neither cut nor on the ring
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val disc = (124.dp * scale).coerceAtMost(150.dp)
     Column(
-      // Not clipped to the circle, and the edge drawn behind the content: as in the design, a longer
-      // label ("Prüfungen bestanden") may reach over the disc's edge and stays readable
-      Modifier.size(124.dp).drawBehind {
+      // Not clipped to the circle, and the edge drawn behind the content
+      Modifier.size(disc).drawBehind {
         drawCircle(SimpleGo.discBrush(size.width, size.height))
         val w = 2.dp.toPx()
         drawCircle(RingDiscBorder, radius = size.minDimension / 2 - w / 2, style = Stroke(w))
-      },
+      }.wrapContentHeight(Alignment.CenterVertically, unbounded = true),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-      Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(if (scale > 1f) 40.dp else 48.dp), contentAlignment = Alignment.Center) {
         GlowingLineIcon(SimpleGoIcons.ShieldCheck, 30.dp, SimpleGo.Gold)
       }
       Text(
@@ -181,7 +185,11 @@ private fun Ring(modifier: Modifier, shown: Boolean, running: Boolean, done: Int
         style = simpleGoTextStyle(26f, SimpleGo.GoldLight, FontWeight.Bold, SpaceGrotesk, lineHeight = 30f / 26f, align = TextAlign.Center)
           .copy(shadow = Shadow(SimpleGo.Gold.copy(alpha = 0.6f), blurRadius = 24f))
       )
-      Text(stringResource(MR.strings.sx_security_passed_label), style = simpleGoTextStyle(11f, SimpleGo.Secondary, lineHeight = 14f / 11f, align = TextAlign.Center))
+      Text(
+        stringResource(MR.strings.sx_security_passed_label),
+        if (scale > 1f) Modifier.widthIn(max = disc * 0.74f) else Modifier,
+        style = simpleGoTextStyle(11f, SimpleGo.Secondary, lineHeight = 14f / 11f, align = TextAlign.Center)
+      )
     }
   }
 }

@@ -18,8 +18,9 @@ import chat.simplex.common.ui.theme.DEFAULT_PADDING
  * SimpleGo (phone): the title and the content (a switch, a selection) of a settings row, so that
  * the title never breaks inside a word (B27b, "Bestätigungen senden" in the German contact info).
  * As upstream the content takes at most [contentMaxWidth] at the end of the row and the title the
- * rest. When the rest is narrower than the title's longest word, the title takes the whole width
- * and the content goes below it, at the end; no text is shortened.
+ * rest. When the rest is narrower than the title's longest word, or the content is wider than
+ * [contentMaxWidth], the title takes the whole width and the content goes below it, at the end, as
+ * wide as it needs; no text is shortened (B35e: "Voreinstellung (Ja)" in Extra large).
  */
 @Composable
 fun RowScope.SimpleGoSettingTitleAndContent(text: String, textColor: Color, contentMaxWidth: Dp, content: @Composable RowScope.() -> Unit) {
@@ -34,10 +35,10 @@ fun RowScope.SimpleGoSettingTitleAndContent(text: String, textColor: Color, cont
     val width = constraints.maxWidth
     val spacer = DEFAULT_PADDING.roundToPx()
     val title = measurables[0]
-    val value = measurables[1].measure(Constraints(maxWidth = minOf(contentMaxWidth.roundToPx(), width)))
+    val value = measurables[1].measure(Constraints(maxWidth = width))
     val besideWidth = (width - value.width - spacer).coerceAtLeast(0)
-    // Beside the content only if the title's longest word fits into the width left to it
-    if (title.minIntrinsicWidth(Constraints.Infinity) <= besideWidth) {
+    // Beside the content only if the content keeps to its share and the title's longest word fits beside it
+    if (value.width <= contentMaxWidth.roundToPx() && title.minIntrinsicWidth(Constraints.Infinity) <= besideWidth) {
       val t = title.measure(Constraints(minWidth = besideWidth, maxWidth = besideWidth))
       val height = maxOf(t.height, value.height, constraints.minHeight)
       layout(width, height) {
@@ -46,7 +47,7 @@ fun RowScope.SimpleGoSettingTitleAndContent(text: String, textColor: Color, cont
       }
     } else {
       val t = title.measure(Constraints(maxWidth = width))
-      val height = maxOf(t.height + value.height, constraints.minHeight)
+      val height = maxOf(t.height + value.height + padding.roundToPx(), constraints.minHeight)
       layout(width, height) {
         t.placeRelative(0, 0)
         value.placeRelative(width - value.width, t.height)
