@@ -1,6 +1,7 @@
 package chat.simplex.common.simplego
 
 import chat.simplex.common.simplego.favourites.SgFavourites
+import chat.simplex.common.simplego.fold.SgFold
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.simplego.ui.SgMenus
@@ -31,6 +32,8 @@ object SimpleGoLockReset {
     SimpleGoVault.openRequest.value = null
     // B35c: the favourites of the open root leave the memory; the next unlock reads its own
     SgFavourites.forget()
+    // B35e: no contact stays folded open, no question stays
+    SgFold.forget()
     // The sheets of a conversation
     SimpleGoConversation.picker.value = null
     SimpleGoConversation.trayOpen.value = false

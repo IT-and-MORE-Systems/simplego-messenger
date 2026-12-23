@@ -30,6 +30,7 @@ import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.model.GroupInfo
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.newchat.planAndConnect
 import chat.simplex.common.views.chat.item.*
@@ -431,7 +432,8 @@ fun ChatPreviewView(
       disc = { SimpleGoChatDisc(cInfo) },
       name = cInfo.chatViewName,
       time = getTimestampText(chat.chatItems.lastOrNull()?.takeIf { it.content !is CIContent.ChatBanner }?.meta?.itemTs ?: chat.chatInfo.chatTs),
-      unread = if (n > 0) unreadCountStr(n) else if (chat.chatStats.unreadChat) "" else null,
+      // The number of the new messages as in the favourites bar: above 99 it reads "99+"
+      unread = SgFavourites.badge(n, chat.chatStats.unreadChat),
       count = (cInfo as? ChatInfo.Group)?.groupInfo?.let { simpleGoMemberCount(it) },
       unreadMuted = disabled || (!chat.chatInfo.ntfsEnabled(false) && (cInfo is ChatInfo.Direct || cInfo is ChatInfo.Group)),
     ) {

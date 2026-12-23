@@ -1,5 +1,6 @@
 package chat.simplex.common.model
 
+import chat.simplex.common.simplego.fold.SgFold
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -950,7 +951,8 @@ object ChatModel {
         return false
       }
       // update current chat or channel being created
-      return if (chatId.value == groupInfo.id || creatingChannelId.value == groupInfo.id) {
+      // SimpleGo (B35e): or the group whose info page is open without its conversation
+      return if (SgFold.pageChatId(chatId.value) == groupInfo.id || creatingChannelId.value == groupInfo.id) {
         if (groupMembers.value.isNotEmpty() && groupMembers.value.firstOrNull()?.groupId != groupInfo.groupId) {
           // stale data, should be cleared at that point, otherwise, duplicated items will be here which will produce crashes in LazyColumn
           groupMembers.value = emptyList()

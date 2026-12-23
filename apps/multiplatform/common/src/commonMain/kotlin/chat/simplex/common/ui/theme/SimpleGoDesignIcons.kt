@@ -67,6 +67,19 @@ object SimpleGoDesignIcons {
   val Power = SimpleGoIcon(1.8f, listOf("M12 3.5v8", "M7 6.5a7.5 7.5 0 1 0 10 0"))
   val Trash = SimpleGoIcon(1.8f, listOf("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10.5 11v5.5M13.5 11v5.5"))
   val WarningSign = SimpleGoIcon(1.8f, listOf("M12 4.2L21 19.5H3z", "M12 10v4.6M12 17h.01"))
+  // The arrow of a row and the lines below an open contact (release 3, B35e), from the preview
+  val FoldArrow = SimpleGoIcon(2.3f, listOf("M5 9l7 7 7-7"))
+  val FoldStar = SimpleGoIcon(1.75f, listOf("M12 4.2l2.4 5 5.4.7-4 3.8 1 5.4L12 16.4l-4.8 2.7 1-5.4-4-3.8 5.4-.7z"))
+  val FoldStarOn = SimpleGoIcon(1.75f, FoldStar.paths, filled = setOf(0))
+  val FoldRead = SimpleGoIcon(1.75f, listOf("M4 6h16v10.5H10L6 20v-3.5H4z"))
+  val FoldMute = SimpleGoIcon(1.75f, listOf("M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0M3.5 3.5l17 17"))
+  val FoldInfo = SimpleGoIcon(1.75f, listOf(circle(12f, 12f, 9f), "M12 11v5.5M12 7.8h.01"))
+  val FoldShield = SimpleGoIcon(1.75f, listOf("M12 3.5l7 2.8v5.2c0 4.3-3 7.7-7 9.3-4-1.6-7-5-7-9.3V6.3z", "M9 12l2.2 2.2L15.2 10"))
+  val FoldClear = SimpleGoIcon(1.75f, listOf("M4 12a8 8 0 1 0 2.5-5.8", "M4 4.5v4h4M12 8v4.5l3 1.8"))
+  val FoldTrash = SimpleGoIcon(1.75f, listOf("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10.5 11v5.5M13.5 11v5.5"))
+  /** The pen of "Set contact name", a line of another kind than a contact. */
+  val FoldName = SimpleGoIcon(1.75f, listOf("M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"))
+
   // The favourites bar and its menus (B35c)
   val Star = SimpleGoIcon(1.8f, listOf("M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"))
   val StarOff = SimpleGoIcon(1.8f, listOf(Star.paths[0], "M4 4l16 16"))

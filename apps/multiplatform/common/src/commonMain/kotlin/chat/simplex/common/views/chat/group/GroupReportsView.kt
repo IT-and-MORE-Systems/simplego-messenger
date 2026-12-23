@@ -1,5 +1,7 @@
 package chat.simplex.common.views.chat.group
 
+import chat.simplex.common.views.chatlist.sgOpenConversationForPage
+import chat.simplex.common.simplego.fold.SgFold
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,7 +23,7 @@ private fun GroupReportsView(
   scrollToItemId: MutableState<Long?>,
   close: () -> Unit
 ) {
-  KeyChangeEffect(chatModel.chatId.value) {
+  KeyChangeEffect(SgFold.pageChatId(chatModel.chatId.value)) {
     close()
   }
   ChatView(reportsChatsCtx, staleChatId, scrollToItemId, onComposed = {})
@@ -78,10 +80,11 @@ fun ItemsReload(chatsCtx: ChatModel.ChatsContext,) {
 
 suspend fun showGroupReportsView(staleChatId: State<String?>, scrollToItemId: MutableState<Long?>, chatInfo: ChatInfo) {
   val reportsChatsCtx = ChatModel.ChatsContext(secondaryContextFilter = SecondaryContextFilter.MsgContentTagContext(MsgContentTag.Report))
+  sgOpenConversationForPage(chatModel.remoteHostId(), chatInfo)
   openChat(secondaryChatsCtx = reportsChatsCtx, chatModel.remoteHostId(), chatInfo)
   ModalManager.end.showCustomModal(true, id = ModalViewId.SECONDARY_CHAT) { close ->
     ModalView({}, showAppBar = false) {
-      val chatInfo = remember { derivedStateOf { chatModel.chats.value.firstOrNull { it.id == chatModel.chatId.value }?.chatInfo } }.value
+      val chatInfo = remember { derivedStateOf { chatModel.chats.value.firstOrNull { it.id == SgFold.pageChatId(chatModel.chatId.value) }?.chatInfo } }.value
       if (chatInfo is ChatInfo.Group && chatInfo.groupInfo.canModerate) {
         GroupReportsView(reportsChatsCtx, staleChatId, scrollToItemId, close)
       } else {

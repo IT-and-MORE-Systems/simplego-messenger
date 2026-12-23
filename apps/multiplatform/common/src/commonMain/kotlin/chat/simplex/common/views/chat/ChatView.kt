@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.simplego.fold.SgFold
 import chat.simplex.common.views.vault.SimpleGoFileSheets
 import chat.simplex.common.views.vault.SimpleGoVaultFileSheet
 import androidx.compose.animation.*
@@ -192,7 +193,9 @@ fun ChatView(
               chatModel.groupMembersIndexes.value = emptyMap()
               chatModel.membersLoaded.value = false
             }
-            showSearch.value = false
+            // SimpleGo (B35e): "Search" on an info page opened from a row opens the conversation with its search
+            showSearch.value = chatsCtx.secondaryContextFilter == null && SgFold.searchOnOpen == chatId
+            if (showSearch.value) SgFold.searchOnOpen = null
             searchText.value = ""
             contentFilter.value = null
             availableContent.value = ContentFilter.initialList

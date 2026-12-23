@@ -162,38 +162,41 @@ fun ChatInfoView(
           }
         })
       },
-      verifyClicked = {
-        ModalManager.end.showModalCloseable { close ->
-          remember { derivedStateOf { (chatModel.getContactChat(contact.contactId)?.chatInfo as? ChatInfo.Direct)?.contact } }.value?.let { ct ->
-            VerifyCodeView(
-              ct.displayName,
-              connectionCode,
-              ct.verified,
-              verify = { code ->
-                chatModel.controller.apiVerifyContact(chatRh, ct.contactId, code)?.let { r ->
-                  val (verified, existingCode) = r
-                  withContext(Dispatchers.Main) {
-                    chatModel.chatsContext.updateContact(
-                      chatRh,
-                      ct.copy(
-                        activeConn = ct.activeConn?.copy(
-                          connectionCode = if (verified) SecurityCode(existingCode, Clock.System.now()) else null
-                        )
-                      )
-                    )
-                  }
-                  r
-                }
-              },
-              close,
-            )
-          }
-        }
-      },
+      verifyClicked = { showContactVerifyCode(chatRh, contact, connectionCode) },
       close = close,
       onSearchClicked = onSearchClicked,
       deletingItems = deletingItems
     )
+  }
+}
+
+/** The page with the security code of [contact], from its info page and from its row. */
+fun showContactVerifyCode(chatRh: Long?, contact: Contact, connectionCode: String?) {
+  ModalManager.end.showModalCloseable { close ->
+    remember { derivedStateOf { (chatModel.getContactChat(contact.contactId)?.chatInfo as? ChatInfo.Direct)?.contact } }.value?.let { ct ->
+      VerifyCodeView(
+        ct.displayName,
+        connectionCode,
+        ct.verified,
+        verify = { code ->
+          chatModel.controller.apiVerifyContact(chatRh, ct.contactId, code)?.let { r ->
+            val (verified, existingCode) = r
+            withContext(Dispatchers.Main) {
+              chatModel.chatsContext.updateContact(
+                chatRh,
+                ct.copy(
+                  activeConn = ct.activeConn?.copy(
+                    connectionCode = if (verified) SecurityCode(existingCode, Clock.System.now()) else null
+                  )
+                )
+              )
+            }
+            r
+          }
+        },
+        close,
+      )
+    }
   }
 }
 

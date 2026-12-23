@@ -138,7 +138,8 @@ fun showRejectMemberContactRequestAlert(rhId: Long?, contact: Contact) {
   )
 }
 
-private fun deleteMemberContact(rhId: Long?, contact: Contact) {
+/** Rejects the request of a contact from a group: deletes it without telling the sender, without asking. */
+fun deleteMemberContact(rhId: Long?, contact: Contact) {
   withBGApi {
     chatModel.controller.apiDeleteContact(rhId, contact.contactId, chatDeleteMode = ContactDeleteMode.Full().toChatDeleteMode(notify = false))
     withContext(Dispatchers.Main) {

@@ -1,6 +1,7 @@
 package chat.simplex.common.views.chatlist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,8 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,9 +62,22 @@ fun simpleGoPreviewStyle(): TextStyle =
   sgExactTextStyle(SgTextSize.PREVIEW.at(SgText.step.value), simpleGoDockUnit(), SimpleGo.Secondary, lineHeight = SgRowLayout.PREVIEW_LINE)
 
 /**
- * One row of a main view (template release 2, section 3): the disc, the name with an optional [count] after it and
- * one line of preview. With Small and Normal the time stands beside the name and the badge of the unread messages
- * below it; with the large steps the badge ends the name's line and the time stands on the second one.
+ * The arrow of a row of the main views (release 3, B35e): a tap folds the contact open or closes it, and never
+ * opens the chat. [turn] is read while drawing, so that the arrow turns without composing the row again.
+ */
+class SgRowArrow(val open: Boolean, val turn: () -> Float, val focus: FocusRequester, val click: () -> Unit)
+
+/** The arrow of the row being drawn; null for a row without lines, and everywhere outside the main views. */
+val LocalSimpleGoRowArrow = compositionLocalOf<SgRowArrow?> { null }
+
+/** False for a row that has faded out below an open contact: a tap on it must not open its chat. */
+val LocalSimpleGoRowTaps = compositionLocalOf { true }
+
+/**
+ * One row of a main view (template release 2, section 3, and release 3): the disc, the name with an optional [count]
+ * and the badge of the unread messages behind it, one line of preview and, for a row with lines, the arrow at the
+ * right. With Small and Normal the time stands beside the name and the arrow below it; with the large steps the
+ * arrow ends the name's line and the time stands on the second one.
  */
 @Composable
 fun SimpleGoChatRowLayout(
@@ -72,29 +92,17 @@ fun SimpleGoChatRowLayout(
   val u = simpleGoDockUnit()
   val step = SgText.step.value
   val layout = remember(step) { SgRowLayout(step) }
+  val arrow = LocalSimpleGoRowArrow.current
   val timeText: @Composable (Modifier) -> Unit = { m ->
     if (time != null) Text(
       time, m.padding(top = u * layout.timeTop),
       style = sgExactTextStyle(SgTextSize.TIME.at(step), u, SimpleGo.Secondary, lineHeight = SgRowLayout.TIME_LINE), maxLines = 1
     )
   }
-  val badge: @Composable (Modifier) -> Unit = { m ->
-    if (unread != null) Box(
-      m
-        .padding(top = u * layout.badgeTop)
-        .defaultMinSize(minWidth = u * SgDerivedSize.badge(step))
-        .height(u * SgDerivedSize.badge(step))
-        .background(if (unreadMuted) SimpleGo.Secondary else SimpleGo.Gold, RoundedCornerShape(50))
-        .padding(horizontal = u * 6f),
-      contentAlignment = Alignment.Center
-    ) {
-      Text(unread, style = sgExactTextStyle(SgDerivedSize.badgeText(step), u, SimpleGo.OnGoldGlyph, FontWeight.Bold, align = TextAlign.Center), maxLines = 1)
-    }
-  }
-  val atEnd = Modifier.padding(start = u * SgRowLayout.NAME_GAP)
   Box(Modifier.fillMaxWidth().height(u * layout.height)) {
     Box(Modifier.padding(start = u * SgRowLayout.PORTRAIT_LEFT, top = u * layout.portraitTop)) { disc() }
-    Row(Modifier.padding(start = u * layout.textLeft, end = u * SgRowLayout.RIGHT)) {
+    Row(Modifier.padding(start = u * layout.textLeft, end = u * layout.nameRight(arrow != null))) {
+      // The name is measured last: it steps down in size before it would push the count or the badge away
       Row(Modifier.weight(1f).padding(top = u * layout.nameTop)) {
         SgFitText(
           name,
@@ -106,12 +114,51 @@ fun SimpleGoChatRowLayout(
           Modifier.padding(start = u * 6f).alignByBaseline(),
           style = sgExactTextStyle(SgDerivedSize.memberCount(step), u, SimpleGo.Technical, FontWeight.Medium, SpaceGrotesk, letterSpacing = 0.2f), maxLines = 1
         )
+        if (unread != null) Box(
+          Modifier
+            .align(Alignment.CenterVertically)
+            .padding(start = u * SgRowLayout.BADGE_GAP)
+            .defaultMinSize(minWidth = u * SgDerivedSize.badge(step))
+            .height(u * SgDerivedSize.badge(step))
+            .background(if (unreadMuted) SimpleGo.Secondary else SimpleGo.Gold, RoundedCornerShape(50))
+            .padding(horizontal = u * 6f),
+          contentAlignment = Alignment.Center
+        ) {
+          Text(unread, style = sgExactTextStyle(SgDerivedSize.badgeText(step), u, SimpleGo.OnGoldGlyph, FontWeight.Bold, align = TextAlign.Center), maxLines = 1)
+        }
       }
-      if (layout.badgeBesideName) badge(atEnd) else timeText(atEnd)
+      if (!layout.timeOnSecondLine) timeText(Modifier.padding(start = u * SgRowLayout.NAME_GAP))
     }
-    Box(Modifier.padding(start = u * layout.textLeft, end = u * layout.previewRight(unread != null), top = u * layout.previewTop).fillMaxWidth()) { preview() }
-    val secondLine = Modifier.align(Alignment.TopEnd).padding(end = u * SgRowLayout.RIGHT)
-    if (layout.badgeBesideName) timeText(secondLine) else badge(secondLine)
+    Box(Modifier.padding(start = u * layout.textLeft, end = u * layout.previewRight(arrow != null), top = u * layout.previewTop).fillMaxWidth()) { preview() }
+    if (layout.timeOnSecondLine) timeText(Modifier.align(Alignment.TopEnd).padding(end = u * SgRowLayout.RIGHT))
+    if (arrow != null) SimpleGoRowArrowArea(arrow, name, layout, u, Modifier.align(Alignment.TopEnd))
+  }
+}
+
+/** The arrow and its tap area: [SgRowLayout.ARROW_AREA] wide at the right end, the whole height of the row. */
+@Composable
+private fun SimpleGoRowArrowArea(arrow: SgRowArrow, name: String, layout: SgRowLayout, u: Dp, modifier: Modifier) {
+  val label = if (arrow.open) stringResource(MR.strings.sx_fold_close) else String.format(stringResource(MR.strings.sx_fold_more), name)
+  val state = stringResource(if (arrow.open) MR.strings.sx_fold_state_open else MR.strings.sx_fold_state_closed)
+  Box(
+    modifier
+      .width(u * SgRowLayout.ARROW_AREA)
+      .fillMaxHeight()
+      .focusRequester(arrow.focus)
+      .focusable()
+      .semantics {
+        contentDescription = label
+        stateDescription = state
+      }
+      .sgTap(null) { arrow.click() }
+  ) {
+    SimpleGoIconView(
+      SimpleGoDesignIcons.FoldArrow, u * SgRowLayout.ARROW, SimpleGo.Gold,
+      Modifier
+        .align(Alignment.TopEnd)
+        .padding(top = u * layout.arrowTop, end = u * SgRowLayout.ARROW_RIGHT)
+        .graphicsLayer { rotationZ = arrow.turn() }
+    )
   }
 }
 

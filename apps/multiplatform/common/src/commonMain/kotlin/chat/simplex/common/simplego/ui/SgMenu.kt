@@ -198,12 +198,12 @@ fun SgMenuRing(icon: SimpleGoIcon, size: Float, danger: Boolean, u: Dp) {
   }
 }
 
-/** The small red X in GO's place while a menu is open: [shown] from 0 to 1. */
+/** The red X in the middle of GO's ring while a menu or a contact is open: [shown] from 0 to 1. */
 @Composable
 fun SgMenuClose(shown: Float, u: Dp, modifier: Modifier = Modifier) {
   if (shown <= 0f) return
   SimpleGoIconView(
-    SimpleGoDesignIcons.Close, u * 24f, SimpleGo.CloseRed,
+    SimpleGoDesignIcons.Close, u * 26f, SimpleGo.CloseRed,
     modifier.graphicsLayer {
       alpha = shown
       val s = 0.6f + 0.4f * shown

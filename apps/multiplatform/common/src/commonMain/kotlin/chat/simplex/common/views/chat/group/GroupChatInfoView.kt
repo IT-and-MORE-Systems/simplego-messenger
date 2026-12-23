@@ -189,7 +189,6 @@ fun ModalData.GroupChatInfoView(
 }
 
 fun deleteGroupDialog(chat: Chat, groupInfo: GroupInfo, chatModel: ChatModel, close: (() -> Unit)? = null) {
-  val chatInfo = chat.chatInfo
   val titleId = if (groupInfo.useRelays) MR.strings.delete_channel_question
     else if (groupInfo.businessChat == null) MR.strings.delete_group_question
     else MR.strings.delete_chat_question
@@ -209,24 +208,28 @@ fun deleteGroupDialog(chat: Chat, groupInfo: GroupInfo, chatModel: ChatModel, cl
     text = "${groupInfo.displayName}\n\n${generalGetString(messageId)}",
     parseHtml = false,
     confirmText = generalGetString(MR.strings.delete_verb),
-    onConfirm = {
-      withBGApi {
-        val r = chatModel.controller.apiDeleteChat(chat.remoteHostId, chatInfo.chatType, chatInfo.apiId)
-        if (r) {
-          withContext(Dispatchers.Main) {
-            chatModel.chatsContext.removeChat(chat.remoteHostId, chatInfo.id)
-            if (chatModel.chatId.value == chatInfo.id) {
-              chatModel.chatId.value = null
-              ModalManager.end.closeModals()
-            }
-            ntfManager.cancelNotificationsForChat(chatInfo.id)
-            close?.invoke()
-          }
-        }
-      }
-    },
+    onConfirm = { deleteGroupWithChat(chat, chatModel, close) },
     destructive = true,
   )
+}
+
+/** Deletes a group with its chat, without asking. */
+fun deleteGroupWithChat(chat: Chat, chatModel: ChatModel, close: (() -> Unit)? = null) {
+  val chatInfo = chat.chatInfo
+  withBGApi {
+    val r = chatModel.controller.apiDeleteChat(chat.remoteHostId, chatInfo.chatType, chatInfo.apiId)
+    if (r) {
+      withContext(Dispatchers.Main) {
+        chatModel.chatsContext.removeChat(chat.remoteHostId, chatInfo.id)
+        if (chatModel.chatId.value == chatInfo.id) {
+          chatModel.chatId.value = null
+          ModalManager.end.closeModals()
+        }
+        ntfManager.cancelNotificationsForChat(chatInfo.id)
+        close?.invoke()
+      }
+    }
+  }
 }
 
 fun leaveGroupDialog(rhId: Long?, groupInfo: GroupInfo, chatModel: ChatModel, close: (() -> Unit)? = null) {
@@ -244,14 +247,17 @@ fun leaveGroupDialog(rhId: Long?, groupInfo: GroupInfo, chatModel: ChatModel, cl
     text = "${groupInfo.displayName}\n\n${generalGetString(messageId)}",
     parseHtml = false,
     confirmText = generalGetString(MR.strings.leave_group_button),
-    onConfirm = {
-      withLongRunningApi(60_000) {
-        chatModel.controller.leaveGroup(rhId, groupInfo.groupId)
-        close?.invoke()
-      }
-    },
+    onConfirm = { leaveGroupNow(rhId, groupInfo, chatModel, close) },
     destructive = true,
   )
+}
+
+/** Leaves a group, without asking. */
+fun leaveGroupNow(rhId: Long?, groupInfo: GroupInfo, chatModel: ChatModel, close: (() -> Unit)? = null) {
+  withLongRunningApi(60_000) {
+    chatModel.controller.leaveGroup(rhId, groupInfo.groupId)
+    close?.invoke()
+  }
 }
 
 fun removeMemberAlert(rhId: Long?, groupInfo: GroupInfo, mem: GroupMember) {

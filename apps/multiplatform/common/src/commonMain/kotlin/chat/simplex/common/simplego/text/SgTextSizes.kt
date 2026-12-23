@@ -49,7 +49,9 @@ enum class SgTextSize(private val small: Float, private val normal: Float, priva
   CONNECTION(12f, 13f, 14f, 15f),
   TILE_LABEL(13f, 14f, 15f, 16f),
   CELL_NAME(15f, 17f, 19f, 20f),
-  CELL_STATUS(12f, 13f, 15f, 16f);
+  CELL_STATUS(12f, 13f, 15f, 16f),
+  /** One line below an open contact (release 3). */
+  FOLD_LINE(46f, 50f, 54f, 58f);
 
   fun at(step: SgTextStep): Float = when (step) {
     SgTextStep.SMALL -> small
@@ -80,8 +82,8 @@ object SgDerivedSize {
 }
 
 /**
- * Where the parts of one row stand, in u from the row's top left (the preview's rules for ".crow"). [right] is a
- * distance from the row's right edge.
+ * Where the parts of one row stand, in u from the row's top left (the preview's rules for ".crow" and, since
+ * release 3, ".fo"). A "right" is a distance from the row's right edge.
  */
 class SgRowLayout(private val step: SgTextStep) {
   val height: Float = SgTextSize.ROW_HEIGHT.at(step)
@@ -97,22 +99,37 @@ class SgRowLayout(private val step: SgTextStep) {
   /** Beside the name; with the large steps on the second line. */
   val timeTop: Float = if (step.large) middle + 3f else middle - name * 1.2f
 
-  /** On the second line; with the large steps at the end of the name's line. */
-  val badgeTop: Float = if (step.large) middle - name * 1.2f else middle + 2f
+  /**
+   * The arrow that folds a contact open: with the small steps under the time, centred on the preview line; with
+   * the large steps at the end of the name's line, centred on it, the time stays on the second one.
+   */
+  val arrowTop: Float =
+    (if (step.large) middle - name * NAME_LINE / 2 else middle + 1f + SgTextSize.PREVIEW.at(step) * PREVIEW_LINE / 2) - ARROW / 2
 
-  /** What keeps the preview clear of the badge, or with the large steps of the time. */
-  fun previewRight(badge: Boolean): Float = when {
+  /** The time stands at the end of the name's line with the small steps, at the end of the second one with the large. */
+  val timeOnSecondLine: Boolean = step.large
+
+  /** Where the name's line ends: before the time, or with the large steps before the [arrow] if there is one. */
+  fun nameRight(arrow: Boolean): Float = if (step.large && arrow) ARROW_RIGHT + ARROW + NAME_GAP else RIGHT
+
+  /** What keeps the preview clear of the time with the large steps, and of the [arrow] with the small ones. */
+  fun previewRight(arrow: Boolean): Float = when {
     step.large -> SgTextSize.TIME.at(step) * 5f + 14f
-    badge -> 56f
+    arrow -> ARROW_CLEAR
     else -> RIGHT
   }
-
-  /** What stands at the end of the name's line: the time, with the large steps the badge. */
-  val badgeBesideName: Boolean = step.large
 
   companion object {
     const val PORTRAIT_LEFT = 8f
     const val RIGHT = 9f
+    /** The arrow of a row: its size, its distance from the row's right edge and its tap area at that edge. */
+    const val ARROW = 22f
+    const val ARROW_RIGHT = 8f
+    const val ARROW_AREA = 56f
+    /** With the small steps the preview ends this far before the row's right edge, clear of the arrow. */
+    const val ARROW_CLEAR = 44f
+    /** Between the name and the badge of the new messages behind it. */
+    const val BADGE_GAP = 9f
     /** Between the name and what stands at the end of its line. */
     const val NAME_GAP = 6f
     const val NAME_LINE = 1.32f

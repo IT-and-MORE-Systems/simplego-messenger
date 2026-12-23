@@ -23,6 +23,7 @@ class SgTextSizesTest {
     SgTextSize.TILE_LABEL to listOf(13f, 14f, 15f, 16f),
     SgTextSize.CELL_NAME to listOf(15f, 17f, 19f, 20f),
     SgTextSize.CELL_STATUS to listOf(12f, 13f, 15f, 16f),
+    SgTextSize.FOLD_LINE to listOf(46f, 50f, 54f, 58f),
   )
 
   private fun near(expected: Float, actual: Float, what: String = "") = assertTrue(abs(expected - actual) < 0.001f, "$what: $expected, was $actual")
@@ -80,10 +81,14 @@ class SgTextSizesTest {
     for (step in listOf(SMALL, NORMAL)) {
       val r = SgRowLayout(step)
       assertTrue(r.timeTop < r.height / 2, "the time beside the name")
-      assertTrue(r.badgeTop > r.height / 2, "the badge beside the preview")
-      assertTrue(!r.badgeBesideName)
-      assertEquals(SgRowLayout.RIGHT, r.previewRight(badge = false))
-      assertEquals(56f, r.previewRight(badge = true))
+      assertTrue(!r.timeOnSecondLine)
+      assertEquals(SgRowLayout.RIGHT, r.previewRight(arrow = false))
+      assertEquals(44f, r.previewRight(arrow = true), "the preview ends before the arrow")
+      // The arrow stands under the time, its centre on the centre of the preview line
+      near(r.previewTop + SgTextSize.PREVIEW.at(step) * SgRowLayout.PREVIEW_LINE / 2, r.arrowTop + SgRowLayout.ARROW / 2)
+      // The name ends before the time, with or without the arrow
+      assertEquals(SgRowLayout.RIGHT, r.nameRight(arrow = true))
+      assertEquals(SgRowLayout.RIGHT, r.nameRight(arrow = false))
     }
     val n = SgRowLayout(NORMAL)
     assertEquals(68f, n.textLeft)
@@ -97,15 +102,18 @@ class SgTextSizesTest {
     for (step in listOf(LARGE, EXTRA_LARGE)) {
       val r = SgRowLayout(step)
       assertTrue(r.timeTop > r.height / 2, "the time on the second line")
-      assertTrue(r.badgeTop < r.height / 2, "the badge at the end of the name's line")
-      assertTrue(r.badgeBesideName)
-      assertEquals(r.previewRight(badge = false), r.previewRight(badge = true), "the preview makes room for the time, badge or not")
+      assertTrue(r.timeOnSecondLine)
+      assertEquals(r.previewRight(arrow = false), r.previewRight(arrow = true), "the preview keeps clear of the time, arrow or not")
+      // The arrow ends the name's line, centred on it, and the name makes room for it
+      near(r.nameTop + SgTextSize.LIST_NAME.at(step) * SgRowLayout.NAME_LINE / 2, r.arrowTop + SgRowLayout.ARROW / 2)
+      assertEquals(36f, r.nameRight(arrow = true))
+      assertEquals(SgRowLayout.RIGHT, r.nameRight(arrow = false))
     }
     val x = SgRowLayout(EXTRA_LARGE)
     assertEquals(80f, x.textLeft)
     assertEquals(21f, x.portraitTop)
     assertEquals(53f, x.timeTop)
-    assertEquals(104f, x.previewRight(badge = false))
+    assertEquals(104f, x.previewRight(arrow = true))
   }
 
   @Test
@@ -114,6 +122,8 @@ class SgTextSizesTest {
       val r = SgRowLayout(step)
       assertTrue(r.nameTop >= 0f, "$step")
       assertTrue(r.previewTop + SgTextSize.PREVIEW.at(step) * SgRowLayout.PREVIEW_LINE <= r.height, "$step")
+      // The arrow lies inside the row, and its tap area is as wide at every step
+      assertTrue(r.arrowTop >= 0f && r.arrowTop + SgRowLayout.ARROW <= r.height, "$step")
     }
   }
 

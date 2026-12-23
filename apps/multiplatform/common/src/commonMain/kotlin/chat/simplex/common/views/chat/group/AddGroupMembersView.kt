@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat.group
 
+import chat.simplex.common.simplego.fold.SgFold
 import SectionBottomSpacer
 import SectionCustomFooter
 import SectionDividerSpaced
@@ -88,7 +89,7 @@ fun AddGroupMembersView(rhId: Long?, groupInfo: GroupInfo, creatingGroup: Boolea
     removeContact = { contactId -> selectedContacts.removeAll { it == contactId } },
     close = close,
   )
-  KeyChangeEffect(chatModel.chatId.value) {
+  KeyChangeEffect(SgFold.pageChatId(chatModel.chatId.value)) {
     close()
   }
 }

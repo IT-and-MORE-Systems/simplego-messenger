@@ -22,6 +22,7 @@ import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatModel.controller
 import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.favourites.SgFavourites
+import chat.simplex.common.simplego.fold.SgFold
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.chat.group.*
@@ -268,7 +269,8 @@ suspend fun setGroupMembers(rhId: Long?, groupInfo: GroupInfo, chatModel: ChatMo
     }
   }
   withContext(Dispatchers.Main) {
-    if (chatModel.chatId.value != groupInfo.id) return@withContext
+    // SimpleGo (B35e): or the group whose info page was opened from its row, without opening the conversation
+    if (SgFold.pageChatId(chatModel.chatId.value) != groupInfo.id) return@withContext
     chatModel.groupMembersIndexes.value = emptyMap()
     chatModel.groupMembers.value = newMembers
     chatModel.membersLoaded.value = true
@@ -517,13 +519,7 @@ fun JoinGroupAction(
   showMenu: MutableState<Boolean>,
   inProgress: MutableState<Boolean>
 ) {
-  val joinGroup: () -> Unit = {
-    withBGApi {
-      inProgress.value = true
-      chatModel.controller.apiJoinGroup(chat.remoteHostId, groupInfo.groupId)
-      inProgress.value = false
-    }
-  }
+  val joinGroup: () -> Unit = { joinInvitedGroup(chat.remoteHostId, groupInfo, chatModel) { inProgress.value = it } }
   ItemAction(
     if (chat.chatInfo.incognito) stringResource(MR.strings.join_group_incognito_button) else stringResource(MR.strings.join_group_button),
     if (chat.chatInfo.incognito) painterResource(MR.images.ic_theater_comedy_filled) else painterResource(MR.images.ic_login),
@@ -533,6 +529,15 @@ fun JoinGroupAction(
       showMenu.value = false
     }
   )
+}
+
+/** Accepts the invitation to a group; [busy] says while it runs. */
+fun joinInvitedGroup(rhId: Long?, groupInfo: GroupInfo, chatModel: ChatModel, busy: (Boolean) -> Unit) {
+  withBGApi {
+    busy(true)
+    chatModel.controller.apiJoinGroup(rhId, groupInfo.groupId)
+    busy(false)
+  }
 }
 
 @Composable
@@ -609,11 +614,7 @@ fun ContactConnectionMenuItems(rhId: Long?, chatInfo: ChatInfo.ContactConnection
     stringResource(MR.strings.set_contact_name),
     painterResource(MR.images.ic_edit),
     onClick = {
-      ModalManager.center.closeModals()
-      ModalManager.end.closeModals()
-      ModalManager.center.showModalCloseable(settings = true, cardScreen = true) { close ->
-        ContactConnectionInfoView(chatModel, rhId, chatInfo.contactConnection.connLinkInv, chatInfo.contactConnection, true, close)
-      }
+      setContactConnectionName(rhId, chatInfo.contactConnection, chatModel)
       showMenu.value = false
     },
   )
@@ -628,6 +629,15 @@ fun ContactConnectionMenuItems(rhId: Long?, chatInfo: ChatInfo.ContactConnection
     },
     color = Color.Red
   )
+}
+
+/** The page of a pending link with the field for its name focused. */
+fun setContactConnectionName(rhId: Long?, connection: PendingContactConnection, chatModel: ChatModel) {
+  ModalManager.center.closeModals()
+  ModalManager.end.closeModals()
+  ModalManager.center.showModalCloseable(settings = true, cardScreen = true) { close ->
+    ContactConnectionInfoView(chatModel, rhId, connection.connLinkInv, connection, true, close)
+  }
 }
 
 @Composable
@@ -807,18 +817,23 @@ fun deleteContactConnectionAlert(rhId: Long?, connection: PendingContactConnecti
     parseHtml = false,
     confirmText = generalGetString(MR.strings.delete_verb),
     onConfirm = {
-      withBGApi {
-        AlertManager.shared.hideAlert()
-        if (chatModel.controller.apiDeleteChat(rhId, ChatType.ContactConnection, connection.apiId)) {
-          withContext(Dispatchers.Main) {
-            chatModel.chatsContext.removeChat(rhId, connection.id)
-          }
-          onSuccess()
-        }
-      }
+      AlertManager.shared.hideAlert()
+      deleteContactConnection(rhId, connection, chatModel, onSuccess)
     },
     destructive = true,
   )
+}
+
+/** Deletes a pending link and its row, without asking. */
+fun deleteContactConnection(rhId: Long?, connection: PendingContactConnection, chatModel: ChatModel, onSuccess: () -> Unit) {
+  withBGApi {
+    if (chatModel.controller.apiDeleteChat(rhId, ChatType.ContactConnection, connection.apiId)) {
+      withContext(Dispatchers.Main) {
+        chatModel.chatsContext.removeChat(rhId, connection.id)
+      }
+      onSuccess()
+    }
+  }
 }
 
 // TODO why is it not used
@@ -1045,7 +1060,7 @@ private fun showArchiveAllReportsForMeAlert(archiveReports: () -> Unit) {
   )
 }
 
-private fun archiveAllReportsForMe(chatRh: Long?, apiId: Long) {
+internal fun archiveAllReportsForMe(chatRh: Long?, apiId: Long) {
   withBGApi {
     val r = chatModel.controller.apiArchiveReceivedReports(chatRh, apiId)
     if (r != null) {

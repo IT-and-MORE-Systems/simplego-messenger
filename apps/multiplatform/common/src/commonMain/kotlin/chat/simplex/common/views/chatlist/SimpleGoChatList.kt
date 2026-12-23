@@ -19,11 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,6 +53,9 @@ import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.simplego.favourites.FavTarget
 import chat.simplex.common.simplego.favourites.SgFavourites
+import chat.simplex.common.simplego.fold.SgFold
+import chat.simplex.common.simplego.fold.SgFoldTarget
+import chat.simplex.common.simplego.fold.sgFoldLines
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.home.SgPlace
 import chat.simplex.common.simplego.home.SgSection
@@ -74,6 +81,7 @@ import chat.simplex.common.views.vault.VaultPage
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -142,6 +150,13 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       else -> SgHome.home()
     }
   }
+  // B35e: the open contact. What leaves the list closes it, Back too
+  val foldOpen = SgFold.target.value != null && SgFold.open.value
+  LaunchedEffect(conversationOpen) { if (conversationOpen) SgFold.close() }
+  // Another main view or a page over it: at once, the panels move themselves
+  LaunchedEffect(place) { SgFold.drop() }
+  LaunchedEffect(Unit) { snapshotFlow { row.at > 0f }.filter { it }.collect { SgFold.close() } }
+  if (foldOpen) BackHandler(enabled = !conversationOpen) { SgFold.close() }
   if (board.value == GoBoard.SETTINGS) BackHandler(enabled = !conversationOpen) { if (!SimpleGoSettingsNav.back()) board.value = GoBoard.NONE }
   else if (board.value != GoBoard.NONE) BackHandler(enabled = !conversationOpen) { board.value = GoBoard.NONE }
   else if (menuOpen.value) BackHandler(enabled = !conversationOpen) { menuOpen.value = false }
@@ -149,7 +164,21 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
   LaunchedEffect(Unit) {
     snapshotFlow { ModalManager.start.modalCount.value }
       .filter { it > 0 }
-      .collect { menuOpen.value = false }
+      .collect {
+        menuOpen.value = false
+        SgFold.close()
+      }
+  }
+  // B35e: an info page opened from a row is left like a conversation once no page is up
+  LaunchedEffect(Unit) {
+    snapshotFlow { ModalManager.start.modalCount.value + ModalManager.end.modalCount.value }
+      .filter { it == 0 }
+      .collect { sgInfoPagesClosed() }
+  }
+  val foldNotice = SgFold.notice.value
+  LaunchedEffect(foldNotice) {
+    toast.show(foldNotice ?: return@LaunchedEffect, check = false)
+    SgFold.notice.value = null
   }
   // The setting of the status bar belongs to the open profile root
   LaunchedEffect(Unit) { SimpleGoConnectionStatus.refreshSetting() }
@@ -180,6 +209,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
       r.area != null -> VaultNav.push(VaultPage.Area(r.area))
     }
   }
+
+  LaunchedEffect(board.value, menuOpen.value) { if (board.value != GoBoard.NONE || menuOpen.value) SgFold.drop() }
 
   BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
     val height = maxHeight
@@ -255,7 +286,13 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     SimpleGoDock(
       boardOpen = board.value != GoBoard.NONE,
       showChevrons = board.value == GoBoard.NONE && SgMenus.open.value == null,
-      upperMenuOpen = SgMenus.open.value != null,
+      // B35e: with a contact open the side handles step back, GO is the X that closes it
+      showSides = !foldOpen,
+      upperClose = when {
+        SgMenus.open.value != null -> ({ SgMenus.close() })
+        foldOpen -> ({ SgFold.close() })
+        else -> null
+      },
       bottomInset = bottomInset,
     ) { action ->
       when (action) {
@@ -398,7 +435,7 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
       if (favouritesBar) {
         // The same function every time: the bar is not composed again with every frame of the section row
         val openNow by rememberUpdatedState(::openFavourite)
-        SimpleGoHomeFavourites(place, u, remember { { t: FavTarget -> openNow(t) } })
+        SimpleGoHomeFavourites(place, u, remember { { t: FavTarget -> SgFold.close(); openNow(t) } })
       }
     }
     if (row.at > 0f) {
@@ -539,28 +576,122 @@ private fun SimpleGoMainList(section: SgSection, listState: LazyListState, modif
         val noLinkChats = remember { mutableStateOf<Set<String>>(emptySet()) }
         val filtered = filteredChats(noLink, noLinkChats, "", allChats.value.toList(), null)
         val chats = SgHome.sorted(filtered.filter { SgHome.sectionOf(it.chatInfo) == section }, SimpleGoRootSwitches.contactsByName.value) { it.chatInfo.chatViewName }
-        CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
-          LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(vertical = u * 4f)) {
-            itemsIndexed(chats, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
-              val nextChatSelected = remember(chat.id, chats) { derivedStateOf {
-                chatModel.chatId.value != null && chats.getOrNull(index + 1)?.id == chatModel.chatId.value
-              } }
-              Column {
-                ChatListNavLinkView(chat, nextChatSelected)
-                // The gap, with the soft line in its middle
-                if (index < chats.lastIndex) Box(
-                  Modifier.fillMaxWidth().height(u * SimpleGoRowValues.GAP).drawBehind { drawSoftLine(size.height / 2, (u * HeaderValues.PADDING).toPx(), u) }
-                )
-              }
-            }
-          }
-        }
+        SimpleGoFoldList(section, chats, listState, u)
         if (chats.isEmpty()) SimpleGoListNote(
           stringResource(
             if (section == SgSection.GROUPS) MR.strings.sx_home_no_groups else MR.strings.sx_home_no_messages
           ), u
         )
       }
+    }
+  }
+}
+
+/** The rows of one main view, and the fold of a contact over them (B35e). */
+@Composable
+internal fun SimpleGoFoldList(section: SgSection, chats: List<Chat>, listState: LazyListState, u: Dp) {
+  val density = LocalDensity.current
+  val scope = rememberCoroutineScope()
+  val motion = remember { SgFoldMotion() }
+  val here = SgHome.place.value.main == section
+  val userId = chatModel.currentUser.value?.userId
+  val target = SgFold.target.value
+  val keys = chats.map { it.remoteHostId to it.id }
+  val targetKey = target?.let { it.rhId to it.chatId }
+  val folded = here && targetKey != null && targetKey in keys
+  // A conversation that is gone, another chat profile or a stopped chat: nothing stays open
+  if (here) LaunchedEffect(target, keys, userId, chatModel.chatRunning.value) {
+    SgFold.check(userId) { (it.rhId to it.chatId) in keys && chatModel.chatRunning.value == true }
+  }
+  // Read in the effect, not in the composition: opening and closing do not compose the list again
+  LaunchedEffect(folded) {
+    if (!folded) motion.p.snapTo(0f)
+    else snapshotFlow { SgFold.open.value }.collectLatest { open ->
+      if (open) motion.p.animateTo(1f, tween(SG_FOLD_OPEN_MS, easing = SgFoldEasing))
+      else {
+        motion.p.animateTo(0f, tween(SG_FOLD_CLOSE_MS, easing = SgFoldEasing))
+        // The list stands where it stood, also when a message moved a chat meanwhile
+        SgFold.closed()
+        listState.requestScrollToItem(motion.firstIndex, motion.firstOffset)
+      }
+    }
+  }
+  // While a contact is open the order stays: new messages and new contacts do not move it
+  val rows = if (folded) chats.associateBy { it.remoteHostId to it.id }.let { byKey -> SgFold.order.value.mapNotNull(byKey::get) } else chats
+  val targetAt = if (folded) rows.indexOfFirst { (it.remoteHostId to it.id) == targetKey } else -1
+  // The list reaches further down while the rows move up, so that what comes into view is drawn
+  val extra = if (folded) motion.rowTop.coerceAtLeast(0) else 0
+  val pad = u * 4f
+  Box(Modifier.fillMaxSize().clipToBounds()) {
+    CompositionLocalProvider(LocalSimpleGoChatRows provides true) {
+      LazyColumn(
+        Modifier.fillMaxSize().layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
+          layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+        },
+        listState,
+        contentPadding = PaddingValues(top = pad, bottom = pad + with(density) { extra.toDp() }),
+        userScrollEnabled = !folded,
+      ) {
+        itemsIndexed(rows, key = { _, chat -> chat.remoteHostId to chat.id }) { index, chat ->
+          val key = chat.remoteHostId to chat.id
+          val isTarget = folded && key == targetKey
+          // The rows below make room for the lines, so that the two never lie over each other
+          val below = targetAt in 0 until index
+          val nextChatSelected = remember(chat.id, rows) { derivedStateOf {
+            chatModel.chatId.value != null && rows.getOrNull(index + 1)?.id == chatModel.chatId.value
+          } }
+          val focus = remember { FocusRequester() }
+          var wasOpen by remember { mutableStateOf(false) }
+          // After closing, TalkBack is back on the arrow it came from; not when the list is left behind
+          LaunchedEffect(isTarget) {
+            if (!isTarget && wasOpen && chatModel.chatId.value == null && !ModalManager.start.hasModalsOpen() && !ModalManager.end.hasModalsOpen()) runCatching { focus.requestFocus() }
+            wasOpen = isTarget
+          }
+          val readable = chatModel.chatRunning.value != false && !chatModel.deletedChats.value.contains(key)
+          val arrow = if (readable && sgFoldLines(chat, sgFoldEnv(chat)).isNotEmpty()) SgRowArrow(
+            open = isTarget && SgFold.open.value,
+            turn = { if (isTarget) 180f * motion.p.value else 0f },
+            focus = focus,
+          ) {
+            if (SgFold.target.value == null) {
+              motion.firstIndex = listState.firstVisibleItemIndex
+              motion.firstOffset = listState.firstVisibleItemScrollOffset
+              motion.rowTop = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset ?: 0
+            }
+            SgFold.arrow(SgFoldTarget(chat.remoteHostId, chat.id, userId), keys)
+          } else null
+          Column(
+            Modifier
+              .graphicsLayer {
+                if (folded) {
+                  translationY = ((if (below) motion.panelHeight else 0) - motion.rowTop) * motion.p.value
+                  if (!isTarget) {
+                    alpha = 1f - motion.p.value
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                  }
+                }
+              }
+              // What has faded out is not read out, until the fold is closed
+              .then(if (folded && !isTarget) Modifier.clearAndSetSemantics { } else Modifier)
+          ) {
+            CompositionLocalProvider(LocalSimpleGoRowArrow provides arrow, LocalSimpleGoRowTaps provides (!folded || isTarget)) {
+              ChatListNavLinkView(chat, nextChatSelected)
+            }
+            // The gap, with the soft line in its middle
+            if (index < rows.lastIndex) Box(
+              Modifier
+                .fillMaxWidth()
+                .height(u * SimpleGoRowValues.GAP)
+                .graphicsLayer { if (isTarget) alpha = 1f - motion.p.value }
+                .drawBehind { drawSoftLine(size.height / 2, (u * HeaderValues.PADDING).toPx(), u) }
+            )
+          }
+        }
+      }
+    }
+    if (folded) rows.firstOrNull { (it.remoteHostId to it.id) == targetKey }?.let { chat ->
+      SimpleGoFoldPanel(chat, motion, u, pad, u * SgRowLayout(SgText.step.value).height, LocalSimpleGoRowLeft.current)
     }
   }
 }

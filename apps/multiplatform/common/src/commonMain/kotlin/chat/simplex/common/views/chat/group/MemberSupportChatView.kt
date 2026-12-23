@@ -1,5 +1,7 @@
 package chat.simplex.common.views.chat.group
 
+import chat.simplex.common.views.chatlist.sgOpenConversationForPage
+import chat.simplex.common.simplego.fold.SgFold
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -27,7 +29,7 @@ private fun MemberSupportChatView(
   staleChatId: State<String?>,
   scrollToItemId: MutableState<Long?>
 ) {
-  KeyChangeEffect(chatModel.chatId.value) {
+  KeyChangeEffect(SgFold.pageChatId(chatModel.chatId.value)) {
     ModalManager.end.closeModals()
   }
   if (appPlatform.isAndroid) {
@@ -158,6 +160,7 @@ fun MemberSupportChatToolbarTitle(member: GroupMember, imageSize: Dp = 33.dp, im
 
 suspend fun showMemberSupportChatView(staleChatId: State<String?>, scrollToItemId: MutableState<Long?>, chatInfo: ChatInfo, scopeInfo: GroupChatScopeInfo) {
   val memberSupportChatsCtx = ChatModel.ChatsContext(secondaryContextFilter = SecondaryContextFilter.GroupChatScopeContext(scopeInfo))
+  sgOpenConversationForPage(chatModel.remoteHostId(), chatInfo)
   openChat(secondaryChatsCtx = memberSupportChatsCtx, chatModel.remoteHostId(), chatInfo)
   ModalManager.end.showCustomModal(true, id = ModalViewId.SECONDARY_CHAT) { close ->
     ModalView({}, showAppBar = false) {

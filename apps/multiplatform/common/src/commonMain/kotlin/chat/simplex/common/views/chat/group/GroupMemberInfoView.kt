@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat.group
 
+import chat.simplex.common.simplego.fold.SgFold
 import InfoRow
 import SectionBottomSpacer
 import SectionItemView
@@ -55,11 +56,11 @@ fun GroupMemberInfoView(
   close: () -> Unit,
   closeAll: () -> Unit, // Close all open windows up to ChatView
 ) {
-  KeyChangeEffect(chat.simplex.common.platform.chatModel.chatId.value) {
+  KeyChangeEffect(SgFold.pageChatId(chat.simplex.common.platform.chatModel.chatId.value)) {
     ModalManager.end.closeModals()
   }
   BackHandler(onBack = close)
-  val chat = chatModel.chats.value.firstOrNull { ch -> ch.id == chatModel.chatId.value && ch.remoteHostId == rhId }
+  val chat = chatModel.chats.value.firstOrNull { ch -> ch.id == SgFold.pageChatId(chatModel.chatId.value) && ch.remoteHostId == rhId }
   // the passed member is shown until the loaded one is added to the model, so that the profile opens without waiting for the core
   val member = remember(groupMember.groupMemberId) {
     derivedStateOf { chatModel.getGroupMember(groupMember.groupMemberId) ?: groupMember }

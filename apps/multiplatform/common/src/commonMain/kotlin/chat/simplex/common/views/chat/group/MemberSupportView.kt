@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat.group
 
+import chat.simplex.common.simplego.fold.SgFold
 import SectionBottomSpacer
 import SectionItemView
 import SectionItemViewLongClickable
@@ -38,7 +39,7 @@ fun ModalData.MemberSupportView(
   scrollToItemId: MutableState<Long?>,
   close: () -> Unit
 ) {
-  KeyChangeEffect(chatModel.chatId.value) {
+  KeyChangeEffect(SgFold.pageChatId(chatModel.chatId.value)) {
     ModalManager.end.closeModals()
   }
   LaunchedEffect(Unit) {

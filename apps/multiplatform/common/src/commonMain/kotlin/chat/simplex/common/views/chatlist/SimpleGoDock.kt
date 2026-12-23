@@ -5,7 +5,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Text
@@ -62,7 +61,6 @@ import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.simplego.text.sgExactTextStyle
 import chat.simplex.common.simplego.ui.SgMenuClose
 import chat.simplex.common.simplego.ui.SgMenuValues
-import chat.simplex.common.simplego.ui.SgMenus
 import chat.simplex.common.ui.theme.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -118,10 +116,12 @@ fun Modifier.simpleGoDockClip(u: Dp): Modifier = drawWithContent {
  * B34: with the Dock's side handles (Phone handover 16): while a side opens, GO and the chevrons move
  * with the parallax and fade, and GO does nothing. The handles show with the chevrons (no board open).
  *
- * B35b: while a menu is open above the Dock ([upperMenuOpen]) GO is a small red X, and all it does is close it.
+ * B35b and B35e: while a menu is open above the Dock or a contact is folded open ([upperClose]) GO shows a red
+ * X in its ring, and all a tap does is close it; hold, double tap and pull do nothing. [showSides]: the side
+ * handles step back while a contact is open.
  */
 @Composable
-fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOpen: Boolean, bottomInset: Dp, onAction: (GoAction) -> Unit) {
+fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset: Dp, showSides: Boolean = true, upperClose: (() -> Unit)? = null, onAction: (GoAction) -> Unit) {
   val density = LocalDensity.current
   val u = simpleGoDockUnit()
   val goSize = u * DockValues.GO_SIZE
@@ -141,8 +141,10 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
   val currentSideOpen by rememberUpdatedState(sideOpen)
   val currentBoardOpen by rememberUpdatedState(boardOpen)
   val currentOnAction by rememberUpdatedState(onAction)
-  val currentUpperMenuOpen by rememberUpdatedState(upperMenuOpen)
-  val closeX by animateFloatAsState(if (upperMenuOpen) 1f else 0f, tween(SgMenuValues.RISE_MS, easing = SimpleGoPageEasing), label = "menuX")
+  val currentUpperClose by rememberUpdatedState(upperClose)
+  val closeX by animateFloatAsState(if (upperClose != null) 1f else 0f, tween(SgMenuValues.RISE_MS, easing = SimpleGoPageEasing), label = "menuX")
+  // When the X was tapped: a second tap right after it is the end of the first, not a tap on GO
+  var closedAt by remember { mutableStateOf(-10_000L) }
 
   var axis by remember { mutableStateOf(GoAxis.NONE) }
   var pressed by remember { mutableStateOf(false) }
@@ -247,10 +249,9 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
         .padding(bottom = bottomInset + goBottom)
         .size(goSize)
         .graphicsLayer {
-          val s = scale * (1f - 0.4f * closeX)
-          scaleX = s
-          scaleY = s
-          alpha = middleAlpha * (1f - closeX)
+          scaleX = scale
+          scaleY = scale
+          alpha = middleAlpha
           translationX = (u * middleShift).toPx()
         },
       contentAlignment = Alignment.Center
@@ -273,9 +274,12 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
       if (opened) {
         GoOpeningLabel(if (toRight) scanLabel else linkLabel, if (toRight) SimpleGoDesignIcons.ScanBold else SimpleGoDesignIcons.LinkBold, armed, u) { opening.floatValue }
       }
-      GoContent(if (axis == GoAxis.Y) dragDown else 0f, heartbeat, u)
+      // The word and the globe leave; the ring stays, with the X in its middle
+      Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - closeX }, contentAlignment = Alignment.Center) {
+        GoContent(if (axis == GoAxis.Y) dragDown else 0f, heartbeat, u)
+      }
+      SgMenuClose(closeX, u)
     }
-    SgMenuClose(closeX, u, Modifier.align(Alignment.BottomCenter).padding(bottom = goCentreFromBottom(bottomInset, u) - u * 12f))
     // The touch area: the circle at rest, fixed, so that the drag is measured against the screen
     // and not against what is drawn. A drag keeps going to it outside its bounds.
     Box(
@@ -285,10 +289,10 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
         .size(goSize)
         .then(
           if (sideOpen) Modifier.clearAndSetSemantics { }
-          else if (upperMenuOpen) Modifier.semantics(mergeDescendants = true) {
+          else if (upperClose != null) Modifier.semantics(mergeDescendants = true) {
             contentDescription = closeLabel
             role = Role.Button
-            onClick { SgMenus.close(); true }
+            onClick { currentUpperClose?.invoke(); true }
           }
           else Modifier.semantics(mergeDescendants = true) {
             contentDescription = description
@@ -308,10 +312,24 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
             val down = awaitFirstDown(requireUnconsumed = false)
             // While a side of the Dock is open GO is faded and does nothing
             if (currentSideOpen) return@awaitEachGesture
-            if (currentUpperMenuOpen) {
-              if (waitForUpOrCancellation() != null) SgMenus.close()
+            val close = currentUpperClose
+            if (close != null) {
+              // Only a tap closes: a finger that rests or travels does nothing
+              var tap = true
+              while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false
+                change.consume()
+                if (change.pressed) continue
+                if (tap && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                  closedAt = change.uptimeMillis
+                  close()
+                }
+                break
+              }
               return@awaitEachGesture
             }
+            if (down.uptimeMillis - closedAt < gestures.doubleTapMs) return@awaitEachGesture
             val t0 = down.uptimeMillis
             gestures.down(t0, currentBoardOpen)
             pressed = true
@@ -372,7 +390,7 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, upperMenuOp
   }
   // B34: the side handles and their panels, and the help of a tile over everything
   if (sides) {
-    SimpleGoDockSides(slide, shown = showChevrons, bottomInset = bottomInset, u = u, opening = { opening.floatValue }) { help.value = it }
+    SimpleGoDockSides(slide, shown = showChevrons && showSides, bottomInset = bottomInset, u = u, opening = { opening.floatValue }) { help.value = it }
     SimpleGoDockHelp(help.value) { help.value = null }
   }
 }

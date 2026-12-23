@@ -39,6 +39,20 @@ import chat.simplex.common.ui.theme.SimpleGoIcon
 import chat.simplex.common.ui.theme.simpleGoTextStyle
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.usersettings.PageColumn
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.Dp
+import chat.simplex.common.model.Chat
+import chat.simplex.common.model.ChatInfo
+import chat.simplex.common.model.ConnStatus
+import chat.simplex.common.model.Connection
+import chat.simplex.common.model.Contact
+import chat.simplex.common.simplego.fold.SgAsk
+import chat.simplex.common.simplego.fold.SgFold
+import chat.simplex.common.simplego.fold.SgFoldAct
+import chat.simplex.common.simplego.fold.sgFoldLines
+import chat.simplex.common.simplego.text.SgRowLayout
+import chat.simplex.common.simplego.text.SgTextSize
 import chat.simplex.res.*
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Image
@@ -67,6 +81,8 @@ class WayThroughTheAppRenderTest {
   val limit: Timeout = Timeout.seconds(60)
 
   private val out = System.getenv("SIMPLEGO_RENDER_DIR")
+  /** The red of the last line of an open contact. */
+  private val DeleteRed = Color(0xFFC98A82)
   private val u = 1.dp
   private val px = 2.25f
 
@@ -164,7 +180,7 @@ class WayThroughTheAppRenderTest {
       SgText.step.value = step
       val centres = mutableListOf<Float>()
       scene(600, {
-        SimpleGoDock(boardOpen = false, showChevrons = true, upperMenuOpen = false, bottomInset = 0.dp) {}
+        SimpleGoDock(boardOpen = false, showChevrons = true, bottomInset = 0.dp) {}
       }) { _, frames ->
         val image = frames(120)
         save("dock-$step", image)
@@ -182,7 +198,7 @@ class WayThroughTheAppRenderTest {
   fun theMenuStandsOnTheDockAndTheXClosesIt() {
     scene(1800, {
       SgMenuLayer(Modifier.fillMaxSize().padding(bottom = SIMPLEGO_DOCK_HEIGHT), u)
-      SimpleGoDock(boardOpen = false, showChevrons = SgMenus.open.value == null, upperMenuOpen = SgMenus.open.value != null, bottomInset = 0.dp) {}
+      SimpleGoDock(boardOpen = false, showChevrons = SgMenus.open.value == null, bottomInset = 0.dp, upperClose = if (SgMenus.open.value != null) ({ SgMenus.close() }) else null) {}
     }) { scene, frames ->
       frames(60)
       SgMenus.show(SgMenu({ "Vault" }) { listOf(entry("Settings"), entry("Info"), entry("Remove", danger = true)) })
@@ -549,6 +565,197 @@ class WayThroughTheAppRenderTest {
       println("menu labels: $screen dp, $locale, $step: $size")
       assertTrue(size > 8f && size <= 14f, "$screen, $locale, $step: $size")
       assertTrue(fits.all { it }, "$screen, $locale, $step: every word fits at $size")
+    }
+  }
+
+  // A contact folds open by its arrow (B35e)
+
+  private val longName = "Maximiliane Alexandra von Hohenlohe-Langenburg und Sachsen"
+
+  private fun contact(name: String, connected: Boolean = true) = Contact.sampleData.copy(
+    profile = Contact.sampleData.profile.copy(displayName = name, fullName = ""),
+    activeConn = if (connected) Connection.sampleData.copy(connStatus = ConnStatus.Ready) else null,
+  )
+
+  private fun chatOf(info: ChatInfo, unread: Int = 0) =
+    Chat(remoteHostId = null, chatInfo = info, chatItems = listOf(), chatStats = Chat.ChatStats(unreadCount = unread))
+
+  /** One row of the list as the main views draw it, on the list's margins; [arrow] as the list gives it. */
+  @Composable
+  private fun FoldRow(chat: Chat, width: Dp, unit: Dp, arrow: SgRowArrow?, unread: String?, count: String? = null, onRow: () -> Unit = {}) {
+    CompositionLocalProvider(LocalSimpleGoRowArrow provides arrow) {
+      Box(Modifier.width(width).padding(start = unit * SimpleGoRowValues.MARGIN, end = unit * SimpleGoRowValues.MARGIN).clickable { onRow() }) {
+        SimpleGoChatRowLayout(
+          disc = { SimpleGoChatDisc(chat.chatInfo) },
+          name = chat.chatInfo.chatViewName,
+          time = "09:16",
+          unread = unread,
+          unreadMuted = false,
+          count = count,
+        ) { SimpleGoPreviewText("You: The documents for tomorrow morning and everything else.") }
+      }
+    }
+  }
+
+  private fun arrow(open: Boolean, click: () -> Unit = {}) = SgRowArrow(open, { if (open) 180f else 0f }, FocusRequester(), click)
+
+  /** The row with the lines below it, as the open contact stands at the top of its list. */
+  @Composable
+  private fun OpenContact(chat: Chat, width: Dp, unit: Dp, ask: SgAsk? = null) {
+    val motion = remember { SgFoldMotion() }
+    LaunchedEffect(Unit) { motion.p.snapTo(1f) }
+    LaunchedEffect(Unit) {
+      SgFold.open.value = true
+      SgFold.ask.value = ask
+    }
+    Box(Modifier.width(width).fillMaxHeight()) {
+      FoldRow(chat, width, unit, arrow(open = true), unread = null)
+      SimpleGoFoldPanel(chat, motion, unit, 0.dp, unit * SgRowLayout(SgText.step.value).height, SimpleGoRowValues.MARGIN)
+    }
+  }
+
+  private fun inLocale(locale: Locale, run: () -> Unit) {
+    val before = Locale.getDefault()
+    Locale.setDefault(locale)
+    try { run() } finally { Locale.setDefault(before) }
+  }
+
+  @Test
+  fun theArrowStandsInItsPlaceAtEveryStep() {
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
+      for (step in SgTextStep.entries) {
+        SgText.step.value = step
+        val row = SgRowLayout(step)
+        val chat = chatOf(ChatInfo.Direct(contact(longName)), unread = 120)
+        var height = 0f
+        scene(300, {
+          FoldRow(chat, u * 480f, u, arrow(open = false), unread = "99+")
+        }) { _, frames ->
+          val image = frames(40)
+          save("fold-row-$step-${locale.language}", image)
+          // The arrow is 22 u, its right edge 8 u from the row's right edge, its middle where the row layout puts it
+          // From 436 u on: a badge "99+" ends before that
+          val box = find(image, SimpleGo.Gold, 436f, row.arrowTop, 468f, row.arrowTop + 22f, tolerance = 0.2f)!!
+          near((480f - 12f - 8f - 11f) * px, (box[0] + box[2]) / 2, "$step: the arrow across", 2f)
+          // The chevron is drawn from 9 to 16 of its 24, so its middle is half a unit below the middle of its box
+          near((row.arrowTop + 22f * 12.5f / 24f) * px, (box[1] + box[3]) / 2, "$step: the arrow down", 2f)
+          height = row.height
+          // The badge stands on the name's line, behind the name
+          val badge = find(image, SimpleGo.Gold, row.textLeft, row.nameTop - 4f, 436f, row.nameTop + SgTextSize.LIST_NAME.at(step) * SgRowLayout.NAME_LINE + 4f)!!
+          near((row.nameTop + SgTextSize.LIST_NAME.at(step) * SgRowLayout.NAME_LINE / 2) * px, (badge[1] + badge[3]) / 2, "$step: the badge down", 3f)
+          assertTrue(badge[2] < (480f - 12f - 8f - 22f) * px, "$step: the badge keeps clear of the arrow, ends at ${badge[2] / px} u")
+        }
+        assertTrue(height > 0f)
+      }
+    }
+  }
+
+  @Test
+  fun aGroupRowHasItsMembersAndItsBadgeBehindTheName() {
+    for (step in SgTextStep.entries) {
+      SgText.step.value = step
+      val group = chatOf(ChatInfo.Group(GroupInfo.sampleData.copy(groupSummary = GroupSummary(14)), groupChatScope = null), unread = 3)
+      scene(300, { FoldRow(group, u * 480f, u, arrow(open = false), unread = "3", count = simpleGoMemberCount((group.chatInfo as ChatInfo.Group).groupInfo)) }) { _, frames ->
+        save("fold-group-$step", frames(40))
+      }
+    }
+  }
+
+  @Test
+  fun aTapOnTheArrowNeverOpensTheChat() {
+    val happened = mutableListOf<String>()
+    val chat = chatOf(ChatInfo.Direct(contact("Anna")))
+    scene(300, { FoldRow(chat, u * 480f, u, arrow(open = false) { happened += "arrow" }, unread = null) { happened += "row" } }) { scene, frames ->
+      frames(10)
+      val y = SgRowLayout(SgTextStep.NORMAL).height / 2
+      var at = 1L
+      for (x in listOf(480f - 12f - 4f, 480f - 12f - 52f, 100f)) {
+        scene.touch(PointerEventType.Press, x, y, at)
+        frames(2)
+        scene.touch(PointerEventType.Release, x, y, at + 60)
+        frames(10)
+        at += 1000
+      }
+    }
+    assertEquals(listOf("arrow", "arrow", "row"), happened)
+  }
+
+  @Test
+  fun theOpenContactHasItsLinesAtEveryStep() {
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
+      for (step in SgTextStep.entries) {
+        SgText.step.value = step
+        val row = SgRowLayout(step)
+        val chat = chatOf(ChatInfo.Direct(contact(longName)))
+        scene(1700, { OpenContact(chat, u * 480f, u) }) { _, frames ->
+          val image = frames(40)
+          save("fold-open-$step-${locale.language}", image)
+          val line = SgTextSize.FOLD_LINE.at(step)
+          // Info, then the security code, ..., the last line, "Delete contact", is red and the only red one
+          val lines = sgFoldLines(chat, sgFoldEnv(chat))
+          val last = row.height + line * (lines.size - 1)
+          assertTrue(find(image, DeleteRed, row.textLeft, last, 470f, last + line, tolerance = 0.12f) != null, "$step: the red line")
+          assertNull(find(image, DeleteRed, row.textLeft, row.height, 470f, last - 4f, tolerance = 0.05f), "$step: nothing else is red")
+        }
+        SgFold.forget()
+      }
+    }
+  }
+
+  @Test
+  fun theQuestionFitsInGermanOnTheNarrowestPhoneWithTheLargestText() = inLocale(Locale.GERMAN) {
+    SgText.step.value = SgTextStep.EXTRA_LARGE
+    // A phone 360 dp wide: 1 u is 0.75 dp
+    val narrow = (360f / 480f).dp
+    val row = SgRowLayout(SgTextStep.EXTRA_LARGE)
+    val chat = chatOf(ChatInfo.Direct(contact(longName)))
+    val line = SgTextSize.FOLD_LINE.at(SgTextStep.EXTRA_LARGE)
+    scene(1400, { OpenContact(chat, narrow * 480f, narrow, ask = SgAsk.Line(SgFoldAct.DELETE_CONTACT)) }) { _, frames ->
+      val image = frames(60)
+      save("fold-question-xl-de-360", image)
+      val scale = narrow.value
+      // "Löschen" in red at the right, never cut: it ends before the row's padding at the right
+      val lines = sgFoldLines(chat, sgFoldEnv(chat))
+      val top = row.height + line * (lines.size - 1)
+      val word = find(image, SimpleGo.CloseRed, 240f * scale, top * scale, 480f * scale, (top + line) * scale, tolerance = 0.12f)!!
+      assertTrue(word[2] / px <= (480f - 12f - 9f) * scale + 1f, "the red word ends at ${word[2] / px / scale} u")
+      assertTrue(word[2] / px >= (480f - 12f - 14f) * scale, "the red word stands at the right, ends at ${word[2] / px / scale} u")
+    }
+    SgFold.forget()
+  }
+
+  @Test
+  fun whileAContactIsOpenGoIsTheXInItsRingAndOnlyATapCloses() {
+    var closed = 0
+    scene(600, {
+      SimpleGoDock(boardOpen = false, showChevrons = true, bottomInset = 0.dp, showSides = false, upperClose = { closed++ }) {}
+    }) { scene, frames ->
+      val image = frames(120)
+      save("fold-go-x", image)
+      val centre = Offset(540f, 600f - 46f * px)
+      val x = find(image, SimpleGo.CloseRed, 210f, 600 / px - 80f, 270f, 600 / px - 12f, tolerance = 0.12f)!!
+      near(centre.x, (x[0] + x[2]) / 2, "the X across")
+      near(centre.y, (x[1] + x[3]) / 2, "the X down")
+      // The ring stays: GO's rim in gold around the X
+      assertTrue(find(image, SimpleGo.Gold, 207f, 600 / px - 80f, 273f, 600 / px - 12f, tolerance = 0.25f) != null, "the ring")
+      // A finger that rests does nothing
+      scene.sendPointerEvent(PointerEventType.Press, centre, timeMillis = 1)
+      frames(2)
+      scene.sendPointerEvent(PointerEventType.Release, centre, timeMillis = 1500)
+      frames(5)
+      assertEquals(0, closed, "a hold")
+      // A pull does nothing
+      scene.sendPointerEvent(PointerEventType.Press, centre, timeMillis = 2000)
+      frames(2)
+      scene.sendPointerEvent(PointerEventType.Move, centre + Offset(0f, 60f), timeMillis = 2020)
+      scene.sendPointerEvent(PointerEventType.Release, centre + Offset(0f, 60f), timeMillis = 2060)
+      frames(5)
+      assertEquals(0, closed, "a pull")
+      scene.sendPointerEvent(PointerEventType.Press, centre, timeMillis = 3000)
+      frames(2)
+      scene.sendPointerEvent(PointerEventType.Release, centre, timeMillis = 3060)
+      frames(5)
+      assertEquals(1, closed, "a tap")
     }
   }
 
