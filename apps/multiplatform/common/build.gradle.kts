@@ -166,6 +166,9 @@ kotlin {
 // A test that hangs fails the run instead of waiting for ever; a full run takes about a minute
 tasks.named<Test>("desktopTest") {
   timeout.set(Duration.ofMinutes(10))
+  // GermanTextsTest reads the text files of the Android module: a change there runs the tests again
+  inputs.files(fileTree("../android/src/main/res") { include("values*/*strings.xml") })
+    .withPropertyName("androidTexts").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 android {

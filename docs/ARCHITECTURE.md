@@ -65,7 +65,7 @@ Below `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/simpl
 | Menu | `ui/SgMenu.kt` | The one menu: it rises out of the top line of the Dock, and GO becomes the X that closes it. A screen describes a menu (`SgMenu`, `SgMenuEntry`) and shows it with `SgMenus.show`; the main screen draws it. The warning over the whole screen (`SgWarning`) is next to it. |
 | Dock | `dock/` | The quick functions as data: the assignment of the sides and of the double tap (`SgDockFunctions.kt`), and what a tap does (`SgDock.kt`). A function whose App is off is a free place; a double tap that pointed to one locks instead (`host/lock`). |
 
-The Android namespace stays `chat.simplex.app` and the Kotlin packages stay `chat.simplex.*`, so that SimpleX Chat releases can be merged. The application id is set at build time (`simplego.applicationId`, default `dev.simplego.messenger`).
+The Android namespace stays `chat.simplex.app` and the Kotlin packages stay `chat.simplex.*`, so that SimpleX Chat releases can be merged. Every release brings new German texts that say "Sie", while SimpleGo's German texts address the user with "du": rewrite them as part of the merge (`GermanTextsTest` in the desktop tests names each one that is left, and checks the placeholders against the English texts). The application id is set at build time (`simplego.applicationId`, default `dev.simplego.messenger`).
 
 ---
 
