@@ -818,7 +818,7 @@
     <string name="ttl_h">%dh</string>
     <string name="new_in_version">Neu in %s</string>
     <string name="v_simplego_1_0_own_servers">Eigene Server</string>
-    <string name="v_simplego_1_0_own_servers_descr">Nachrichten und Dateien laufen ausschließlich über die SimpleGo Server Ihrer Gruppe, erreichbar nur über Tor.</string>
+    <string name="v_simplego_1_0_own_servers_descr">Nachrichten und Dateien laufen ausschließlich über die SimpleGo Server deiner Gruppe, erreichbar nur über Tor.</string>
     <string name="v_simplego_1_0_e2e_encryption">Ende-zu-Ende-Verschlüsselung</string>
     <string name="v_simplego_1_0_e2e_encryption_descr">Jeder Chat ist Ende-zu-Ende verschlüsselt, direkte Chats zusätzlich quantenresistent.</string>
     <string name="v_simplego_1_0_hidden_profiles">Versteckte Profile</string>
@@ -2743,7 +2743,7 @@
     <string name="sx_menu_paste_or_scan_desc">Eine Einladung von jemand anderem annehmen.</string>
     <string name="sx_menu_my_address">Meine Adresse</string>
     <string name="sx_menu_create_my_address">Meine Adresse erstellen</string>
-    <string name="sx_menu_address_desc">Dauerhaft, für mehrere vertraute Personen. Sie können sie jederzeit löschen, bestehende Kontakte bleiben.</string>
+    <string name="sx_menu_address_desc">Dauerhaft, für mehrere vertraute Personen. Du kannst sie jederzeit löschen, bestehende Kontakte bleiben.</string>
     <!-- SimpleGo: groups and channels are off -->
     <string name="sx_group_invitations_not_supported">Gruppeneinladungen werden nicht unterstützt</string>
     <string name="sx_group_invitation_groups_off">Gruppeneinladung. Gruppen sind ausgeschaltet.</string>
@@ -2751,19 +2751,19 @@
     <!-- SimpleGo: address and one-time link in a closed system -->
     <string name="sx_address_for_trusted_people">Für mehrere vertraute Personen</string>
     <string name="sx_address_or_one_person">Oder für genau eine Person</string>
-    <string name="sx_address_pass_on_personally">Geben Sie diese Adresse persönlich an Personen weiter, denen Sie vertrauen.</string>
-    <string name="sx_address_or_show_qr">Oder zeigen Sie ihnen diesen QR-Code.</string>
-    <string name="sx_address_card_create">Ihre Adresse erstellen</string>
-    <string name="sx_address_card_yours">Ihre Adresse</string>
+    <string name="sx_address_pass_on_personally">Gib diese Adresse persönlich an Personen weiter, denen du vertraust.</string>
+    <string name="sx_address_or_show_qr">Oder zeige ihnen diesen QR-Code.</string>
+    <string name="sx_address_card_create">Deine Adresse erstellen</string>
+    <string name="sx_address_card_yours">Deine Adresse</string>
     <string name="sx_address_card_subtitle">Für mehrere vertraute Personen</string>
     <string name="sx_address_learn_title">Adresse für vertraute Personen</string>
-    <string name="sx_address_learn_text">Ihre Adresse ist für mehrere vertraute Personen. Geben Sie sie persönlich weiter oder zeigen Sie den QR-Code.</string>
-    <string name="sx_address_learn_delete">Sie können sie jederzeit löschen, bestehende Kontakte bleiben.</string>
+    <string name="sx_address_learn_text">Deine Adresse ist für mehrere vertraute Personen. Gib sie persönlich weiter oder zeige den QR-Code.</string>
+    <string name="sx_address_learn_delete">Du kannst sie jederzeit löschen, bestehende Kontakte bleiben.</string>
     <string name="sx_one_time_learn_title">Einmal-Link für eine Person</string>
     <string name="sx_one_time_learn_text">Ein Einmal-Link ist für genau eine Person. Er ist der sicherste Weg für einen neuen Kontakt.</string>
     <string name="sx_vlc_not_found_title">VLC nicht gefunden</string>
-    <string name="sx_vlc_not_found_text">Sprachnachrichten und Videos nutzen die VLC-Bibliotheken des Systems. Bitte installieren Sie die Pakete libvlc5, vlc-plugin-base und vlc-plugin-video-output und starten Sie die App danach neu.</string>
-    <string name="sx_notifications_permission_hint">Mitteilungen sind nicht erlaubt. Neue Nachrichten bemerken Sie erst, wenn Sie den Messenger öffnen.</string>
+    <string name="sx_vlc_not_found_text">Sprachnachrichten und Videos nutzen die VLC-Bibliotheken des Systems. Bitte installiere die Pakete libvlc5, vlc-plugin-base und vlc-plugin-video-output und starte die App danach neu.</string>
+    <string name="sx_notifications_permission_hint">Mitteilungen sind nicht erlaubt. Neue Nachrichten bemerkst du erst, wenn du den Messenger öffnest.</string>
     <string name="sx_notifications_permission_allow">Mitteilungen erlauben</string>
     <string name="sx_server_role_messages">Nachrichten</string>
     <string name="sx_server_role_files">Dateien</string>
@@ -2771,10 +2771,10 @@
     <string name="sx_servers_test">Server testen</string>
     <string name="sx_server_test_passed">Test bestanden</string>
     <string name="sx_support_waiting">Wartet auf Bestätigung</string>
-    <string name="sx_server_check_failed_title">Keine Verbindung zu Ihren Servern</string>
-    <string name="sx_server_check_failed_text">Der Messenger konnte seine Server nicht einrichten und wurde zu Ihrer Sicherheit angehalten. Es wurde keine Verbindung aufgebaut. Bitte versuchen Sie es erneut. Erscheint diese Meldung wieder, wenden Sie sich bitte an Ihren SimpleGo Ansprechpartner.</string>
+    <string name="sx_server_check_failed_title">Keine Verbindung zu deinen Servern</string>
+    <string name="sx_server_check_failed_text">Der Messenger konnte seine Server nicht einrichten und wurde zu deiner Sicherheit angehalten. Es wurde keine Verbindung aufgebaut. Bitte versuche es erneut. Erscheint diese Meldung wieder, wende dich bitte an deinen SimpleGo Ansprechpartner.</string>
     <string name="sx_server_check_failed_retry">Erneut versuchen</string>
-    <string name="sx_socks_proxy_setting_limitations"><![CDATA[<b>Bitte beachten Sie</b>: Die Nachrichten- und Datei-Router sind per SOCKS-Proxy verbunden.]]></string>
+    <string name="sx_socks_proxy_setting_limitations"><![CDATA[<b>Bitte beachte</b>: Die Nachrichten- und Datei-Router sind per SOCKS-Proxy verbunden.]]></string>
     <!-- SimpleGo: chat list -->
     <string name="sx_chats_title">Gespräche</string>
     <string name="sx_chats_filter">Filter</string>
@@ -2782,7 +2782,7 @@
     <string name="sx_chats_filter_contacts">Kontakte</string>
     <string name="sx_chats_filter_data">Tresor</string>
     <string name="sx_vault">Tresor</string>
-    <string name="sx_vault_preview">Ihre Dateien und Notizen, nur auf diesem Gerät</string>
+    <string name="sx_vault_preview">Deine Dateien und Notizen, nur auf diesem Gerät</string>
     <!-- SimpleGo: GO-Knopf -->
     <string name="sx_go_description">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: %1$s. Nach links: %2$s. Halten: Sicherheitszentrale.</string>
     <string name="sx_go_description_double">GO. Tippen: Menü. Nach unten wischen: Suche. Nach rechts: %1$s. Nach links: %2$s. Doppeltippen: %3$s. Halten: Sicherheitszentrale.</string>
@@ -2806,11 +2806,11 @@
     <string name="sx_search_hits">TREFFER</string>
     <string name="sx_search_none">KEINE TREFFER</string>
     <string name="sx_scan_title">QR-Code scannen</string>
-    <string name="sx_scan_hint">Halten Sie den Code Ihres Kontakts in den Rahmen.</string>
+    <string name="sx_scan_hint">Halte den Code deines Kontakts in den Rahmen.</string>
     <string name="sx_scan_paste">Link aus der Zwischenablage</string>
     <string name="sx_scan_paste_invalid">Kein gültiger Link in der Zwischenablage</string>
     <string name="sx_link_title">Einmal-Link</string>
-    <string name="sx_link_text">Gilt für genau einen Kontakt.\nZeigen Sie den Code oder teilen Sie den Link.</string>
+    <string name="sx_link_text">Gilt für genau einen Kontakt.\nZeige den Code oder teile den Link.</string>
     <string name="sx_link_copy">Kopieren</string>
     <string name="sx_link_share">Teilen</string>
     <string name="sx_link_copied">Link kopiert</string>
@@ -2821,7 +2821,7 @@
     <string name="sx_security_passed_label">Prüfungen bestanden</string>
     <string name="sx_security_route_phone">Telefon</string>
     <string name="sx_security_route_tor">3 Tor-Stationen</string>
-    <string name="sx_security_route_server">Ihr Server</string>
+    <string name="sx_security_route_server">Dein Server</string>
     <string name="sx_security_test">Verbindung testen</string>
     <string name="sx_security_testing">Prüfung läuft …</string>
     <string name="sx_security_waiting">Wartet</string>
@@ -2830,7 +2830,7 @@
     <string name="sx_security_tor_title">Tor-Verbindung</string>
     <string name="sx_security_tor_ok">Verbunden über 3 Stationen</string>
     <string name="sx_security_tor_failed">Keine Verbindung über Tor</string>
-    <string name="sx_security_servers_title">Ihre Server</string>
+    <string name="sx_security_servers_title">Deine Server</string>
     <string name="sx_security_servers_count">%1$d von %2$d erreichbar</string>
     <string name="sx_security_servers_none">Nicht erreichbar</string>
     <string name="sx_security_mode_title">Netzmodus</string>
@@ -2869,7 +2869,7 @@
     <string name="sx_settings_about">Über SimpleGo</string>
     <string name="sx_settings_tor_status">Status</string>
     <string name="sx_settings_tor_service">Tor-Dienst</string>
-    <string name="sx_settings_tor_hint">Brücken und neue Verbindungen\nrichten Sie in Orbot ein.</string>
+    <string name="sx_settings_tor_hint">Brücken und neue Verbindungen\nrichtest du in Orbot ein.</string>
     <string name="sx_settings_tor_check">Verbindung prüfen</string>
     <string name="sx_settings_about_version">Version</string>
     <string name="sx_settings_about_base">Grundlage</string>
@@ -2877,7 +2877,7 @@
     <string name="sx_settings_back">Zurück</string>
     <string name="sx_settings_close_sheet">Auswahl schließen</string>
     <string name="sx_code_change_title">Rechnercode ändern</string>
-    <string name="sx_code_change_text">Zuerst bestätigen Sie Ihren jetzigen Code.\nDann legen Sie einen neuen fest.</string>
+    <string name="sx_code_change_text">Zuerst bestätigst du deinen jetzigen Code.\nDann legst du einen neuen fest.</string>
     <string name="sx_code_change_step1">Jetzigen Code eingeben</string>
     <string name="sx_code_change_step1_text">Im Rechner, dann = drücken.</string>
     <string name="sx_code_change_step2">Neue Rechnung festlegen</string>
@@ -2886,7 +2886,7 @@
     <string name="sx_code_change_step3_text">Dieselbe Rechnung, dann wieder =.</string>
     <string name="sx_code_change_open">Rechner öffnen</string>
     <string name="sx_code_change_done_title">Neuer Code festgelegt</string>
-    <string name="sx_code_change_done_text">Der alte Code gilt nicht mehr.\nIhre neue Rechnung öffnet den Messenger.</string>
+    <string name="sx_code_change_done_text">Der alte Code gilt nicht mehr.\nDeine neue Rechnung öffnet den Messenger.</string>
     <string name="sx_code_change_done">Fertig</string>
   <string name="sx_chat_status_encrypted">Verschlüsselt</string>
   <string name="sx_chat_status_encrypted_tor">Verschlüsselt · über Tor</string>
@@ -2896,7 +2896,7 @@
   <string name="sx_chat_tray_gallery">Galerie</string>
   <string name="sx_chat_tray_camera">Kamera</string>
   <string name="sx_chat_tray_file">Datei</string>
-  <string name="sx_chat_you">Sie</string>
+  <string name="sx_chat_you">Du</string>
   <string name="sx_chat_reaction_choose">Reaktion wählen</string>
   <string name="sx_chat_reaction_cancel">Reaktion abbrechen</string>
   <string name="sx_reaction_up">Daumen hoch</string>
