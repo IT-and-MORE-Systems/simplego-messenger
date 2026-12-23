@@ -67,7 +67,7 @@ An App is switched off or removed per profile; the other profile is not touched 
 | Action | What is deleted | What stays |
 |:-------|:----------------|:-----------|
 | Deactivate Groups or the Vault | Nothing | Everything. Received files are still filed in a Vault that is switched off. |
-| Remove Groups | Nothing | The groups and their messages stay in the encrypted database of the profile. They are hidden, not announced, and no group can be joined. |
+| Remove Groups | Every group of the profile with all its messages. The phone first leaves the group, so that its members hear of it, and then deletes it. Without a network this waits until the phone is connected again, also after a lock or a restart; until then the App is hidden and cannot be switched on. | The private conversations, the Vault, the groups of the other profile. The members of a group keep their own copies. |
 | Remove the Vault | The index of the Vault first, with the key of every file, then every file, folder and view, and the old private notes with their attachments, which the Vault shows. Afterwards the folder has the shape of a Vault that was never used. | The attachments in the conversations, the settings of the profile, the Vault of the other profile. |
 
 The removal of the Vault is written into the sealed record of the profile together with the state "removed", and the order to delete stays there until everything is gone. If the app is ended in between, the rest is deleted at the next unlock, before a Vault can open, and the App cannot be switched on earlier. A removed Vault files nothing; switched on again it starts empty.
