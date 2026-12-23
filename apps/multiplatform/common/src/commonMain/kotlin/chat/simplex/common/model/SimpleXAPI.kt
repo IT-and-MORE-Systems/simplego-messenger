@@ -2334,6 +2334,14 @@ object ChatController {
     return null
   }
 
+  /** SimpleGo (B35e): one group as the core has it now; null if it cannot say, without telling the user. */
+  suspend fun apiGetGroup(rh: Long?, groupId: Long): GroupInfo? {
+    val r = sendCmd(rh, CC.ApiListMembers(groupId))
+    if (r is API.Result && r.res is CR.GroupMembers) return r.res.group.groupInfo
+    Log.e(TAG, "apiGetGroup bad response: ${r.responseType} ${r.details}")
+    return null
+  }
+
   suspend fun apiListMembers(rh: Long?, groupId: Long): List<GroupMember> {
     val r = sendCmd(rh, CC.ApiListMembers(groupId))
     if (r is API.Result && r.res is CR.GroupMembers) return r.res.group.members
@@ -2872,7 +2880,9 @@ object ChatController {
           val cItem = chatItem.chatItem
           if (active(r.user)) {
             withContext(Dispatchers.Main) {
-              chatModel.chatsContext.addChatItem(rhId, cInfo, cItem)
+              // SimpleGo (B35e): the line "left the group" brings the group as it was before; the newer state stays
+              val info = sgNewerGroup(cInfo, cItem) { chatModel.getChat(it)?.chatInfo }
+              chatModel.chatsContext.addChatItem(rhId, info, cItem)
               if (cItem.isActiveReport) {
                 chatModel.chatsContext.increaseGroupReportsCounter(rhId, cInfo.id)
               }
@@ -3080,9 +3090,11 @@ object ChatController {
         }
       is CR.LeftMember ->
         if (active(r.user)) {
+          // SimpleGo (B35e): the event carries the group as it was before the member left, with the old count
+          val now = apiGetGroup(rhId, r.groupInfo.groupId) ?: r.groupInfo
           withContext(Dispatchers.Main) {
-            chatModel.chatsContext.updateGroup(rhId, r.groupInfo)
-            chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.member)
+            chatModel.chatsContext.updateGroup(rhId, now)
+            chatModel.chatsContext.upsertGroupMember(rhId, now, r.member)
           }
           withContext(Dispatchers.Main) {
             chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.member)
@@ -3478,8 +3490,10 @@ object ChatController {
   suspend fun leaveGroup(rh: Long?, groupId: Long) {
     val groupInfo = apiLeaveGroup(rh, groupId)
     if (groupInfo != null) {
+      // SimpleGo (B35e): the answer still counts the members as they were before leaving
+      val now = apiGetGroup(rh, groupId) ?: groupInfo
       withContext(Dispatchers.Main) {
-        chatModel.chatsContext.updateGroup(rh, groupInfo)
+        chatModel.chatsContext.updateGroup(rh, now)
       }
     }
   }
@@ -8836,4 +8850,19 @@ fun showClientNoticeAlert(server: String, preset: Boolean, expiresAt: Instant?) 
       }
     }
   }
+}
+
+/**
+ * SimpleGo (B35e): the core writes the line "left the group" (the user's own, or another member's) with the group as it
+ * was before. Taking it over would bring back the old member count and, after the own leaving, "Leave" in place of
+ * "Delete". Such a line keeps the group the model has ([current] by its chat id); every other line is taken as it comes.
+ */
+fun sgNewerGroup(cInfo: ChatInfo, cItem: ChatItem, current: (ChatId) -> ChatInfo?): ChatInfo {
+  if (cInfo !is ChatInfo.Group) return cInfo
+  val content = cItem.content
+  val left = (content is CIContent.SndGroupEventContent && content.sndGroupEvent is SndGroupEvent.UserLeft) ||
+      (content is CIContent.RcvGroupEventContent && content.rcvGroupEvent is RcvGroupEvent.MemberLeft)
+  if (!left) return cInfo
+  val now = current(cInfo.id) as? ChatInfo.Group ?: return cInfo
+  return cInfo.copy(groupInfo = now.groupInfo)
 }
