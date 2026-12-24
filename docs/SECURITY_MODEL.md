@@ -41,6 +41,7 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 | Threat | What the app does |
 |:-------|:------------------|
 | Someone picks up or looks at the phone | The launcher, the recent apps screen and the notifications show a calculator. The messenger opens only with the unlock code and closes when it leaves the screen or the screen turns off. |
+| Someone who sees the settings on an unlocked phone | Settings > Relays shows of an onion host only the first and the last four characters of the name, never a fingerprint, a password or a port, also not to a screen reader. |
 | The network watches the phone | All traffic goes through Tor. The network sees Tor traffic, not which relays the phone uses. |
 | A relay operator | Relays carry end-to-end encrypted data in one-way queues and have no user identifiers. With Tor they do not see the IP address of the phone. |
 | Servers outside the group | The app uses only the built-in relays; every preset operator is off and the list is checked on every start of the chat. If the check fails, the chat stops. |
@@ -52,7 +53,7 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 
 - **A phone taken while the messenger is open.** Whoever holds an unlocked phone with the messenger on screen can read it until it locks.
 - **Someone who sees or guesses the code.** The calculator never counts wrong entries: there is no counter, no delay and no wipe. Each check costs one Argon2id computation on the phone, but a short code (the minimum is two numbers of two digits) can be found by trying. Use long numbers.
-- **A close look at the phone.** The disguise is for a quick look. The system settings show the app with its application id, permissions, storage and data use; the APK contains the messenger; a Tor app runs on the phone. Forensic tools and analysis of the installed app find the messenger.
+- **A close look at the phone.** The calculator is for a quick look. The system settings show the app with its application id, permissions, storage and data use; the APK contains the messenger; a Tor app runs on the phone. Forensic tools and analysis of the installed app find the messenger.
 - **A compromised phone.** Malware with root rights, a compromised operating system or hardware attacks on the Keystore are out of scope. The device check of the security centre shows whether the phone runs a verified GrapheneOS with a locked bootloader; it cannot detect every compromise, and it does not check Google's revocation list, because the app connects to nothing but its own relays.
 - **Screenshots inside the messenger.** The calculator and the setup assistant are secure windows. Inside the messenger, screenshots follow SimpleX Chat's privacy setting "Protect app screen", which is off by default.
 - **Metadata on the relays.** Relays see when encrypted messages arrive in which queue, and their sizes in fixed blocks. They do not see who the queue belongs to.
@@ -78,12 +79,13 @@ An App that is removed also takes its entries out of the favourites bar of the p
 
 ---
 
-## The calculator disguise
+## The calculator that opens the messenger
 
 **What it does**
 
 - The launcher icon and name are those of a calculator; "open calculator" from the system opens it. It calculates like any calculator.
 - The messenger opens only when the unlock code is typed and "=" is pressed. It is started on top of the calculator and is finished again when the app goes to the background, the screen turns off, or the messenger is left with Back.
+- What the automatic lock does, when the app goes to the background, the screen turns off or "Lock now" is tapped, is chosen per profile in Settings > Lock, in the sealed record of the profile, apart from what GO's double tap runs: **Standby** (the keys stay in memory and SimpleGo keeps receiving) or **Deactivated** (the network is off and the keys are wiped from memory until the next unlock). With hard mode every lock is Deactivated. A value that cannot be read counts as Standby: a lock never waits for it and never fails because of it.
 - The calculator window is secure for its whole life: no screenshot and nothing in the recent apps screen. The messenger leaves no screenshot in the recent apps screen.
 - Every notification shows only the calculator's name and icon, in the language of the phone, also on the lock screen. The app asks for the notification permission only in the setup assistant, or when the user taps "Allow notifications" in the notification settings.
 

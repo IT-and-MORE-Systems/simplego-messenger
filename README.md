@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>The messenger of the SimpleGo security suite: private chats for Android and desktop, a fork of SimpleX Chat, with no phone number and no account.</strong><br>
-  End-to-end encrypted with the SimpleX double ratchet and a post-quantum key exchange, carried only over Tor by the relays of its own customer, and on the phone hidden behind a working calculator.
+  End-to-end encrypted with the SimpleX double ratchet and a post-quantum key exchange, carried only over Tor by the relays of its own customer, and on the phone it opens through a working calculator, the Incognito App.
 </p>
 
 <p align="center">
@@ -28,13 +28,14 @@ SimpleGo Messenger is the messenger of the [SimpleGo security suite](#the-simple
 
 SimpleGo is built on SimpleX and made simpler, more structured, more configurable, better guided and more secure. This is what the code does:
 
-- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); slide it to the right for the QR scanner and to the left for a new one-time link, it opens sideways and says what it will do; pull it down to search; hold it for the security centre. A double tap runs the function assigned to it, at first Standby, which locks to the calculator. The two sides of the bar around GO hold up to four quick functions each: Standby, Deactivate, Mute and the calculator's hints. Which function sits where is an assignment kept per profile, not part of the design; the double tap is chosen in Settings, GO. In the conversation a multifunction GO sends the text, opens the attachments and the one-time link with a tap, and records a voice message while held (slide left to cancel, slide up to lock).
-- **One way through the app.** The messenger starts with the private conversations. A touch of the bar at the top brings out one row with the other sections: Groups, Vault and Apps. Groups takes the place of the list; the Vault and the Apps open as a page from under the row. GO leads home from every page; over the Groups it opens the menu, which starts with "New group" there. At the left of the list stands the favourites bar: the views, Apps, chats, groups and areas of the Vault that are used most, one tap away, in an order of one's own. A chat or a group is added and removed with the arrow of its row, an App or an area of the Vault with a long press on it; an entry is only a link and is kept sealed per profile; the bar can be switched off in the settings. Every row of the list has an arrow at its right, which folds the conversation open: it moves to the top, the other rows fade out, and quiet lines come out below it with what can be done with it, from the favourite and the mark as read to its info page, the security code, clearing the history, leaving and deleting. What takes something away asks first, in the same line. GO is then the X that closes it. Text comes in four sizes: until one is chosen, the messenger follows the font size of Android.
+- **The GO button.** One central round GO button runs the app. Tap it for the menu boards (one-time link, scan, address, archive, lists, settings); slide it to the right for the QR scanner and to the left for a new one-time link, it opens sideways and says what it will do; pull it down to search; hold it for the security centre. A double tap runs the function assigned to it, at first Standby, which locks to the calculator. The two sides of the bar around GO hold up to four quick functions each: Standby, Deactivate, Mute and the calculator's hints. Which function sits where is an assignment kept per profile, not part of the design; the double tap is chosen in Settings, GO. The automatic lock has its own choice in Settings, Lock. In the conversation a multifunction GO sends the text, opens the attachments and the one-time link with a tap, and records a voice message while held (slide left to cancel, slide up to lock).
+- **One way through the app.** The messenger starts with the private conversations. A touch of the bar at the top brings out one row with the other sections: Groups, Vault and Apps. Groups takes the place of the list; the Vault and the Apps open as a page from under the row. GO leads home from every page; over the Groups it opens the menu, which starts with "New group" there. At the left of the list stands the favourites bar: the views, Apps, chats, groups and areas of the Vault that are used most, one tap away, in an order of one's own. A chat or a group is added and removed with the arrow of its row, an App or an area of the Vault with a long press on it, a settings page with the star in its header; an entry is only a link and is kept sealed per profile; the bar can be switched off in the settings. Every row of the list has an arrow at its right, which folds the conversation open: it moves to the top, the other rows fade out, and quiet lines come out below it with what can be done with it, from the favourite and the mark as read to its info page, the security code, clearing the history, leaving and deleting. What takes something away asks first, in the same line. GO is then the X that closes it. Text comes in four sizes: until one is chosen, the messenger follows the font size of Android.
+- **Settings.** One menu, the same as on the SimpleGo Phone: your profile, the Apps, and the groups Connection, Privacy and Device. Every row says in its second line what is set. Lock chooses what the automatic lock does, Standby or Deactivated, and has "Lock now". Relays shows every relay of the profile with its state, of an onion host only the first and the last four characters of the name. Text size is chosen with a sample message that follows at once. A setting that cannot be stored goes back to what it was, and the bar over the Dock says so.
 - **Apps.** Groups, Vault, Incognito and Tor are Apps of the messenger with a name, a version, a state and settings of their own. Groups and the Vault can be switched off, removed and brought back, per profile. An App that is off leaves no tile, no function and no notification behind. Removing the Vault deletes everything in it, after a warning over the whole screen; removing Groups leaves every group, tells its members, and deletes the groups with all their messages from the phone. Without a network that waits until the phone is connected again.
 - **Groups on Android.** Groups are the Groups App and are on. An invitation is never accepted by itself. While the App is off, no group can be joined, invitations are not offered, a group link is an invalid link and nothing of a group is announced. Channels and business chats are not part of this version, and on the desktop groups stay off.
-- **Setup assistant.** A delivered phone is activated at handover. Typing the activation code into the calculator starts a guided first start: language, theme, notifications, profile name and the personal calculator code. There is nothing to configure by hand.
+- **Setup assistant.** A delivered phone is activated at handover. Typing the activation code into the calculator starts a guided first start, in English with German one tap away: language, theme, notifications, profile name and the personal calculator code. There is nothing to configure by hand.
 - **Protection.**
-  - The launcher shows a working calculator, based on the GrapheneOS calculator. Only the personal code, typed as a calculation, opens the messenger, and it locks again when it leaves the screen or the screen turns off.
+  - The launcher shows a working calculator, based on the GrapheneOS calculator. Only the personal code, typed as a calculation, opens the messenger, and it locks again when it leaves the screen or the screen turns off, as Standby or Deactivated, chosen in Settings, Lock.
   - The code is never stored: only an Argon2id hash of it, in a record encrypted with a key of the Android Keystore.
   - Notifications show only the calculator's name and icon.
   - The calculator, the setup assistant and the messenger cannot be captured in screenshots or screen recordings (the messenger's screen protection is on by default), and the messenger leaves no preview in the recent apps screen.
@@ -81,7 +82,7 @@ SimpleGo Distribution --builds--> install images
 
 SimpleGo Messenger is built as one package with options. The rule: every function is switched on or off at installation, in the setup assistant or in [SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning). Anything switched on can be switched off later in the settings with one simple switch; what the admin tool fixes, the user cannot switch on.
 
-The options: groups, channels, the SimpleX and Flux servers, own relays, Tor, the calculator disguise, calls, files, voice messages.
+The options: groups, channels, the SimpleX and Flux servers, own relays, Tor, the calculator that opens the messenger, calls, files, voice messages.
 
 **Status in 0.1.0-alpha:** the app ships with the secure defaults. It uses only the relays built in for the customer, only over Tor; the SimpleX and Flux servers are off; channels and calls are off. Groups are on in the Android app and off on the desktop. Groups and the Vault can be switched off under Settings, Apps; the other switches arrive in the next alpha versions.
 
@@ -101,7 +102,7 @@ The options: groups, channels, the SimpleX and Flux servers, own relays, Tor, th
 | **Relays** | SMP relays for messages, XFTP relays for files, with one-way message queues and no user identifiers | The relays pass on encrypted data; there is no user identifier for them to link conversations by. |
 | **Servers** | Only the relays built into the app at build time; every preset operator is off; the list is applied and checked on every start of the chat | The app's own message queues and files are only on the customer's relays. |
 | **Network** | Tor through a SOCKS proxy on the phone (`localhost:9050`), `.onion` hosts required, network mode "Tor only" stored and locked | Relays and the network do not see the IP address of the phone. |
-| **On the phone** | Calculator disguise; unlock code stored as an Argon2id hash in a record encrypted with a key of the Android Keystore; lock on leaving the app and on screen off; notifications without content | Someone holding the phone sees a calculator, not a messenger. |
+| **On the phone** | Opens through a working calculator, the Incognito App; unlock code stored as an Argon2id hash in a record encrypted with a key of the Android Keystore; lock on leaving the app and on screen off; notifications without content | Someone holding the phone sees a calculator, not a messenger. |
 | **Device check** | Android key attestation against Google's attestation roots and the published GrapheneOS verified boot keys | The security centre shows whether the phone runs a verified GrapheneOS with a locked bootloader. |
 
 What each layer does and does not protect against is described in [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
@@ -154,6 +155,16 @@ Requirements: JDK 17, the Android SDK, and the submodules of this repository (`g
    ```
 
    On Windows use `gradlew.bat`. Gradle needs JDK 17 (`JAVA_HOME`).
+5. **Install and activate.** A build of your own has no activation yet, and without one the app stays a calculator. What you need to get in today: your own relays with v3 onion addresses (step 2), and [Orbot](https://orbot.app/) on the phone, because the app connects only through Tor.
+
+   Install the APK over adb and store an activation code of your own. It is a calculation of two numbers of six digits with `+`, `-`, `*` or `/`; choose the numbers yourself and keep them:
+
+   ```bash
+   adb install android/build/outputs/apk/foss/staging/android-foss-arm64-v8a-staging.apk
+   adb shell content call --uri content://dev.simplego.messenger.activation --method activate --arg 314159+265358
+   ```
+
+   If you set `simplego.applicationId`, use it in place of `dev.simplego.messenger`. The answer is `result=ok`; only the adb shell and root can call this provider. Then open the app on the phone, it is a calculator, type your calculation and press `=`: the setup assistant starts, in English with German one tap away. There you choose your name and your personal calculation, which opens the messenger from then on.
 
 Further commands, the tests and the desktop build are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
