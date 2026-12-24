@@ -1,5 +1,6 @@
 package chat.simplex.common.simplego.home
 
+import chat.simplex.common.simplego.motion.SgSlide
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -7,7 +8,7 @@ import kotlin.math.sqrt
 /**
  * The section row under the header bar (template release 1, sections 4 and 5): how far it is out, in u, and how
  * it moves. The header is pulled or tapped; past its ends the row gives way like rubber; let go, it runs to the
- * nearer end with the spring 260 / 1.0. No platform types: the screen gives the finger's way and the time.
+ * nearer end with the spring 120 / 1.0 ([SgSlide]). No platform types: the screen gives the finger's way and the time.
  */
 object SgSectionPull {
   /** The height of the section row: fully out. */
@@ -19,7 +20,7 @@ object SgSectionPull {
   /** The content behind the open row darkens to this. */
   const val DIM = 0.5f
 
-  private const val STIFFNESS = 260f
+  private const val STIFFNESS = SgSlide.SECTION_ROW_STIFFNESS
   private const val RUBBER = 0.7f
 
   /** How far ahead the speed of the finger is looked at when it lets go, s. */

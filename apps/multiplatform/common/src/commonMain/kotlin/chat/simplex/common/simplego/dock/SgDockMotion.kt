@@ -1,5 +1,6 @@
 package chat.simplex.common.simplego.dock
 
+import chat.simplex.common.simplego.motion.SgSlide
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -80,8 +81,8 @@ object DockValues {
   const val VELOCITY_NEW = 0.2f
   const val REST_MS = 90L
   const val PROJECT_S = 0.16f
-  const val SPRING_STIFFNESS = 260f
-  const val SPRING_DAMPING_RATIO = 0.86f
+  const val SPRING_STIFFNESS = SgSlide.DOCK_SIDE_STIFFNESS
+  const val SPRING_DAMPING_RATIO = SgSlide.DOCK_SIDE_DAMPING
   const val SPRING_REST_DISTANCE = 0.3f
   const val SPRING_REST_SPEED = 8f
   const val SPRING_SUBSTEPS = 4
@@ -190,7 +191,7 @@ class DockVelocity {
 }
 
 /**
- * The spring of the release: stiffness 260, damping ratio 0.86, starting with the finger's speed; it rests
+ * The spring of the release: stiffness 150, damping ratio 0.94 ([SgSlide]), starting with the finger's speed; it rests
  * when within 0.3 dp of the target and slower than 8 dp/s. Integrated as on the device, in four steps per
  * frame, a frame counting at most 32 ms.
  */
