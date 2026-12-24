@@ -3228,6 +3228,7 @@
   <string name="sx_dock_a11y_off">aus</string>
   <string name="sx_dock_a11y_help_close">Hilfe schließen</string>
   <string name="sx_dock_a11y_page">Seite %1$d von %2$d</string>
+  <string name="sx_setting_not_saved">Einstellung nicht gespeichert</string>
   <string name="sx_settings_go">GO</string>
   <string name="sx_settings_go_subtitle">Doppeltipp, Verbindungsstatus</string>
   <string name="sx_settings_go_double_tap">Doppeltipp</string>

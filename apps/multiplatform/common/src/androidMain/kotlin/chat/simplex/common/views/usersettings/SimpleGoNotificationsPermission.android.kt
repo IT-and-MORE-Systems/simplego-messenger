@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.SimpleGoPreferences
 import chat.simplex.common.platform.ntfManager
+import chat.simplex.common.simplego.settings.SgSettingSave
 import chat.simplex.common.platform.TAG
 import chat.simplex.common.platform.rememberLauncherForResult
 import chat.simplex.common.ui.theme.DEFAULT_PADDING
@@ -140,9 +141,8 @@ object SimpleGoNotificationsSetting {
 
   fun isOn(context: Context): Boolean = prefs(context).getBoolean(PREF_SHOWN, true)
 
-  fun set(context: Context, on: Boolean) {
-    prefs(context).edit().putBoolean(PREF_SHOWN, on).apply()
-  }
+  /** True if the value was stored. */
+  fun set(context: Context, on: Boolean): Boolean = prefs(context).edit().putBoolean(PREF_SHOWN, on).commit()
 }
 
 /**
@@ -156,10 +156,13 @@ actual fun rememberSimpleGoNotificationsSwitch(): SimpleGoNotificationsSwitch {
   var on by remember { mutableStateOf(SimpleGoNotificationsSetting.isOn(context)) }
   val allow = rememberAllowNotifications {}
   return SimpleGoNotificationsSwitch(on) { value ->
-    SimpleGoNotificationsSetting.set(context, value)
-    on = value
-    if (!value) ntfManager.cancelAllNotifications()
-    else if (!notificationsAllowed(context)) allow()
+    if (SimpleGoNotificationsSetting.set(context, value)) {
+      on = value
+      if (!value) ntfManager.cancelAllNotifications()
+      else if (!notificationsAllowed(context)) allow()
+    } else {
+      SgSettingSave.refused("notifications") { SimpleGoNotificationsSetting.set(context, on) }
+    }
   }
 }
 

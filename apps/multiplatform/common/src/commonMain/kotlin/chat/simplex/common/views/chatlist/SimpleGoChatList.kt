@@ -282,6 +282,8 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
     // B35b: the menu that rises out of the Dock, over everything but the Dock
     val u = simpleGoDockUnit()
     SgMenuLayer(Modifier.fillMaxSize().padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset), u)
+    // B36: "Setting not saved", over the boards too
+    SimpleGoNotSavedBar(Modifier.align(Alignment.BottomCenter).padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset))
     // The solid dock with the GO button, always on top
     SimpleGoDock(
       boardOpen = board.value != GoBoard.NONE,

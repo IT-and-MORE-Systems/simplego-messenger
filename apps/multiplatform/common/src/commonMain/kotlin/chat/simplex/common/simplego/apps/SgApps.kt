@@ -1,8 +1,7 @@
 package chat.simplex.common.simplego.apps
 
 import androidx.compose.runtime.mutableStateOf
-import chat.simplex.common.platform.Log
-import chat.simplex.common.platform.TAG
+import chat.simplex.common.simplego.settings.SgSettingSave
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.home.SgSection
 import chat.simplex.common.ui.theme.SimpleGoDesignIcons
@@ -151,11 +150,7 @@ object SgApps {
     record.value = before.copy(order = order)
     if (!enabled) return
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { writeOrder(order) }.getOrDefault(false) }
-      if (!stored) {
-        Log.e(TAG, "SgApps: the order could not be stored")
-        record.value = record.value?.copy(order = before.order)
-      }
+      SgSettingSave.store("order of the Apps", { writeOrder(order) }) { record.value = record.value?.copy(order = before.order) }
     }
   }
 
@@ -175,12 +170,9 @@ object SgApps {
     if (!state.on) byId[id]?.section?.let(SgHome::leave)
     if (!enabled) return
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { write(id, state) }.getOrDefault(false) }
-      if (!stored) {
-        // The switch shows what is in force
-        Log.e(TAG, "SgApps: the state could not be stored")
-        record.value = record.value?.copy(states = before.states, removing = before.removing)
-      } else if (!state.on) {
+      // The switch shows what is in force
+      val stored = SgSettingSave.store("state of an App", { write(id, state) }) { record.value = record.value?.copy(states = before.states, removing = before.removing) }
+      if (stored && !state.on) {
         switchedOff(id)
         if (state == SgAppState.ABSENT) removed(id)
       }

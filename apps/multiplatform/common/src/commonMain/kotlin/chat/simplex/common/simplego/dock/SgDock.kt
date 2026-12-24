@@ -5,8 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import chat.simplex.common.model.SimpleGoConnStep
 import chat.simplex.common.model.SimpleGoConnectionStatus
 import chat.simplex.common.model.SimpleGoMute
-import chat.simplex.common.platform.Log
-import chat.simplex.common.platform.TAG
+import chat.simplex.common.simplego.settings.SgSettingSave
 import kotlinx.coroutines.*
 
 /** The backend of a quick function: what a tap on its handle does, and for a switch whether it is on. */
@@ -72,12 +71,17 @@ object SgDock {
 
   /** Shows [next] at once and stores it in the open root. */
   fun store(next: DockAssignment) {
+    val before = assignment.value
     assignment.value = next
     changes.intValue++
     if (!enabled) return
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { writeAssignment(next) }.getOrDefault(false) }
-      if (!stored) Log.e(TAG, "SgDock: the assignment could not be stored")
+      SgSettingSave.store("Dock assignment", { writeAssignment(next) }) {
+        if (assignment.value == next) {
+          assignment.value = before
+          changes.intValue++
+        }
+      }
     }
   }
 

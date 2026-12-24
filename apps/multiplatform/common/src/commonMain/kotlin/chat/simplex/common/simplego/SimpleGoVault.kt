@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import chat.simplex.common.model.ChatInfo
 import chat.simplex.common.model.ChatItem
+import chat.simplex.common.simplego.settings.SgSettingSave
 import kotlinx.coroutines.*
 
 /**
@@ -227,14 +228,14 @@ object SimpleGoRootSwitches {
   fun setMetaClean(on: Boolean) {
     if (!enabled) return
     scope.launch {
-      if (withContext(Dispatchers.IO) { runCatching { writeMetaClean(on) }.getOrDefault(false) }) metaClean.value = on
+      if (SgSettingSave.store("remove metadata", { writeMetaClean(on) })) metaClean.value = on
     }
   }
 
   fun setContactsByName(on: Boolean) {
     if (!enabled) return
     scope.launch {
-      if (withContext(Dispatchers.IO) { runCatching { writeContactsByName(on) }.getOrDefault(false) }) contactsByName.value = on
+      if (SgSettingSave.store("contact sorting", { writeContactsByName(on) })) contactsByName.value = on
     }
   }
 }

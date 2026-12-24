@@ -1,6 +1,7 @@
 package chat.simplex.common.simplego.keyboard
 
 import androidx.compose.runtime.mutableStateOf
+import chat.simplex.common.simplego.settings.SgSettingSave
 import kotlinx.coroutines.*
 
 /**
@@ -62,7 +63,7 @@ object SgTyping {
   fun setHaptics(on: Boolean) {
     if (!enabled) return
     scope.launch {
-      if (withContext(Dispatchers.IO) { runCatching { writeHaptics(on) }.getOrDefault(false) }) haptics.value = on
+      if (SgSettingSave.store("vibration", { writeHaptics(on) })) haptics.value = on
     }
   }
 

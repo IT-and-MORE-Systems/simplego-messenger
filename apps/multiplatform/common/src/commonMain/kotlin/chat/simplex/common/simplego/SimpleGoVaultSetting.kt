@@ -1,6 +1,7 @@
 package chat.simplex.common.simplego
 
 import androidx.compose.runtime.mutableStateOf
+import chat.simplex.common.simplego.settings.SgSettingSave
 import kotlinx.coroutines.*
 
 /**
@@ -38,8 +39,7 @@ object SimpleGoVaultSetting {
   fun set(value: Boolean) {
     if (!enabled) return
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { write(value) }.getOrDefault(false) }
-      if (stored) on.value = value
+      if (SgSettingSave.store("copy to the vault", { write(value) })) on.value = value
     }
   }
 }

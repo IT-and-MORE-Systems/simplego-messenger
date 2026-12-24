@@ -11,6 +11,7 @@ import chat.simplex.app.TAG
 import chat.simplex.app.setup.CodeStrength
 import chat.simplex.app.setup.SetupCode
 import chat.simplex.common.model.SimpleGoCodeChange
+import chat.simplex.common.simplego.settings.SgSettingSave
 import com.android.calculator2.FormulaHook
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
@@ -232,6 +233,7 @@ object CodeChange {
         callback?.consume()
         android.util.Log.e(TAG, "CodeChange: the new code could not be stored, nothing changed")
         end(success = false)
+        SgSettingSave.refused("calculator code")
       }
     }
   }

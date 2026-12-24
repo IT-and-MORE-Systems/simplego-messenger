@@ -2,6 +2,7 @@ package chat.simplex.common.model
 
 import androidx.compose.runtime.mutableStateOf
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.settings.SgSettingSave
 import kotlinx.coroutines.*
 
 /**
@@ -198,11 +199,7 @@ object SimpleGoConnectionStatus {
   fun setBarSetting(on: Boolean) {
     if (!enabled) return
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { writeBarSetting(on) }.getOrDefault(false) }
-      if (!stored) {
-        Log.e(TAG, "SimpleGoConnectionStatus: the setting could not be stored")
-        return@launch
-      }
+      if (!SgSettingSave.store("connection status", { writeBarSetting(on) })) return@launch
       collector.barSetting = on
       barSetting.value = on
       publish()

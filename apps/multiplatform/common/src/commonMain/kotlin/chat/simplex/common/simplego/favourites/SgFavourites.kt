@@ -12,6 +12,7 @@ import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.home.SgPlace
 import chat.simplex.common.simplego.home.SgSection
+import chat.simplex.common.simplego.settings.SgSettingSave
 import dev.icerock.moko.resources.StringResource
 import kotlinx.coroutines.*
 
@@ -415,11 +416,8 @@ object SgFavourites {
     if (!enabled) return
     scope.launch {
       val stored = withContext(writer) { runCatching { write(next) }.getOrDefault(false) }
-      if (!stored && root.value == next) {
-        // The bar shows what is in force
-        Log.e(TAG, "SgFavourites: the change could not be stored")
-        root.value = before
-      }
+      // The bar shows what is in force
+      if (!stored) SgSettingSave.refused("favourites") { if (root.value == next) root.value = before }
     }
   }
 

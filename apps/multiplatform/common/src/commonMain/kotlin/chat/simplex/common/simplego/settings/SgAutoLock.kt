@@ -1,8 +1,6 @@
 package chat.simplex.common.simplego.settings
 
 import androidx.compose.runtime.mutableStateOf
-import chat.simplex.common.platform.Log
-import chat.simplex.common.platform.TAG
 import kotlinx.coroutines.*
 
 /**
@@ -55,11 +53,7 @@ object SgAutoLock {
     if (before == value) return
     deactivated.value = value
     scope.launch {
-      val stored = withContext(Dispatchers.IO) { runCatching { write(value) }.getOrDefault(false) }
-      if (!stored && deactivated.value == value) {
-        Log.e(TAG, "SgAutoLock: the choice could not be stored")
-        deactivated.value = before
-      }
+      SgSettingSave.store("automatic lock", { write(value) }) { if (deactivated.value == value) deactivated.value = before }
     }
   }
 

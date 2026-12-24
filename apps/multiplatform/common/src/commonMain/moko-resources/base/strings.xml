@@ -3457,6 +3457,7 @@
   <string name="sx_dock_a11y_off">off</string>
   <string name="sx_dock_a11y_help_close">Close the help</string>
   <string name="sx_dock_a11y_page">Page %1$d of %2$d</string>
+  <string name="sx_setting_not_saved">Setting not saved</string>
   <string name="sx_settings_go">GO</string>
   <string name="sx_settings_go_subtitle">Double tap, connection status</string>
   <string name="sx_settings_go_double_tap">Double tap</string>

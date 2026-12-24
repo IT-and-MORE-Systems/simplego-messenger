@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import chat.simplex.common.model.SimpleGoConnStep
 import chat.simplex.common.model.SimpleGoConnStepKind
+import chat.simplex.common.model.SimpleGoConnCollector
 import chat.simplex.common.model.SimpleGoConnectionStatus
+import chat.simplex.common.simplego.settings.SgSettingSave
 import chat.simplex.common.ui.theme.SimpleGo
 import chat.simplex.common.ui.theme.simpleGoTextStyle
 import chat.simplex.res.*
@@ -113,6 +115,57 @@ fun SimpleGoConnectionBar(
       contentAlignment = Alignment.Center
     ) {
       Crossfade(display, animationSpec = tween(180), label = "barStep") { s -> BarLine(s) }
+    }
+  }
+}
+
+/** How long "Setting not saved" stays, as a problem that ends something does. */
+private const val NOT_SAVED_MS = SimpleGoConnCollector.PROBLEM_MS
+
+/**
+ * B36: "Setting not saved" in the bar over the Dock ([SgSettingSave.failed]), in the look of the connection
+ * status bar. Unlike it, it shows over the boards and whatever "Connection status" says: the settings are one
+ * of the boards, and the setting of the bar says nothing about a failure.
+ */
+@Composable
+fun SimpleGoNotSavedBar(modifier: Modifier = Modifier) {
+  val failure = SgSettingSave.failed.value
+  val shown = remember { Animatable(0f) }
+  LaunchedEffect(failure) {
+    if (failure == null) {
+      shown.animateTo(0f, tween(260, easing = SlideEasing))
+      return@LaunchedEffect
+    }
+    shown.animateTo(1f, tween(260, easing = SlideEasing))
+    delay(NOT_SAVED_MS)
+    shown.animateTo(0f, tween(260, easing = SlideEasing))
+    SgSettingSave.forget()
+  }
+  if (failure == null && shown.value <= 0f) return
+  Box(modifier.fillMaxWidth().height(BAR_HEIGHT).clipToBounds()) {
+    Box(
+      Modifier
+        .fillMaxSize()
+        .graphicsLayer { translationY = (1f - shown.value) * BAR_HEIGHT.toPx() }
+        .background(Color.Black)
+        .drawBehind { drawRect(SimpleGo.Hairline, size = Size(size.width, 1.dp.toPx())) }
+        .semantics { liveRegion = LiveRegionMode.Polite },
+      contentAlignment = Alignment.Center
+    ) {
+      Row(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+      ) {
+        Box(Modifier.size(7.dp).background(SimpleGo.Amber, CircleShape))
+        Text(
+          stringResource(MR.strings.sx_setting_not_saved),
+          Modifier.weight(1f, fill = false),
+          style = simpleGoTextStyle(14f, SimpleGo.AmberText, FontWeight.Medium, align = TextAlign.Center),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+      }
     }
   }
 }
