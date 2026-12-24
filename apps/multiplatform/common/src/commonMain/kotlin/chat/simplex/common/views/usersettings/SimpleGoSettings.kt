@@ -43,6 +43,7 @@ import chat.simplex.common.simplego.SimpleGoFeatures
 import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.simplego.keyboard.SgTyping
+import chat.simplex.common.simplego.motion.SgSlide
 import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.QuickFunctions
@@ -132,9 +133,6 @@ private val CheckButtonBorder = Color(0xFF3A321C)
 private val PlateTop = Color(0xFFE2C25A)
 private val PlateBottom = Color(0xFFBE9A2C)
 
-/** The Apple push of the design: 560 ms, cubic-bezier(.32, .72, 0, 1). */
-private val PushEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-
 private fun <T> knobSpring(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiffness = 600f)
 
 /**
@@ -186,8 +184,9 @@ private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPa
   val covered = inStack && stack.last() != page
   val enter = remember { Animatable(if (inStack) 1f else 0f) }
   val cover = remember { Animatable(if (covered) 1f else 0f) }
-  LaunchedEffect(inStack) { enter.animateTo(if (inStack) 1f else 0f, tween(560, easing = PushEasing)) }
-  LaunchedEffect(covered) { cover.animateTo(if (covered) 1f else 0f, tween(if (covered) 380 else 560, easing = if (covered) CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f) else PushEasing)) }
+  // Release 5: a page comes in 760 ms and goes in 680, the one that gives way with it, on the common curve
+  LaunchedEffect(inStack) { enter.animateTo(if (inStack) 1f else 0f, tween(if (inStack) SgSlide.PAGE_IN_MS else SgSlide.PAGE_OUT_MS, easing = SgSlide.Curve)) }
+  LaunchedEffect(covered) { cover.animateTo(if (covered) 1f else 0f, tween(if (covered) SgSlide.PAGE_IN_MS else SgSlide.PAGE_OUT_MS, easing = SgSlide.Curve)) }
   if (enter.value <= 0f && !inStack) return
   val density = LocalDensity.current
   Box(

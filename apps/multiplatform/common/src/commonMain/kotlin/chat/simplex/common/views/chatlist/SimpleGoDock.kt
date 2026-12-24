@@ -372,6 +372,10 @@ fun BoxScope.SimpleGoDock(boardOpen: Boolean, showChevrons: Boolean, bottomInset
             axis = GoAxis.NONE
             if (opening.floatValue != 0f) {
               closing = scope.launch {
+                if (sgNoMotion()) {
+                  opening.floatValue = 0f
+                  return@launch
+                }
                 val spring = GoOpeningSpring(opening.floatValue)
                 var last = withFrameNanos { it }
                 while (true) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
+import chat.simplex.common.simplego.motion.SgSlide
 import LocalCardScreen
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.StatusBarBackground
@@ -281,22 +282,25 @@ class ModalManager(private val placement: ModalPlacement? = null) {
     fun fromStartToEndTransition() =
       slideInHorizontally(
         initialOffsetX = { fullWidth -> -fullWidth },
-        animationSpec = animationSpec()
+        animationSpec = animationSpec(back = true)
       ) with slideOutHorizontally(
         targetOffsetX = { fullWidth -> fullWidth },
-        animationSpec = animationSpec()
+        animationSpec = animationSpec(back = true)
       )
 
     @OptIn(ExperimentalAnimationApi::class)
     fun fromEndToStartTransition() =
       slideInHorizontally(
         initialOffsetX = { fullWidth -> fullWidth },
-        animationSpec = animationSpec()
+        animationSpec = animationSpec(back = false)
       ) with slideOutHorizontally(
         targetOffsetX = { fullWidth -> -fullWidth },
-        animationSpec = animationSpec()
+        animationSpec = animationSpec(back = false)
       )
 
-    private fun <T> animationSpec() = tween<T>(durationMillis = 250, easing = FastOutSlowInEasing)
+    // SimpleGo release 5: on Android a page comes in 760 ms and goes back in 680, on the common curve
+    private fun <T> animationSpec(back: Boolean) =
+      if (appPlatform.isAndroid) tween<T>(durationMillis = if (back) SgSlide.PAGE_OUT_MS else SgSlide.PAGE_IN_MS, easing = SgSlide.Curve)
+      else tween<T>(durationMillis = 250, easing = FastOutSlowInEasing)
   }
 }

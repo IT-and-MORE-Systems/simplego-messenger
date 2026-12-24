@@ -3,6 +3,8 @@ package chat.simplex.common
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import chat.simplex.common.simplego.motion.SgSlide
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -287,17 +289,28 @@ fun AndroidScreen(userPickerState: MutableStateFlow<AnimatedViewState>) {
     val cutout = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val direction = LocalLayoutDirection.current
     val hasCutout = cutout.calculateStartPadding(direction) + cutout.calculateEndPadding(direction) > 0.dp
+    // SimpleGo release 5: the conversation comes from the right while list and bar give way to the left by 30 %
+    // and darken; back exactly backwards. While it moves neither takes a touch or is read
+    val moving by remember { derivedStateOf { offset.isRunning } }
+    // minOf: on a rotation maxWidth changes in two steps, big first; offset is remembered, so the smaller one counts
+    val shown = { minOf(offset.value / maxWidth.value, 1f) }
     Box(
       Modifier
         // clipping only for devices with cutout currently visible on sides. It prevents showing chat list with open chat view
         // In order cases it's not needed to use clip
         .then(if (hasCutout) Modifier.clip(RectangleShape) else Modifier)
         .graphicsLayer {
-          // minOf thing is needed for devices with holes in screen while the user on ChatView rotates his phone from portrait to landscape
-          // because in this case (at least in emulator) maxWidth changes in two steps: big first, smaller on next frame.
-          // But offset is remembered already, so this is a better way than dropping a value of offset
-          translationX = -minOf(offset.value.dp, maxWidth).toPx()
+          val p = shown()
+          translationX = -SgSlide.CONVERSATION_SHIFT * p * maxWidth.toPx()
+          // Fully covered by the conversation, the list is not drawn
+          alpha = if (p >= 1f) 0f else 1f
         }
+        .drawWithContent {
+          drawContent()
+          val p = shown()
+          if (p > 0f) drawRect(Color.Black, alpha = (1f - SgSlide.CONVERSATION_BRIGHTNESS) * p)
+        }
+        .sgMoving(moving)
     ) {
       StartPartOfScreen(userPickerState)
     }
@@ -310,7 +323,7 @@ fun AndroidScreen(userPickerState: MutableStateFlow<AnimatedViewState>) {
       scope.launch {
         offset.animateTo(
           if (chatId == null) 0f else maxWidth.value,
-          chatListAnimationSpec()
+          tween(if (chatId == null) SgSlide.PAGE_OUT_MS else SgSlide.PAGE_IN_MS, easing = SgSlide.Curve)
         )
       }.join()
     }
@@ -326,7 +339,8 @@ fun AndroidScreen(userPickerState: MutableStateFlow<AnimatedViewState>) {
     }
     Box(Modifier
       .then(if (hasCutout) Modifier.clip(RectangleShape) else Modifier)
-      .graphicsLayer { translationX = maxWidth.toPx() - minOf(offset.value.dp, maxWidth).toPx() }
+      .graphicsLayer { translationX = (1f - shown()) * maxWidth.toPx() }
+      .sgMoving(moving)
     ) Box2@{
       currentChatId.value?.let {
         ChatView(chatsCtx = chatModel.chatsContext, currentChatId, onComposed = onComposed)

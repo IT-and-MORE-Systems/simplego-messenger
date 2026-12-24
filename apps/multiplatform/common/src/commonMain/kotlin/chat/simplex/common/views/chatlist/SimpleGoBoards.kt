@@ -43,6 +43,7 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.home.SgSection
+import chat.simplex.common.simplego.motion.SgSlide
 import chat.simplex.common.simplego.text.SgFitText
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.helpers.*
@@ -261,19 +262,21 @@ private fun WideMenuTile(modifier: Modifier, icon: SimpleGoIcon, label: String, 
 // The circle reveal
 
 /**
- * A board that opens as a circle from the GO button: from its centre
- * (620 ms, cubic-bezier(.65, 0, .15, 1)), and closes back into it (420 ms,
- * cubic-bezier(.4, 0, .6, 1)). Its content exists only while it is visible, so that the camera
- * and the timers stop when it is closed.
+ * A board that opens as a circle from the GO button: from its centre in 760 ms, and closes back into it in 680,
+ * on the common curve (release 5). Its content exists only while it is visible, so that the camera
+ * and the timers stop when it is closed. It is composed before the circle starts to grow.
  */
 @Composable
 fun BoxScope.SimpleGoRevealBoard(open: Boolean, bottomInset: Dp, content: @Composable (shown: Boolean) -> Unit) {
   val p = remember { Animatable(0f) }
   LaunchedEffect(open) {
-    if (open) p.animateTo(1f, tween(620, easing = CubicBezierEasing(0.65f, 0f, 0.15f, 1f)))
-    else p.animateTo(0f, tween(420, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)))
+    if (open) {
+      withFrameNanos { }
+      p.animateTo(1f, tween(SgSlide.PAGE_IN_MS, easing = SgSlide.Curve))
+    } else p.animateTo(0f, tween(SgSlide.PAGE_OUT_MS, easing = SgSlide.Curve))
   }
-  if (p.value <= 0f && !open) return
+  val gone by remember { derivedStateOf { p.value <= 0f } }
+  if (gone && !open) return
   val density = LocalDensity.current
   val u = simpleGoDockUnit()
   Box(
@@ -307,7 +310,7 @@ fun SimpleGoSearchBoard(shown: Boolean, bottomInset: Dp) {
   val focus = remember { FocusRequester() }
   LaunchedEffect(shown) {
     if (shown) {
-      delay(620)
+      delay(SgSlide.PAGE_IN_MS.toLong())
       try { focus.requestFocus() } catch (e: Exception) { /* not attached yet */ }
     }
   }

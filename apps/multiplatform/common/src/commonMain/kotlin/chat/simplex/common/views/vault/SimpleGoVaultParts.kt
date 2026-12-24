@@ -73,9 +73,6 @@ internal object VaultColors {
   val Scrim = Color(0xB3000000)
 }
 
-/** The Apple push of the design: 560 ms, cubic-bezier(.32, .72, 0, 1). */
-internal val VaultPushEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-
 // Icons of the Vault (line icons of the design files, arc flags written apart)
 
 internal object VaultIcons {

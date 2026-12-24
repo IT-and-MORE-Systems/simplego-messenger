@@ -1,10 +1,6 @@
 package chat.simplex.common.views.chatlist
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -14,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -33,67 +30,47 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.simplex.common.simplego.home.SgSection
+import chat.simplex.common.simplego.motion.SgSlide
 import chat.simplex.common.simplego.text.*
 import chat.simplex.common.ui.theme.*
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Section 6 of template release 1: times in ms, sizes in u. */
-internal const val OPEN_MS = 560
-private const val CLOSE_MS = 420
+/** Sizes in u. */
 private const val PER_PAGE = 8
 
 /**
- * Panels that slide sideways by the order of the sections: the old one leaves to one side, the new one comes in
- * from the other. Used by the main views and by the level-2 pages.
+ * The one frame of every level-2 page: it comes down from under the section row and covers the list down to the
+ * Dock; closed it goes up again ([SgPageState]). [wait] is how long it waits for the bar before it comes; the delays
+ * of its contents start after it. [content] gets the section and whether the page came with the frame (then it plays
+ * its entrance) or from the side.
  */
 @Composable
-fun SimpleGoPanels(section: SgSection, modifier: Modifier = Modifier, content: @Composable (SgSection) -> Unit) {
-  AnimatedContent(
-    section,
-    modifier.clipToBounds(),
-    transitionSpec = {
-      val d = targetState.directionFrom(initialState)
-      val spec = tween<androidx.compose.ui.unit.IntOffset>(OPEN_MS, easing = SimpleGoPageEasing)
-      slideInHorizontally(spec) { d * it } togetherWith slideOutHorizontally(spec) { -d * it }
-    },
-    label = "panels"
-  ) { content(it) }
-}
-
-/**
- * The one frame of every level-2 page: it slides down from under the section row and covers the list down to the
- * Dock; closed it slides up again. [content] gets the section and whether the page came with the frame (then it
- * plays its entrance) or from the side.
- */
-@Composable
-fun SimpleGoLevel2(page: SgSection?, modifier: Modifier, u: Dp, content: @Composable (SgSection, Boolean) -> Unit) {
-  // Coming back from a board the page is simply there: it slides down only when it is opened
-  val slide = remember { Animatable(if (page != null) 1f else 0f) }
+internal fun SimpleGoLevel2(page: SgSection?, state: SgPageState, wait: Int, modifier: Modifier, u: Dp, content: @Composable (SgSection, Boolean) -> Unit) {
+  // Coming back from a board the page is simply there: it comes down only when it is opened
   val last = remember { mutableStateOf(page) }
   if (page != null) last.value = page
-  LaunchedEffect(page != null) {
-    if (page != null) slide.animateTo(1f, tween(OPEN_MS, easing = SimpleGoPageEasing))
-    else {
-      slide.animateTo(0f, tween(CLOSE_MS, easing = SimpleGoPageEasing))
-      last.value = null
-    }
-  }
-  val shown = last.value ?: return
+  val gone by remember { derivedStateOf { state.page.value <= 0f } }
+  val shown = if (page == null && gone) null else last.value
+  if (shown == null) return
+  val resting by remember { derivedStateOf { state.page.value >= 1f } }
   Box(modifier.clipToBounds()) {
     // The first page of an open frame is the one that came down with it
-    val first = remember { mutableStateOf(slide.value < 1f) }
+    val first = remember { mutableStateOf(Snapshot.withoutReadObservation { state.page.value < 1f }) }
     Box(
       Modifier
         .fillMaxSize()
-        .graphicsLayer { translationY = -(1f - slide.value) * (size.height + 26f * u.toPx()) }
+        .graphicsLayer { translationY = -(1f - state.page.value) * (size.height + 26f * u.toPx()) }
         .drawBehind { drawRect(Brush.verticalGradient(0f to SimpleGo.Sheet, 1f to SimpleGo.Background, endY = 164f * u.toPx())) }
         // The page takes every touch: nothing below it reacts
         .pointerInput(Unit) { detectTapGestures { } }
+        // On its way it is not read and takes no touch
+        .sgMoving(!resting)
     ) {
-      SimpleGoPanels(shown, Modifier.fillMaxSize()) { s ->
-        val entrance = remember { first.value.also { first.value = false } }
-        content(s, entrance)
+      CompositionLocalProvider(LocalSgPageWait provides wait) {
+        SgSidePanels(shown, Modifier.fillMaxSize()) { s ->
+          val entrance = remember { first.value.also { first.value = false } }
+          content(s, entrance)
+        }
       }
     }
   }
@@ -118,7 +95,7 @@ fun SgSummaryRow(cells: List<SgSummary>, entrance: Boolean, u: Dp) {
         Modifier
           .weight(1f)
           .fillMaxHeight()
-          .sgEntrance(entrance, delayMs = if (i == 1) 120 else 180, ms = 480, from = -10f, u)
+          .sgEntrance(entrance, delayMs = 80 + if (i == 1) 0 else SgSlide.CONTENT_ROW_MS, from = -10f, u)
           .semantics(mergeDescendants = true) { },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -142,22 +119,26 @@ fun SgSummaryRow(cells: List<SgSummary>, entrance: Boolean, u: Dp) {
 internal fun countText(value: Int, decimals: Int): String =
   if (decimals <= 0) "$value" else "${value / 10}.${value % 10}"
 
-/** Counts from 0 to [to]: 700 ms after 200 with the entrance, 600 after 120 when the page came from the side. */
+/** Counts from 0 to [to]: 900 ms after the page has started to come, 600 after 120 when the page came from the side. */
 @Composable
 private fun countUp(to: Int, entrance: Boolean): Int {
+  val wait = LocalSgPageWait.current
   val k = remember { Animatable(0f) }
   LaunchedEffect(Unit) {
-    delay(if (entrance) 200 else 120)
-    k.animateTo(1f, tween(if (entrance) 700 else 600, easing = { t -> 1f - (1f - t) * (1f - t) * (1f - t) }))
+    k.animateTo(1f, tween(if (entrance) 900 else 600, delayMillis = if (entrance) wait + 140 else 120, easing = { t -> 1f - (1f - t) * (1f - t) * (1f - t) }))
   }
   return (to * k.value).roundToInt()
 }
 
-/** Comes in from [from] u above or below, once, if the page plays its entrance. */
+/**
+ * Comes in from [from] u above or below, once, if the page plays its entrance: [delayMs] after the page has started
+ * to come, in 680 ms on the common curve ([ms] for what only fades).
+ */
 @Composable
-private fun Modifier.sgEntrance(entrance: Boolean, delayMs: Int, ms: Int, from: Float, u: Dp): Modifier {
+internal fun Modifier.sgEntrance(entrance: Boolean, delayMs: Int, from: Float, u: Dp, ms: Int = SgSlide.CONTENT_MS): Modifier {
+  val wait = LocalSgPageWait.current
   val p = remember { Animatable(if (entrance) 0f else 1f) }
-  LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, tween(ms, delayMs, SimpleGoPageEasing)) }
+  LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, tween(ms, wait + delayMs, SgSlide.Curve)) }
   return graphicsLayer {
     translationY = (1f - p.value) * from * u.toPx()
     alpha = p.value
@@ -199,7 +180,7 @@ fun ColumnScope.SgCellGrid(cells: List<SgCell>, entrance: Boolean, u: Dp) {
       SgCellPage(pages.getOrNull(i).orEmpty(), entrance && i == 0, u)
     }
     if (pages.size > 1) {
-      Row(Modifier.fillMaxWidth().height(u * 24f), horizontalArrangement = Arrangement.spacedBy(u * 8f, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().height(u * 24f).sgEntrance(entrance, delayMs = 520, from = 0f, u, ms = 560), horizontalArrangement = Arrangement.spacedBy(u * 8f, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         pages.indices.forEach { i ->
           val on = pager.currentPage == i
           val w by animateDpAsState(u * (if (on) 24f else 8f), tween(300, easing = SimpleGoPageEasing), label = "dot")
@@ -236,15 +217,16 @@ private fun SgCellPage(cells: List<SgCell>, entrance: Boolean, u: Dp) {
 
 @Composable
 private fun SgCellView(cell: SgCell, row: Int, entrance: Boolean, u: Dp) {
+  val wait = LocalSgPageWait.current
   val flash = remember { Animatable(if (entrance && !cell.off) 0f else 1f) }
-  LaunchedEffect(Unit) { if (flash.value < 1f) flash.animateTo(1f, tween(760, 340 + row * 60, LinearOutSlowInEasing)) }
+  LaunchedEffect(Unit) { if (flash.value < 1f) flash.animateTo(1f, tween(900, wait + 320 + row * SgSlide.CONTENT_ROW_MS, LinearOutSlowInEasing)) }
   val off by animateFloatAsState(if (cell.off) 1f else 0f, tween(250), label = "off")
   val step = SgText.step.value
   Row(
     Modifier
       .fillMaxSize()
       .then(cell.modifier)
-      .sgEntrance(entrance, delayMs = 220 + row * 60, ms = 480, from = 14f, u)
+      .sgEntrance(entrance, delayMs = 130 + row * SgSlide.CONTENT_ROW_MS, from = 14f, u)
       .padding(start = u * 16f, end = u * 14f),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(u * 10f)
@@ -325,7 +307,7 @@ fun SgActionsRow(actions: List<SgAction>, entrance: Boolean, u: Dp) {
           .weight(1f)
           .fillMaxHeight()
           .sgTap(a.label, onTap = a.run)
-          .sgEntrance(entrance, delayMs = if (a.primary) 600 else 660, ms = 420, from = 10f, u),
+          .sgEntrance(entrance, delayMs = 560 + if (a.primary) 0 else SgSlide.CONTENT_ROW_MS, from = 10f, u),
         horizontalArrangement = Arrangement.spacedBy(u * 8f, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
       ) {

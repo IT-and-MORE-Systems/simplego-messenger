@@ -61,6 +61,7 @@ import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.home.SgPlace
 import chat.simplex.common.simplego.home.SgSection
 import chat.simplex.common.simplego.home.SgSectionPull
+import chat.simplex.common.simplego.motion.SgLayer
 import chat.simplex.common.simplego.text.*
 import chat.simplex.common.simplego.ui.SgMenuLayer
 import chat.simplex.common.simplego.ui.SgMenus
@@ -213,29 +214,29 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
 
   LaunchedEffect(board.value, menuOpen.value) { if (board.value != GoBoard.NONE || menuOpen.value) SgFold.drop() }
 
-  BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
-    val height = maxHeight
-    val sec = board.value == GoBoard.SECURITY
-    val settings = board.value == GoBoard.SETTINGS
-    val listY by animateDpAsState(if (menuOpen.value || sec || settings) -height else 0.dp, SimpleGo.stage(), label = "listY")
-    val menuY by animateDpAsState(
-      when {
-        (sec || settings) && menuOpen.value -> -height
-        menuOpen.value -> 0.dp
-        else -> height
-      },
-      SimpleGo.stage(), label = "menuY"
-    )
-    val secY by animateDpAsState(if (sec) 0.dp else height, SimpleGo.stage(), label = "secY")
-    val settingsY by animateDpAsState(if (settings) 0.dp else height, SimpleGo.stage(), label = "settingsY")
-    val density = LocalDensity.current
+  // Release 5: the content, GO's menu and the boards are one strip. A board that opens as a circle lies over it.
+  val layer = when (board.value) {
+    GoBoard.SECURITY -> SgLayer.SECURITY
+    GoBoard.SETTINGS -> SgLayer.SETTINGS
+    else -> if (menuOpen.value) SgLayer.MENU else SgLayer.CONTENT
+  }
+  val lift = rememberSgLift(layer)
+  val liftResting by remember { derivedStateOf { lift.resting } }
+  // A filter of upstream is not shown here: it is taken back whenever the content comes back
+  LaunchedEffect(layer) { if (layer == SgLayer.CONTENT) chatModel.activeChatTagFilter.value = null }
 
-    // The chat list, and the pages of the Vault above its tab (B30)
-    Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { listY.roundToPx() }) }) {
-      if (listY > -height) {
+  BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
+    // What lies above the Dock: content and board move by it, and the edge between them is one
+    val away = maxHeight - (SIMPLEGO_DOCK_HEIGHT + bottomInset)
+    fun Modifier.onStrip(layer: SgLayer) = sgOnStrip(lift, layer, away).sgMoving(!liftResting)
+
+    // What moves on the strip passes below the status bar
+    Box(Modifier.fillMaxSize().sgBelowStatusBarWhile { !lift.resting }) {
+      // The chat list, and the pages of the Vault above its tab (B30). It stays composed under a board.
+      Box(Modifier.fillMaxSize().onStrip(SgLayer.CONTENT).graphicsLayer { alpha = if (lift.index(SgLayer.CONTENT) < 0) 0f else 1f }.simpleGoCovered(lift.target != SgLayer.CONTENT)) {
         val listCovered = SimpleGoCovered.chatList(conversationOpen, board.value, VaultNav.open.isNotEmpty())
         Box(Modifier.fillMaxSize().simpleGoCovered(listCovered || SgMenus.open.value != null || SgWarnings.open.value != null)) {
-          SimpleGoHomeScreen(listState, bottomInset, row, bar = { bar.value }, notice = { toast.show(it, check = false) }) { page ->
+          SimpleGoHomeScreen(listState, bottomInset, row, bar = { bar.value }, notice = { toast.show(it, check = false) }, covered = conversationOpen || board.value != GoBoard.NONE || menuOpen.value) { page ->
             // Only this page: Back closes the settings and leads to where it was opened
             SimpleGoSettingsNav.reset(page)
             board.value = GoBoard.SETTINGS
@@ -243,25 +244,23 @@ fun SimpleGoChatListScreen(listState: LazyListState) {
         }
         VaultPagesAboveBar(bottomInset, { bar.value }, enabled = !conversationOpen && board.value == GoBoard.NONE && !menuOpen.value)
       }
-    }
-    // The menu board
-    Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { menuY.roundToPx() }) }) {
-      if (menuY < height && menuY > -height) {
+      // The menu board
+      if (lift.index(SgLayer.MENU) >= 0) Box(Modifier.fillMaxSize().onStrip(SgLayer.MENU).simpleGoCovered(lift.target != SgLayer.MENU)) {
         SimpleGoMenuBoard(
-          shown = menuOpen.value && !sec,
+          shown = true,
           bottomInset = bottomInset,
           openBoard = { board.value = it },
           close = { menuOpen.value = false }
         )
       }
-    }
-    // The security centre (B14)
-    Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { secY.roundToPx() }) }) {
-      if (secY < height) SimpleGoSecurityBoard(shown = sec, bottomInset = bottomInset)
-    }
-    // The SimpleGo settings
-    Box(Modifier.fillMaxSize().offset { IntOffset(0, with(density) { settingsY.roundToPx() }) }) {
-      if (settingsY < height) SimpleGoSettingsBoard(shown = settings, bottomInset = bottomInset) { board.value = GoBoard.NONE }
+      // The security centre (B14)
+      if (lift.index(SgLayer.SECURITY) >= 0) Box(Modifier.fillMaxSize().onStrip(SgLayer.SECURITY).simpleGoCovered(lift.target != SgLayer.SECURITY)) {
+        SimpleGoSecurityBoard(shown = true, bottomInset = bottomInset)
+      }
+      // The SimpleGo settings
+      if (lift.index(SgLayer.SETTINGS) >= 0) Box(Modifier.fillMaxSize().onStrip(SgLayer.SETTINGS).simpleGoCovered(lift.target != SgLayer.SETTINGS)) {
+        SimpleGoSettingsBoard(shown = true, bottomInset = bottomInset) { board.value = GoBoard.NONE }
+      }
     }
     // Search, scanner and one-time link open as a circle from the button
     SimpleGoRevealBoard(board.value == GoBoard.SEARCH, bottomInset) {
@@ -374,10 +373,11 @@ fun SimpleGoHeader(title: String, titleSize: Float = 22f) {
 /**
  * The main screen of template release 1: the header bar with the section row, below it the list of the main view
  * that is on, and above that list the level-2 page. While the row is out the list darkens; the Dock does not.
- * [bar] is how far the connection status bar is out: the lists and the pages end above it.
+ * [bar] is how far the connection status bar is out: the lists and the pages end above it. [covered]: a board, the
+ * menu or a conversation lies over it, and a change of the main view or the page is then simply there.
  */
 @Composable
-private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: SectionRowState, bar: () -> Float, notice: (String) -> Unit, openSettings: (SimpleGoSettingsPage) -> Unit) {
+private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: SectionRowState, bar: () -> Float, notice: (String) -> Unit, covered: Boolean, openSettings: (SimpleGoSettingsPage) -> Unit) {
   // Every main view has its own filter ([SgHome.sectionOf]); a filter of upstream is not shown here
   LaunchedEffect(Unit) { chatModel.activeChatTagFilter.value = null }
   val u = simpleGoDockUnit()
@@ -402,6 +402,20 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
   val header = top + u * HeaderValues.HEIGHT
   val dock = SIMPLEGO_DOCK_HEIGHT + bottomInset
   val groupsState = rememberLazyListState()
+  val otherState = rememberLazyListState()
+  fun stateOf(s: SgSection) = when (s) {
+    SgSection.MESSAGES -> listState
+    SgSection.GROUPS -> groupsState
+    else -> otherState
+  }
+  // Release 5: the main views go into the favourites bar and come out of it
+  val views = rememberSgMainViews(place, covered) { stateOf(it).requestScrollToItem(0) }
+  val swap = views.swap
+  val into = views.into
+  // Release 5: the bar goes into the left edge before a level-2 page comes, and comes back after it went
+  val (pages, plan) = rememberSgPages(place, row, covered)
+  val barAway by remember { derivedStateOf { pages.bar.value > 0f } }
+  val dimmed by remember { derivedStateOf { row.at > 0f } }
   // An App that is off has nothing to open but its settings
   fun openApp(app: SgApp) = if (app.section != null && SgApps.isOn(app.id)) tap(app.section) else appSettings(app)
   fun openFavourite(t: FavTarget) {
@@ -428,18 +442,19 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
   }
   val favouritesBar = SgFavourites.barOn()
   Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoEndsAboveBar(bar).simpleGoCovered(place.page != null)) {
-      SimpleGoPanels(place.main, Modifier.fillMaxSize()) { main ->
-        // The panel that slides out never shares its scroll state with the one that comes in
-        SimpleGoMainView(main, if (main == SgSection.MESSAGES) listState else if (main == SgSection.GROUPS) groupsState else rememberLazyListState(), favouritesBar)
+    Box(Modifier.fillMaxSize().padding(top = header, bottom = dock).simpleGoEndsAboveBar(bar).simpleGoCovered(place.page != null || barAway)) {
+      // What goes down, as the actions of the Groups do, goes down behind the Dock's upper line
+      Box(Modifier.fillMaxSize().clipToBounds()) {
+        // The view that goes and the one that comes never share their state
+        key(swap.shown) { SimpleGoMainView(swap.shown, stateOf(swap.shown), favouritesBar, { into.value }, moving = views.moving) }
       }
       if (favouritesBar) {
         // The same function every time: the bar is not composed again with every frame of the section row
         val openNow by rememberUpdatedState(::openFavourite)
-        SimpleGoHomeFavourites(place, u, remember { { t: FavTarget -> SgFold.close(); openNow(t) } })
+        SimpleGoHomeFavourites(place, swap.shown, u, { into.value }, { pages.bar.value }, barAway, remember { { t: FavTarget -> SgFold.close(); openNow(t) } })
       }
     }
-    if (row.at > 0f) {
+    if (dimmed) {
       Box(
         Modifier
           .fillMaxSize()
@@ -449,9 +464,9 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
           .pointerInput(Unit) { detectTapGestures { row.close(scope) } }
       )
     }
-    SimpleGoLevel2(place.page, Modifier.fillMaxSize().padding(top = header + u * HeaderValues.ROW, bottom = dock).simpleGoEndsAboveBar(bar), u) { page, entrance ->
+    SimpleGoLevel2(place.page, pages, plan.page.delayMs, Modifier.fillMaxSize().padding(top = header + u * HeaderValues.ROW, bottom = dock).simpleGoEndsAboveBar(bar), u) { page, entrance ->
       when (page) {
-        SgSection.VAULT -> SimpleGoVaultHome(below = 0.dp)
+        SgSection.VAULT -> SimpleGoVaultHome(below = 0.dp, entrance = entrance)
         SgSection.APPS -> SimpleGoAppsPage(
           entrance, u,
           open = ::openApp,
@@ -476,7 +491,9 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
           SgHome.closePage()
           row.close(scope)
         } else row.springTo(scope, SgSectionPull.toggled(row.at))
-      }
+      },
+      title = swap.shown,
+      titleAlpha = { views.titleAlpha.value }
     )
   }
 }
@@ -512,19 +529,28 @@ fun SimpleGoSegmented(options: List<String>, selected: Int?, description: String
   }
 }
 
-/** One main view: its list, and under the groups the action that creates one, there without any group too. */
+/**
+ * One main view: its list, and under the groups the action that creates one, there without any group too. [into] is
+ * how far it is gone into the favourites bar: the list goes into the bar's line, the actions row down behind the
+ * Dock's upper line, as they are both on their way while [moving].
+ */
 @Composable
-private fun SimpleGoMainView(section: SgSection, listState: LazyListState, favouritesBar: Boolean) {
+internal fun SimpleGoMainView(section: SgSection, listState: LazyListState, favouritesBar: Boolean, into: () -> Float, moving: Boolean) {
+  val u = simpleGoDockUnit()
   Column(Modifier.fillMaxSize()) {
-    SimpleGoBesideFavourites(favouritesBar, simpleGoDockUnit(), Modifier.weight(1f)) { SimpleGoMainList(section, listState, Modifier.fillMaxSize()) }
-    if (hasActions(section)) SimpleGoGroupsActions(simpleGoDockUnit(), ::showNewGroupView)
+    SimpleGoBesideFavourites(favouritesBar, u, Modifier.weight(1f)) {
+      Box(Modifier.fillMaxSize().sgIntoBar(if (favouritesBar) u else 0.dp, into).sgMoving(moving)) { SimpleGoMainList(section, listState, Modifier.fillMaxSize()) }
+    }
+    if (hasActions(section)) Box(Modifier.graphicsLayer { translationY = into() * size.height }.sgMoving(moving)) { SimpleGoGroupsActions(u, ::showNewGroupView) }
   }
 }
 
-/** The favourites bar of the current chat profile. It stands still while the main views change behind it, and ends above the actions of the Groups. */
+/**
+ * The favourites bar of the current chat profile. It stands still while the main views change behind it, and ends
+ * above the actions of the Groups, whose way it follows. For a level-2 page it goes into the left edge ([away]).
+ */
 @Composable
-private fun SimpleGoHomeFavourites(place: SgPlace, u: Dp, open: (FavTarget) -> Unit) {
-  val actions by animateDpAsState(if (hasActions(place.main)) u * ACTIONS_ROW else 0.dp, tween(OPEN_MS, easing = SimpleGoPageEasing), label = "actions")
+private fun SimpleGoHomeFavourites(place: SgPlace, shown: SgSection, u: Dp, into: () -> Float, away: () -> Float, gone: Boolean, open: (FavTarget) -> Unit) {
   val items = if (chatModel.chatRunning.value == null) emptyList() else favItems()
   fun remove(item: FavItem) {
     SgFavourites.remove(item.target)
@@ -533,7 +559,17 @@ private fun SimpleGoHomeFavourites(place: SgPlace, u: Dp, open: (FavTarget) -> U
   // Another chat profile has another bar: nothing of the one before moves into it
   key(chatModel.currentUser.value?.userId) {
     SimpleGoFavouritesBar(
-      items, SgFavourites.active(place), u, Modifier.fillMaxHeight().padding(bottom = actions),
+      items, SgFavourites.active(place), u,
+      Modifier
+        .fillMaxHeight()
+        .layout { measurable, constraints ->
+          val row = if (hasActions(shown)) (u * ACTIONS_ROW).toPx() * (1f - into()) else 0f
+          val height = (constraints.maxHeight - row).roundToInt()
+          val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+          layout(placeable.width, constraints.maxHeight) { placeable.place(0, 0) }
+        }
+        .graphicsLayer { translationX = -away() * (u * (FavBarValues.WIDTH + 4f)).toPx() }
+        .sgMoving(gone),
       added = SgFavourites.added.value,
       onAdded = { SgFavourites.added.value = null },
       open = { open(it.target) },
@@ -639,7 +675,7 @@ internal fun SimpleGoFoldList(section: SgSection, chats: List<Chat>, listState: 
   // While a contact is open the order stays: new messages and new contacts do not move it
   val rows = if (folded) chats.associateBy { it.remoteHostId to it.id }.let { byKey -> SgFold.order.value.mapNotNull(byKey::get) } else chats
   val targetAt = if (folded) rows.indexOfFirst { (it.remoteHostId to it.id) == targetKey } else -1
-  // A list at its very top stays there when a chat comes in above it, so that the new one is visible.
+  // Release 5: a list at its very top stays there when a chat comes in above it, so that the new one is visible.
   // Scrolled down, nothing moves under the finger; with a contact open the order stays anyway
   SgKeepTop(listState, rows.map { it.remoteHostId to it.id })
   // The list reaches further down while the rows move up, so that what comes into view is drawn
@@ -734,7 +770,8 @@ fun Modifier.simpleGoRise(shown: Boolean, delayMs: Int): Modifier {
   val p = remember { Animatable(0f) }
   LaunchedEffect(shown) {
     if (shown) {
-      delay(delayMs.toLong())
+      // With animations off the elements are there at once, not one after the other
+      if (!sgNoMotion()) delay(delayMs.toLong())
       p.animateTo(1f, SimpleGo.item())
     } else {
       p.animateTo(0f, tween(140))
@@ -753,7 +790,7 @@ fun Modifier.simpleGoFadeIn(shown: Boolean, delayMs: Int, ms: Int): Modifier {
   val p = remember { Animatable(0f) }
   LaunchedEffect(shown) {
     if (shown) {
-      delay(delayMs.toLong())
+      if (!sgNoMotion()) delay(delayMs.toLong())
       p.animateTo(1f, tween(ms))
     } else {
       p.animateTo(0f, tween(120))

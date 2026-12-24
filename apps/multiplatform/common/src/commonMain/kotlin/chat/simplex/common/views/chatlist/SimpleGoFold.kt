@@ -29,6 +29,7 @@ import chat.simplex.common.platform.chatModel
 import chat.simplex.common.platform.ntfManager
 import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.common.simplego.fold.*
+import chat.simplex.common.simplego.motion.SgSlide
 import chat.simplex.common.simplego.text.*
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chat.acceptMemberContact
@@ -43,7 +44,7 @@ import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.compose.stringResource
 
 /** The one curve of the fold: the list, the height, the fading and the arrow share it, and the time. */
-val SgFoldEasing = CubicBezierEasing(0.45f, 0.05f, 0.15f, 1f)
+val SgFoldEasing = SgSlide.Curve
 
 const val SG_FOLD_OPEN_MS = 520
 const val SG_FOLD_CLOSE_MS = 440

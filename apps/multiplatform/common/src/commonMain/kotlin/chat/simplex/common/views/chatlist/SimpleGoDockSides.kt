@@ -90,6 +90,11 @@ class DockSlideState {
   fun springTo(scope: CoroutineScope, target: Float, velocity: Float = 0f) {
     stop()
     spring = scope.launch {
+      // "Remove animations": no movement, only the change
+      if (sgNoMotion()) {
+        off = target
+        return@launch
+      }
       val s = DockSpring(off, velocity, target)
       var last = withFrameNanos { it }
       while (true) {

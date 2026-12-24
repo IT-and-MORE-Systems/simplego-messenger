@@ -100,6 +100,11 @@ class SectionRowState {
     stop()
     open = target > 0f
     job = scope.launch {
+      // "Remove animations": no movement, only the change
+      if (sgNoMotion()) {
+        at = target
+        return@launch
+      }
       val s = SgSectionPull.Spring(at, velocity, target)
       var last = withFrameNanos { it }
       while (true) {
@@ -141,7 +146,19 @@ private fun sectionIcon(s: SgSection): SimpleGoIcon = when (s) {
  * ground continues. With a level-2 page open the row stays out, and a touch of the bar closes both.
  */
 @Composable
-fun SimpleGoHeaderBar(place: SgPlace, row: SectionRowState, top: Dp, u: Dp, onSection: (SgSection) -> Unit, onAppSettings: (SgApp) -> Unit, onAppInfo: (SgApp) -> Unit, onHeader: () -> Unit) {
+fun SimpleGoHeaderBar(
+  place: SgPlace,
+  row: SectionRowState,
+  top: Dp,
+  u: Dp,
+  onSection: (SgSection) -> Unit,
+  onAppSettings: (SgApp) -> Unit,
+  onAppInfo: (SgApp) -> Unit,
+  onHeader: () -> Unit,
+  /** The main view the title names, and how much of it is visible: it fades with the content (release 5). */
+  title: SgSection = place.main,
+  titleAlpha: () -> Float = { 1f },
+) {
   val scope = rememberCoroutineScope()
   val density = LocalDensity.current
   val currentPlace by rememberUpdatedState(place)
@@ -216,7 +233,8 @@ fun SimpleGoHeaderBar(place: SgPlace, row: SectionRowState, top: Dp, u: Dp, onSe
         Spacer(Modifier.width(u * (HeaderValues.TITLE_LEFT - HeaderValues.AXIS - HeaderValues.CHEVRON / 2)))
         // Measured before the connection line, so it is never cut
         Text(
-          stringResource(sectionLabel(place.main)),
+          stringResource(sectionLabel(title)),
+          Modifier.graphicsLayer { alpha = titleAlpha() },
           style = sgExactTextStyle(SgTextSize.HEADER_TITLE.at(SgText.step.value), u, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 1.2f, letterSpacing = 0.2f),
           maxLines = 1
         )

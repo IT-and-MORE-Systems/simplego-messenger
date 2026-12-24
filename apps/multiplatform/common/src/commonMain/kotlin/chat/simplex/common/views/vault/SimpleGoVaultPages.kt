@@ -50,6 +50,9 @@ import chat.simplex.common.simplego.*
 import chat.simplex.common.simplego.ui.SgMenus
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SIMPLEGO_DOCK_HEIGHT
+import chat.simplex.common.views.chatlist.sgEntrance
+import chat.simplex.common.views.chatlist.simpleGoDockUnit
+import chat.simplex.common.simplego.motion.SgSlide
 import chat.simplex.common.views.chatlist.simpleGoBelowStatusBar
 import chat.simplex.common.views.chatlist.simpleGoCovered
 import chat.simplex.common.views.chatlist.simpleGoVaultAreaMenu
@@ -183,13 +186,14 @@ private fun VaultPushLayer(e: VaultNav.Entry, covered: Boolean, hiddenFromReader
   val enter = remember { Animatable(0f) }
   val cover = remember { Animatable(0f) }
   val leaving = e.leaving.value
+  // Release 5: a page comes in 760 ms and goes in 680, the one that gives way with it, on the common curve
   LaunchedEffect(leaving) {
     if (leaving) {
-      enter.animateTo(0f, tween(560, easing = VaultPushEasing))
+      enter.animateTo(0f, tween(SgSlide.PAGE_OUT_MS, easing = SgSlide.Curve))
       VaultNav.removeGone(e)
-    } else enter.animateTo(1f, tween(560, easing = VaultPushEasing))
+    } else enter.animateTo(1f, tween(SgSlide.PAGE_IN_MS, easing = SgSlide.Curve))
   }
-  LaunchedEffect(covered) { cover.animateTo(if (covered) 1f else 0f, tween(if (covered) 380 else 560, easing = if (covered) CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f) else VaultPushEasing)) }
+  LaunchedEffect(covered) { cover.animateTo(if (covered) 1f else 0f, tween(if (covered) SgSlide.PAGE_IN_MS else SgSlide.PAGE_OUT_MS, easing = SgSlide.Curve)) }
   val density = LocalDensity.current
   Box(
     Modifier
@@ -242,8 +246,9 @@ internal fun <T> vaultState(vararg keys: Any?, block: SimpleGoVaultBackend.() ->
  * main screen (B35); [below] is what lies over its lower end.
  */
 @Composable
-fun SimpleGoVaultHome(below: Dp) {
+fun SimpleGoVaultHome(below: Dp, entrance: Boolean = false) {
   if (!SimpleGoVault.enabled) return
+  val u = simpleGoDockUnit()
   val home by vaultState { home() }
   val h = home
   BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -256,11 +261,15 @@ fun SimpleGoVaultHome(below: Dp) {
   ) {
     val areas = VaultArea.entries
     val cells: List<VaultArea?> = areas + listOf(null)
-    cells.chunked(2).forEachIndexed { r, row ->
+    // Release 5: the contents of the page come row by row, both columns together, when the page comes
+    var next = 0
+    fun row(): Int = next++
+    cells.chunked(2).forEachIndexed { r, pair ->
       if (r > 0) Spacer(Modifier.height(12.dp))
-      Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        row.forEachIndexed { c, a ->
-          val m = Modifier.weight(1f).fillMaxHeight().vaultRowIn(r * 2 + c, "tile$r$c")
+      val at = row()
+      Row(Modifier.fillMaxWidth().height(76.dp).vaultComesIn(entrance, at, u), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        pair.forEach { a ->
+          val m = Modifier.weight(1f).fillMaxHeight()
           if (a == null) VaultFreeSlotTile(m, nameSize) else VaultAreaTile(a, h?.counts?.get(a), m, nameSize, menu = { SgMenus.show(simpleGoVaultAreaMenu(a) { VaultNav.push(VaultPage.Area(a)) }) }) { VaultNav.push(VaultPage.Area(a)) }
         }
       }
@@ -268,18 +277,19 @@ fun SimpleGoVaultHome(below: Dp) {
     val located = h?.located.orEmpty()
     if (located.isNotEmpty()) {
       Spacer(Modifier.height(14.dp))
-      VaultLocationCard(located) { VaultNav.push(VaultPage.Located) }
+      Box(Modifier.vaultComesIn(entrance, row(), u)) { VaultLocationCard(located) { VaultNav.push(VaultPage.Located) } }
     }
     Spacer(Modifier.height(14.dp))
-    VaultLegend()
+    Box(Modifier.vaultComesIn(entrance, row(), u)) { VaultLegend() }
     val recent = h?.recent.orEmpty()
     if (recent.isNotEmpty()) {
       Spacer(Modifier.height(18.dp))
-      VaultCaption(stringResource(MR.strings.sx_vault_recent))
+      val at = row()
+      Box(Modifier.vaultComesIn(entrance, at, u)) { VaultCaption(stringResource(MR.strings.sx_vault_recent)) }
       VaultCard {
         recent.forEachIndexed { i, e ->
           if (i > 0) VaultRowDivider(78.dp)
-          Box(Modifier.vaultRowIn(i + 8, "recent${e.id}")) {
+          Box(Modifier.vaultComesIn(entrance, at + 1 + i, u)) {
             VaultItemRow(e, selecting = false, selected = false, showFolder = null, onLongClick = { openEntry(e) }) { openEntry(e) }
           }
         }
@@ -288,6 +298,11 @@ fun SimpleGoVaultHome(below: Dp) {
   }
   }
 }
+
+/** A row of the Vault's home rises into place when the home comes with its page, the [row]th after the first (release 5). */
+@Composable
+private fun Modifier.vaultComesIn(entrance: Boolean, row: Int, u: Dp): Modifier =
+  sgEntrance(entrance, delayMs = 130 + row * SgSlide.CONTENT_ROW_MS, from = 14f, u)
 
 /**
  * The size of the names on the tiles: 15 as on the Phone, one size for every tile. On a screen narrower
