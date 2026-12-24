@@ -22,30 +22,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import chat.simplex.app.R
+import chat.simplex.app.unlock.CodeChangeCalculator
 import chat.simplex.common.model.ChatController
+import chat.simplex.common.model.SharedPreference
 import java.util.Locale
 
 /**
  * The language of the setup assistant and of the calculator in setup mode: German or English.
- * It is the app language of the upstream preference (the language setting in Appearance), so
- * the messenger uses it too. German when nothing is stored, as on a fresh install.
+ * It is the app language of the upstream preference (Settings > Display and language), so
+ * the messenger uses it too. English when nothing is stored before the setup, as on a fresh install
+ * (B36). After the setup nothing stored means "Like the phone": the calculator of the calculation change
+ * then follows the phone's language.
  */
 object SetupLanguage {
   const val GERMAN = "de"
   const val ENGLISH = "en"
 
+  /** The choices of the switch, in their order. */
+  val CHOICES = listOf(ENGLISH to "English", GERMAN to "Deutsch")
+
   private val pref get() = ChatController.appPrefs.appLanguage
 
-  fun of(stored: String?): String = if (stored == ENGLISH) ENGLISH else GERMAN
+  /**
+   * German only for a stored "de". With nothing stored it is English; with the [phone]'s language (after the
+   * setup: "Like the phone"), German for a German phone, else English.
+   */
+  fun of(stored: String?, phone: String? = null): String = if ((stored ?: phone) == GERMAN) GERMAN else ENGLISH
+
+  /** The language of the phone itself, whatever the app shows. */
+  fun phoneLanguage(): String = Resources.getSystem().configuration.locales[0].language
 
   /** Changes the app language; the setup screens follow at once, their state is kept. */
   fun set(language: String) {
     pref.set(language)
   }
 
-  /** At the commit point: with nothing stored, the messenger keeps the German of the setup. */
-  fun storeDefault() {
-    if (pref.get() == null) pref.set(GERMAN)
+  /** At the commit point: with nothing stored, the messenger keeps the English of the setup. */
+  fun storeDefault(stored: SharedPreference<String?> = pref) {
+    if (stored.get() == null) stored.set(ENGLISH)
   }
 
   fun resources(context: Context, language: String): Resources {
@@ -56,7 +70,11 @@ object SetupLanguage {
 
 /** The setup language, observed: a change recomposes the setup screens. */
 @Composable
-fun setupLanguage(): String = SetupLanguage.of(remember { ChatController.appPrefs.appLanguage.state }.value)
+fun setupLanguage(): String = SetupLanguage.of(
+  remember { ChatController.appPrefs.appLanguage.state }.value,
+  // Only the calculator of the calculation change is shown after the setup
+  if (LocalContext.current is CodeChangeCalculator) SetupLanguage.phoneLanguage() else null,
+)
 
 private val LocalSetupResources = staticCompositionLocalOf<Resources?> { null }
 
@@ -76,7 +94,7 @@ fun setupString(@StringRes id: Int, vararg args: Any): String {
 }
 
 /**
- * "Deutsch" / "English", centred in the top row of every setup screen; [light] is the variant
+ * "English" / "Deutsch", centred in the top row of every setup screen; [light] is the variant
  * on the white calculator display.
  */
 @Composable
@@ -91,8 +109,7 @@ fun LanguageSwitch(light: Boolean = false) {
       .padding(3.dp),
     horizontalArrangement = Arrangement.spacedBy(2.dp)
   ) {
-    LanguageOption("Deutsch", language == SetupLanguage.GERMAN, light) { SetupLanguage.set(SetupLanguage.GERMAN) }
-    LanguageOption("English", language == SetupLanguage.ENGLISH, light) { SetupLanguage.set(SetupLanguage.ENGLISH) }
+    for ((code, label) in SetupLanguage.CHOICES) LanguageOption(label, language == code, light) { SetupLanguage.set(code) }
   }
 }
 
