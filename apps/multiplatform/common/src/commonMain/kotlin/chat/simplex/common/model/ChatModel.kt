@@ -4459,7 +4459,8 @@ sealed class CIContent: ItemContent {
         e2eeInfoNoPQStr
       }
 
-    private val e2eeInfoNoPQStr: String = generalGetString(MR.strings.e2ee_info_no_pq_short)
+    // Read every time: a value taken once keeps the language that was set when this class was first used
+    private val e2eeInfoNoPQStr: String get() = generalGetString(MR.strings.e2ee_info_no_pq_short)
 
     fun groupE2EEInfoStr(e2EEInfo: E2EEInfo): String =
       if (e2EEInfo.public == true) generalGetString(MR.strings.e2ee_info_no_e2ee) else e2eeInfoNoPQStr
