@@ -261,7 +261,13 @@ class DataKeyTest {
     assertEquals(1, store().read()!!.wraps.size)
     // the date and the digits are sealed under K
     assertEquals(CodeInfo(1_764_028_800L, 2, 2), keys.info())
-    assertFalse(prefs.codeInfo!!.contains("48"))
+    // Neither the record nor the code is readable in what is stored. The sealed bytes are random, so a
+    // string of two characters would be found in them by chance now and then: the whole of each is looked for.
+    val stored = String(java.util.Base64.getDecoder().decode(prefs.codeInfo!!), Charsets.ISO_8859_1)
+    assertFalse(stored.contains("1764028800 2 2"))
+    assertFalse(stored.contains("1764028800"))
+    assertFalse(stored.contains("48+73"))
+    assertFalse(prefs.codeInfo!!.contains("1764028800"))
     DataKey.forget()
     assertNull(keys.info())
   }

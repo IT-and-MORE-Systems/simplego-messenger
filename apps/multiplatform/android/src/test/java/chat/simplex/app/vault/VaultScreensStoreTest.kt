@@ -213,7 +213,8 @@ class VaultScreensStoreTest {
     assertNull(s.sealedReader(VaultFiling.file(s, a, true, core.received(bytes(100))).first!!.id))
     // A changed chunk does not open, a cut blob is refused
     val blob = File(File(dir(), VaultStore.BLOBS), s.item(item.id)!!.blob)
-    RandomAccessFile(blob, "rw").use { it.seek(10); it.write(it.read() xor 1) }
+    // The byte is read and written at the same place, so that it is changed in every run
+    RandomAccessFile(blob, "rw").use { it.seek(10); val old = it.read(); it.seek(10); it.write(old xor 1) }
     s.sealedReader(item.id)!!.use { r ->
       try {
         r.readAt(0, ByteArray(10), 0, 10)
