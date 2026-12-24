@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -587,6 +588,25 @@ private fun SimpleGoMainList(section: SgSection, listState: LazyListState, modif
   }
 }
 
+/** The rows a list showed last, by their keys. */
+private class SgRowsBefore<K>(var keys: List<K>? = null)
+
+/** True if a list that stood at its very top ([atTop]) has to be put there again for its new order of rows. */
+internal fun <K> sgKeepsTop(before: List<K>?, now: List<K>, atTop: Boolean): Boolean = atTop && before != null && before != now
+
+/**
+ * Keeps [listState] at its very top when the order of [keys] changes there: a LazyColumn keeps its first visible row
+ * by its key, and what comes in above it would lie out of sight. Called before the list is composed.
+ */
+@Composable
+internal fun <K> SgKeepTop(listState: LazyListState, keys: List<K>) {
+  val before = remember { SgRowsBefore<K>() }
+  if (before.keys == keys) return
+  val atTop = Snapshot.withoutReadObservation { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+  if (sgKeepsTop(before.keys, keys, atTop)) listState.requestScrollToItem(0)
+  before.keys = keys
+}
+
 /** The rows of one main view, and the fold of a contact over them (B35e). */
 @Composable
 internal fun SimpleGoFoldList(section: SgSection, chats: List<Chat>, listState: LazyListState, u: Dp) {
@@ -619,6 +639,9 @@ internal fun SimpleGoFoldList(section: SgSection, chats: List<Chat>, listState: 
   // While a contact is open the order stays: new messages and new contacts do not move it
   val rows = if (folded) chats.associateBy { it.remoteHostId to it.id }.let { byKey -> SgFold.order.value.mapNotNull(byKey::get) } else chats
   val targetAt = if (folded) rows.indexOfFirst { (it.remoteHostId to it.id) == targetKey } else -1
+  // A list at its very top stays there when a chat comes in above it, so that the new one is visible.
+  // Scrolled down, nothing moves under the finger; with a contact open the order stays anyway
+  SgKeepTop(listState, rows.map { it.remoteHostId to it.id })
   // The list reaches further down while the rows move up, so that what comes into view is drawn
   val extra = if (folded) motion.rowTop.coerceAtLeast(0) else 0
   val pad = u * 4f
