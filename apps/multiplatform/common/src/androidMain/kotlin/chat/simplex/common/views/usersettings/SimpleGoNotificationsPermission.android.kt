@@ -141,8 +141,13 @@ object SimpleGoNotificationsSetting {
 
   fun isOn(context: Context): Boolean = prefs(context).getBoolean(PREF_SHOWN, true)
 
+  /** What the screens show, the same everywhere; null until one of them read it. */
+  val shown = mutableStateOf<Boolean?>(null)
+
   /** True if the value was stored. */
-  fun set(context: Context, on: Boolean): Boolean = prefs(context).edit().putBoolean(PREF_SHOWN, on).commit()
+  fun set(context: Context, on: Boolean): Boolean = prefs(context).edit().putBoolean(PREF_SHOWN, on).commit().also {
+    if (it) shown.value = on
+  }
 }
 
 /**
@@ -153,11 +158,11 @@ object SimpleGoNotificationsSetting {
 @Composable
 actual fun rememberSimpleGoNotificationsSwitch(): SimpleGoNotificationsSwitch {
   val context = LocalContext.current
-  var on by remember { mutableStateOf(SimpleGoNotificationsSetting.isOn(context)) }
+  // The first page of the settings and the page of the notifications show the same value
+  val on = SimpleGoNotificationsSetting.shown.value ?: remember { SimpleGoNotificationsSetting.isOn(context) }
   val allow = rememberAllowNotifications {}
   return SimpleGoNotificationsSwitch(on) { value ->
     if (SimpleGoNotificationsSetting.set(context, value)) {
-      on = value
       if (!value) ntfManager.cancelAllNotifications()
       else if (!notificationsAllowed(context)) allow()
     } else {

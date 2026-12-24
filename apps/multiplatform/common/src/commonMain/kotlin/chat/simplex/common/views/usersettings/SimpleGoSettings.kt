@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatModel
@@ -44,6 +45,7 @@ import chat.simplex.common.simplego.SimpleGoRootSwitches
 import chat.simplex.common.simplego.SimpleGoVaultSetting
 import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.simplego.motion.SgSlide
+import chat.simplex.common.simplego.settings.SgSettingSave
 import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.QuickFunctions
@@ -71,7 +73,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /** The pages of the SimpleGo settings; [MAIN] is below the others. */
-enum class SimpleGoSettingsPage { MAIN, APPS, INCOGNITO, TOR, GROUPS, VAULT, APP_INFO, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO }
+enum class SimpleGoSettingsPage { MAIN, APPS, INCOGNITO, TOR, GROUPS, VAULT, APP_INFO, ABOUT, CODE_HINT, CODE_DONE, TYPING, GO, RELAYS, LOCK, FILES, NOTIFICATIONS, APPEARANCE, TEXT_SIZE, LANGUAGE, STORAGE }
 
 /** The settings page of an App: the same one from its menu and from Settings > Apps. */
 fun simpleGoAppSettings(id: String): SimpleGoSettingsPage = when (id) {
@@ -82,7 +84,7 @@ fun simpleGoAppSettings(id: String): SimpleGoSettingsPage = when (id) {
   else -> SimpleGoSettingsPage.APPS
 }
 
-enum class SimpleGoSettingsSheet { NONE, THEME, LANGUAGE, CONTACT_SORT }
+enum class SimpleGoSettingsSheet { NONE, THEME, CONTACT_SORT }
 
 /**
  * Where the settings are: the stack of pages and an open sheet. In memory, reset whenever the
@@ -136,9 +138,9 @@ private val PlateBottom = Color(0xFFBE9A2C)
 private fun <T> knobSpring(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiffness = 600f)
 
 /**
- * The SimpleGo settings (Einstellungen14.dc.html, "Stand B14") on Android, from the menu tile
- * "Einstellungen": the main page, the Tor page, About SimpleGo, the sheets for the theme and the
- * language, and the hint and done pages of the code change (Rechnercode.dc.html). Every row is
+ * The SimpleGo settings on Android, from the menu tile "Einstellungen": the menu of B36 and its pages
+ * (SimpleGoSettingsMenu.kt, SimpleGoTextSizePage.kt), the Tor page, About SimpleGo, the sheets for the theme and
+ * the sorting of the contacts, and the hint and done pages of the code change (Rechnercode.dc.html). Every row is
  * backed by a real setting or state; the read-only rows show what is in force.
  */
 @Composable
@@ -148,6 +150,8 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp, close: () -> Unit) {
   LaunchedEffect(shown) {
     if (shown && SimpleGoSecurityCentre.results.value[SecurityCheck.TOR] == null) SimpleGoSecurityCentre.runTor()
   }
+  // The App "Vault" and the double tap are read by the screen under the settings; the Apps say "%d active"
+  LaunchedEffect(shown) { if (shown) SgApps.refresh() }
   BoxWithConstraints(Modifier.fillMaxSize().background(SimpleGo.Background)) {
     val width = maxWidth
     val stack = SimpleGoSettingsNav.stack
@@ -166,13 +170,26 @@ fun SimpleGoSettingsBoard(shown: Boolean, bottomInset: Dp, close: () -> Unit) {
           SimpleGoSettingsPage.CODE_DONE -> CodeDonePage(bottomInset, back)
           SimpleGoSettingsPage.TYPING -> TypingPage(pageShown, bottomInset, back)
           SimpleGoSettingsPage.GO -> GoPage(bottomInset, back)
+          SimpleGoSettingsPage.RELAYS -> RelaysPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.LOCK -> LockPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.FILES -> FilesPage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.NOTIFICATIONS -> NotificationsPage(bottomInset, back)
+          SimpleGoSettingsPage.APPEARANCE -> AppearancePage(pageShown, bottomInset, back)
+          SimpleGoSettingsPage.TEXT_SIZE -> TextSizePage(bottomInset, back)
+          SimpleGoSettingsPage.LANGUAGE -> LanguagePage(bottomInset, back)
+          SimpleGoSettingsPage.STORAGE -> StoragePage(pageShown, bottomInset, back)
         }
       }
     }
-    SheetLayer(bottomInset)
-    CodeChangeCircle()
+    // Above every page, whatever its place in the stack
+    Box(Modifier.fillMaxSize().zIndex(ABOVE_PAGES)) {
+      SheetLayer(bottomInset)
+      CodeChangeCircle()
+    }
   }
 }
+
+private const val ABOVE_PAGES = 1000f
 
 /**
  * One page of the push: it comes in from the right over the page below, which gives way to the
@@ -191,6 +208,8 @@ private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPa
   val density = LocalDensity.current
   Box(
     Modifier
+      // The page on top of the stack lies above, in whatever order the pages are declared; one that leaves is above all
+      .zIndex(if (inStack) stack.indexOf(page).toFloat() else stack.size.toFloat())
       .fillMaxSize()
       .graphicsLayer {
         val w = with(density) { width.toPx() }
@@ -202,66 +221,6 @@ private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPa
     content(inStack && !covered)
     // The darkening of a page that gives way
     if (cover.value > 0f) Box(Modifier.matchParentSize().background(SimpleGo.Background.copy(alpha = 0.92f * cover.value)))
-  }
-}
-
-// The main page
-
-@Composable
-private fun MainPage(shown: Boolean, bottomInset: Dp) {
-  val ntf = rememberSimpleGoNotificationsSwitch()
-  val theme = remember { ChatController.appPrefs.currentTheme.state }.value
-  val language = remember { ChatController.appPrefs.appLanguage.state }.value
-  // "Contacts sorted by" is the open root's (B30): read again each time the settings appear
-  LaunchedEffect(shown) { if (shown) SimpleGoRootSwitches.refresh() }
-  PageColumn(bottomInset, title = stringResource(MR.strings.sx_start_settings), back = null) {
-    ProfileRow()
-    // B35: every App has its settings page here; Tor, the calculator's code and the Vault moved there
-    if (SgApps.enabled) {
-      Section(null) {
-        SettingsRow(SimpleGoDesignIcons.Apps, stringResource(MR.strings.sx_home_apps), "", chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.APPS) }
-      }
-    }
-    Section(stringResource(MR.strings.sx_settings_section_security)) {
-      SettingsRow(SimpleGoIcons.Lock, stringResource(MR.strings.sx_security_lock_title), stringResource(MR.strings.sx_settings_lock_immediately))
-    }
-    Section(stringResource(MR.strings.sx_settings_section_notifications)) {
-      SwitchRow(SimpleGoIcons.Bell, stringResource(MR.strings.sx_security_ntf_title), ntf.on) { ntf.set(!ntf.on) }
-      SettingsDivider()
-      SettingsRow(SimpleGoIcons.Eye, stringResource(MR.strings.sx_settings_display), stringResource(MR.strings.sx_settings_display_calculator_only))
-    }
-    Section(stringResource(MR.strings.sx_settings_section_display)) {
-      // B34: Settings > GO (Phone handover 16.6), with the switch "Connection status" moved there
-      if (SgDock.enabled || SimpleGoConnectionStatus.enabled) {
-        SettingsRow(GoIcon, stringResource(MR.strings.sx_settings_go), "", chevron = true, subtitle = stringResource(MR.strings.sx_settings_go_subtitle)) {
-          SimpleGoSettingsNav.push(SimpleGoSettingsPage.GO)
-        }
-        SettingsDivider()
-      }
-      SettingsRow(SimpleGoIcons.Moon, stringResource(MR.strings.sx_settings_theme), themeLabel(themeMode(theme)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.THEME }
-      SettingsDivider()
-      SettingsRow(SimpleGoIcons.Globe, stringResource(MR.strings.sx_settings_language), languageLabel(SimpleGoFeatures.appLanguage(language)), chevron = true) { SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.LANGUAGE }
-      if (SimpleGoRootSwitches.enabled) {
-        SettingsDivider()
-        SettingsRow(SimpleGoDesignIcons.Lists, stringResource(MR.strings.sx_settings_contacts_sorted), contactSortLabel(SimpleGoRootSwitches.contactsByName.value), chevron = true) {
-          SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.CONTACT_SORT
-        }
-      }
-      // B35c: the favourites bar of the open root
-      if (SgFavourites.enabled) {
-        val on = SgFavourites.barOn()
-        SettingsDivider()
-        SwitchRow(SimpleGoDesignIcons.Star, stringResource(MR.strings.sx_settings_favourites), on, subtitle = stringResource(MR.strings.sx_settings_favourites_text)) { SgFavourites.setOn(!on) }
-      }
-      // B33: the own keyboard (Android only)
-      if (SgTyping.enabled) {
-        SettingsDivider()
-        SettingsRow(TypingIcon, stringResource(MR.strings.sx_settings_typing), "", chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.TYPING) }
-      }
-    }
-    Section(stringResource(MR.strings.sx_settings_section_about)) {
-      SettingsRow(SimpleGoIcons.Info, stringResource(MR.strings.sx_settings_about), SIMPLEGO_VERSION, chevron = true) { SimpleGoSettingsNav.push(SimpleGoSettingsPage.ABOUT) }
-    }
   }
 }
 
@@ -325,7 +284,7 @@ private fun AppInfoPage(shown: Boolean, bottomInset: Dp, back: () -> Unit) {
 private fun IncognitoSettingsPage(bottomInset: Dp, back: () -> Unit) {
   PageColumn(bottomInset, title = stringResource(MR.strings.sx_app_incognito), back = back) {
     Section(stringResource(MR.strings.sx_settings_section_security)) {
-      SettingsRow(SimpleGoIcons.Calculator, stringResource(MR.strings.sx_settings_change_code), "", chevron = true) {
+      SettingsRow(SimpleGoIcons.Calculator, stringResource(MR.strings.sx_settings_change_code), "", chevron = true, subtitle = stringResource(MR.strings.sx_settings_change_code_line)) {
         SimpleGoCodeChange.succeeded.value = false
         SimpleGoSettingsNav.push(SimpleGoSettingsPage.CODE_HINT)
       }
@@ -366,12 +325,12 @@ private fun VaultSettingsPage(shown: Boolean, bottomInset: Dp, back: () -> Unit)
   }
 }
 
-private class TorStatus(val text: String, val color: Color)
+internal class TorStatus(val text: String, val color: Color)
 
 // Settings > GO (B34)
 
 /** GO between its chevrons. */
-private val GoIcon = SimpleGoIcon(1.8f, listOf(SimpleGoDesignIcons.circle(12f, 12f, 5.5f), "M5.5 9L3 12l2.5 3", "M18.5 9l2.5 3-2.5 3"))
+internal val GoIcon = SimpleGoIcon(1.8f, listOf(SimpleGoDesignIcons.circle(12f, 12f, 5.5f), "M5.5 9L3 12l2.5 3", "M18.5 9l2.5 3-2.5 3"))
 
 /** The functions GO's double tap can run here (16.6): Standby (the default) and Deactivated, as far as they are available. */
 private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.DEACTIVATE)
@@ -427,7 +386,7 @@ private fun GoPage(bottomInset: Dp, back: () -> Unit) {
 // The Typing page (B33)
 
 /** A keyboard: the key outline with keys and a space bar. */
-private val TypingIcon = SimpleGoIcon(1.8f, listOf("M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z", "M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 13.5h.01M17 13.5h.01M9.5 14h5"))
+internal val TypingIcon = SimpleGoIcon(1.8f, listOf("M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z", "M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 13.5h.01M17 13.5h.01M9.5 14h5"))
 
 /** The nine rows of "Gestures and shortcuts" (Phone handover 15.6, the ninth with the Android line). */
 private val TYPING_ROWS = listOf(
@@ -516,7 +475,7 @@ private fun Modifier.rowIn(index: Int, shown: Boolean, settled: Boolean): Modifi
 
 /** "Wird geprüft …" while checks 1 and 2 run, else the last result of check 1. */
 @Composable
-private fun torStatus(): TorStatus {
+internal fun torStatus(): TorStatus {
   val running = SimpleGoSecurityCentre.runningTor.value
   val result = SimpleGoSecurityCentre.results.value[SecurityCheck.TOR]
   return when {
@@ -527,7 +486,7 @@ private fun torStatus(): TorStatus {
 }
 
 @Composable
-private fun ProfileRow() {
+internal fun ProfileRow() {
   val user = remember { chatModel.currentUser }.value ?: return
   val stopped = chatModel.chatRunning.value == false
   Row(
@@ -554,9 +513,9 @@ private fun ProfileRow() {
   }
 }
 
-private enum class ThemeMode { SYSTEM, LIGHT, DARK }
+internal enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-private fun themeMode(theme: String?): ThemeMode = when (theme) {
+internal fun themeMode(theme: String?): ThemeMode = when (theme) {
   null, DefaultTheme.SYSTEM_THEME_NAME -> ThemeMode.SYSTEM
   DefaultTheme.LIGHT.themeName -> ThemeMode.LIGHT
   else -> ThemeMode.DARK
@@ -574,7 +533,7 @@ private fun applyThemeMode(mode: ThemeMode) {
 }
 
 @Composable
-private fun themeLabel(mode: ThemeMode): String = stringResource(
+internal fun themeLabel(mode: ThemeMode): String = stringResource(
   when (mode) {
     ThemeMode.SYSTEM -> MR.strings.sx_settings_theme_system
     ThemeMode.LIGHT -> MR.strings.sx_settings_theme_light
@@ -583,11 +542,11 @@ private fun themeLabel(mode: ThemeMode): String = stringResource(
 )
 
 /**
- * The choices of the language sheet: like the phone (no app language stored), English and German,
+ * The choices of the language page: like the phone (no app language stored), English and German,
  * the two languages of SimpleGo. A stored other language counts as English ([SimpleGoFeatures.appLanguage]).
  */
 @Composable
-private fun languageLabel(code: String?): String = when (code) {
+internal fun languageLabel(code: String?): String = when (code) {
   null -> stringResource(MR.strings.sx_settings_language_system)
   "de" -> "Deutsch"
   else -> "English"
@@ -859,16 +818,10 @@ private fun SheetLayer(bottomInset: Dp) {
     )
   }
   val theme = remember { ChatController.appPrefs.currentTheme.state }.value
-  val language = remember { ChatController.appPrefs.appLanguage.state }.value
-  val setLanguage = rememberSimpleGoLanguageSetter()
   ChoiceSheet(
     sheet == SimpleGoSettingsSheet.THEME, bottomInset, stringResource(MR.strings.sx_settings_theme),
     ThemeMode.entries.map { it to themeLabel(it) }, themeMode(theme)
-  ) { applyThemeMode(it) }
-  ChoiceSheet(
-    sheet == SimpleGoSettingsSheet.LANGUAGE, bottomInset, stringResource(MR.strings.sx_settings_language),
-    listOf<String?>(null, "en", "de").map { it to languageLabel(it) }, SimpleGoFeatures.appLanguage(language)
-  ) { if (it != SimpleGoFeatures.appLanguage(language)) setLanguage(it) }
+  ) { mode -> SgSettingSave.apply("theme", { applyThemeMode(mode) }) { themeMode(ChatController.appPrefs.currentTheme.get()) == mode } }
   ChoiceSheet(
     sheet == SimpleGoSettingsSheet.CONTACT_SORT, bottomInset, stringResource(MR.strings.sx_settings_contacts_sorted),
     listOf(false, true).map { it to contactSortLabel(it) }, SimpleGoRootSwitches.contactsByName.value
@@ -877,7 +830,7 @@ private fun SheetLayer(bottomInset: Dp) {
 
 /** "Last message" (by default) or "Name (A-Z)". */
 @Composable
-private fun contactSortLabel(byName: Boolean): String = stringResource(if (byName) MR.strings.sx_settings_sort_name else MR.strings.sx_settings_sort_last_message)
+internal fun contactSortLabel(byName: Boolean): String = stringResource(if (byName) MR.strings.sx_settings_sort_name else MR.strings.sx_settings_sort_last_message)
 
 private class Picked<T>(val value: T)
 
@@ -895,7 +848,7 @@ private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, optio
     val choice = picked ?: return@LaunchedEffect
     delay(280)
     SimpleGoSettingsNav.sheet.value = SimpleGoSettingsSheet.NONE
-    // After the sheet is closed: a new language recreates the activity, which would end this effect
+    // After the sheet is closed, so that what the choice changes does not end this effect
     onPick(choice.value)
   }
   val density = LocalDensity.current
@@ -939,7 +892,7 @@ private fun <T> ChoiceSheet(open: Boolean, bottomInset: Dp, title: String, optio
 }
 
 @Composable
-private fun RadioMark(on: Boolean) {
+internal fun RadioMark(on: Boolean) {
   val bg by animateColorAsState(if (on) SimpleGo.Gold else Color.Transparent, tween(200), label = "radioBg")
   val border by animateColorAsState(if (on) SimpleGo.Gold else RadioOff, tween(200), label = "radioBorder")
   val scale by animateFloatAsState(if (on) 1f else 0.4f, knobSpring(), label = "radioScale")
@@ -978,7 +931,8 @@ internal fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, top
         .padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)
     ) {
       Box(Modifier.fillMaxWidth().padding(top = headerLineTop(), bottom = 8.dp).height(HEADER_LINE), contentAlignment = Alignment.Center) {
-        Text(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center), maxLines = 1)
+        // A long title steps its size down before it is cut ("Anzeige und Sprache" in the largest step)
+        SgFitText(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center))
       }
       Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topGap, bottom = 28.dp),
@@ -1007,7 +961,7 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Section(title: String?, footnote: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String?, footnote: String? = null, content: @Composable ColumnScope.() -> Unit) {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (title != null) Text(title, Modifier.padding(start = 14.dp), style = simpleGoTextStyle(12f, SimpleGo.Secondary, lineHeight = 16f / 12f, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
     SettingsCard(content)
@@ -1017,17 +971,17 @@ private fun Section(title: String?, footnote: String? = null, content: @Composab
 }
 
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SimpleGo.Surface), content = content)
 }
 
 @Composable
-private fun SettingsDivider(start: Dp = 58.dp) {
+internal fun SettingsDivider(start: Dp = 58.dp) {
   Box(Modifier.padding(start = start).fillMaxWidth().height(1.dp).background(RowDivider))
 }
 
 @Composable
-private fun RowIcon(icon: SimpleGoIcon) {
+internal fun RowIcon(icon: SimpleGoIcon) {
   Box(
     Modifier
       .size(34.dp)
@@ -1041,7 +995,7 @@ private fun RowIcon(icon: SimpleGoIcon) {
 }
 
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
   icon: SimpleGoIcon,
   title: String,
   value: String,
@@ -1049,6 +1003,7 @@ private fun SettingsRow(
   chevron: Boolean = false,
   valueIcon: SimpleGoIcon? = null,
   subtitle: String? = null,
+  subtitleColor: Color = SimpleGo.Secondary,
   onClick: (() -> Unit)? = null,
 ) {
   val color by animateColorAsState(valueColor, tween(300), label = "rowValue")
@@ -1070,7 +1025,7 @@ private fun SettingsRow(
         } else {
           Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = simpleGoTextStyle(16f, SimpleGo.Text, lineHeight = 20f / 16f))
-            Text(subtitle, style = simpleGoTextStyle(14f, SimpleGo.Secondary, lineHeight = 19f / 14f))
+            Text(subtitle, style = simpleGoTextStyle(14f, subtitleColor, lineHeight = 19f / 14f))
           }
         }
       },
@@ -1108,7 +1063,7 @@ private fun TitleBesideValue(modifier: Modifier, title: @Composable () -> Unit, 
 }
 
 @Composable
-private fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
+internal fun SwitchRow(icon: SimpleGoIcon, title: String, on: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
   val bg by animateColorAsState(if (on) SimpleGo.Gold else SwitchOff, tween(220), label = "switchBg")
   val x by animateDpAsState(if (on) 20.dp else 0.dp, knobSpring(), label = "switchKnob")
   Row(

@@ -6,6 +6,7 @@ import chat.simplex.common.simplego.home.SgHome
 import chat.simplex.common.simplego.keyboard.SgTyping
 import chat.simplex.common.simplego.settings.SgAutoLock
 import chat.simplex.common.simplego.settings.SgSettingSave
+import chat.simplex.common.simplego.settings.SgStorage
 import chat.simplex.common.simplego.ui.SgMenus
 import chat.simplex.common.simplego.ui.SgWarnings
 import chat.simplex.common.views.chat.SimpleGoConversation
@@ -46,6 +47,7 @@ object SimpleGoLockReset {
     // B36: what the Lock page showed belongs to the open root
     SgAutoLock.forget()
     SgSettingSave.forget()
+    SgStorage.forget()
     // B33: the keyboard and the palette are gone, its layer, caps lock and the `ä ö ü` key start over
     SgTyping.lockReset()
   }

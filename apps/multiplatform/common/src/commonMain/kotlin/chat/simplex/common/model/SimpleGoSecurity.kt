@@ -36,6 +36,56 @@ object SimpleGoSecurityHooks {
   var device: () -> DeviceCheck = { DeviceCheck.NOT_CHECKABLE }
 }
 
+/** What Settings > Relays says of one relay (B36). */
+enum class SimpleGoRelayState { CHECKING, REACHABLE, NOT_REACHABLE, CANT_CHECK }
+
+/**
+ * One relay of the open profile as Settings > Relays shows it: whether it carries files (XFTP) or messages
+ * (SMP), its host, shortened ([simpleGoRelayHost]), and its state. Nothing else of its address is kept.
+ */
+data class SimpleGoRelay(val files: Boolean, val host: String, val state: SimpleGoRelayState)
+
+/**
+ * The host of a relay's [address] as the screen may show it: of an onion name the first and the last four
+ * characters with "…" between them and ".onion", any other host in full. Never the fingerprint, a password or a
+ * port; of several hosts the onion one, which is the one the phone uses. Empty for what is not an address.
+ */
+fun simpleGoRelayHost(address: String): String {
+  if ('@' !in address) return ""
+  val hosts = address.substringAfterLast('@').substringBefore('/').substringBefore('?').substringBefore('#')
+    .split(',').map { simpleGoHostOf(it.trim()) }.filter { it.isNotEmpty() }
+  val host = hosts.firstOrNull { it.lowercase().endsWith(".onion") } ?: hosts.firstOrNull() ?: return ""
+  if (!host.lowercase().endsWith(".onion")) return host
+  val name = host.dropLast(ONION.length).substringAfterLast('.')
+  // A name this short is no onion address; all of it would be its own first and last characters
+  return if (name.length > 8) name.take(4) + "…" + name.takeLast(4) + ONION else "…$ONION"
+}
+
+private const val ONION = ".onion"
+
+/** [entry] of a host list without its port: "host:port", "[ipv6]:port" or "host". */
+private fun simpleGoHostOf(entry: String): String = when {
+  entry.startsWith("[") -> entry.substringBefore(']') + "]"
+  entry.count { it == ':' } == 1 -> entry.substringBefore(':')
+  else -> entry
+}
+
+/**
+ * The rows of Settings > Relays for the [addresses] in use: with [reachable] (the result of the server test for
+ * each of them, in order) and [torReady] they have their state, without it they are being checked. While Tor is
+ * not ready none can be checked.
+ */
+fun simpleGoRelays(addresses: List<String>, reachable: List<Boolean>? = null, torReady: Boolean = true): List<SimpleGoRelay> =
+  addresses.mapIndexed { i, address ->
+    val state = when {
+      reachable == null -> SimpleGoRelayState.CHECKING
+      !torReady -> SimpleGoRelayState.CANT_CHECK
+      reachable.getOrNull(i) == true -> SimpleGoRelayState.REACHABLE
+      else -> SimpleGoRelayState.NOT_REACHABLE
+    }
+    SimpleGoRelay(address.startsWith("xftp:"), simpleGoRelayHost(address), state)
+  }
+
 /** The six checks of the security centre, in their order. */
 enum class SecurityCheck { TOR, SERVERS, NETWORK_MODE, LOCK, NOTIFICATIONS, DEVICE }
 
@@ -70,8 +120,14 @@ object SimpleGoSecurityCentre {
   /** A run of all six (the security centre) is in progress. */
   val runningAll = mutableStateOf(false)
 
-  /** Checks 1 and 2 run (the Tor page, or the first part of a full run). */
+  /** Checks 1 and 2 run (the Tor page, the Relays page, or the first part of a full run). */
   val runningTor = mutableStateOf(false)
+
+  /** The relays of the open profile with their state, for Settings > Relays; in memory only, as the results (B36). */
+  val relays = mutableStateOf<List<SimpleGoRelay>>(emptyList())
+
+  /** Whether Orbot's SOCKS port answered the last check; null before there was one. */
+  val torReady = mutableStateOf<Boolean?>(null)
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private var job: Job? = null
@@ -83,12 +139,15 @@ object SimpleGoSecurityCentre {
 
   /** Forgets every result and stops a run; called by the lock. */
   fun clear() {
-    job?.cancel()
+    // Every run: one that waits for another one too
+    scope.coroutineContext.cancelChildren()
     job = null
     results.value = emptyMap()
     running.value = null
     runningAll.value = false
     runningTor.value = false
+    relays.value = emptyList()
+    torReady.value = null
   }
 
   /** "Verbindung testen": all six again, one after the other. */
@@ -117,13 +176,21 @@ object SimpleGoSecurityCentre {
     }
   }
 
-  /** "Verbindung prüfen" of the Tor page: checks 1 and 2, for both pages. */
+  /**
+   * "Verbindung prüfen" of the Tor page and the check of the Relays page: checks 1 and 2, for all pages. A check
+   * of the relays that runs already is used, not started a second time; behind a full run that is past it, this
+   * one runs once that run has ended.
+   */
   fun runTor() {
-    if (job?.isActive == true) return
-    results.value = results.value - SecurityCheck.TOR - SecurityCheck.SERVERS
+    if (runningTor.value) return
+    val previous = job?.takeIf { it.isActive }
     runningTor.value = true
+    relays.value = relays.value.map { it.copy(state = SimpleGoRelayState.CHECKING) }
     job = scope.launch {
       try {
+        previous?.join()
+        runningTor.value = true
+        results.value = results.value - SecurityCheck.TOR - SecurityCheck.SERVERS
         runTorAndServers()
       } finally {
         running.value = null
@@ -140,21 +207,29 @@ object SimpleGoSecurityCentre {
    */
   private suspend fun runTorAndServers() {
     var servers: SecurityResult.Servers? = null
+    var rows: List<SimpleGoRelay> = emptyList()
     step(SecurityCheck.TOR) {
       val running = chatModel.chatRunning.value == true || SimpleGoServerCheck.restartChat()
+      val userId = chatModel.currentUser.value?.userId
+      val list = if (running && userId != null) SimpleGoApi.getUserServers(userId)?.let(::simpleGoActiveServersOf) else null
+      if (list != null) relays.value = simpleGoRelays(list)
       val socks = withContext(Dispatchers.IO) { SocksCheck.handshake(SocksCheck.HOST, SocksCheck.PORT) }
-      val s = if (running) testServers() else SecurityResult.Servers(0, 0)
+      torReady.value = socks
+      val reachable = if (userId != null && list != null) testServers(userId, list) else emptyList()
+      val s = SecurityResult.Servers(reachable.count { it }, list?.size ?: 0)
       servers = s
+      // Without a list the rows of before say no more than that they cannot be checked
+      rows = if (list != null) simpleGoRelays(list, reachable, socks) else relays.value.map { it.copy(state = SimpleGoRelayState.CANT_CHECK) }
       if (socks && s.reachable > 0) SecurityResult.TorConnected else SecurityResult.TorNoConnection
     }
     step(SecurityCheck.SERVERS) { servers ?: SecurityResult.Servers(0, 0) }
+    // With the count, so that the rows and the number never disagree
+    relays.value = rows
   }
 
-  /** The existing server test of B08 for every configured SMP and XFTP server. */
-  private suspend fun testServers(): SecurityResult.Servers {
-    val userId = chatModel.currentUser.value?.userId ?: return SecurityResult.Servers(0, 0)
-    val list = SimpleGoApi.getUserServers(userId)?.let(::simpleGoActiveServersOf) ?: return SecurityResult.Servers(0, 0)
-    var reachable = 0
+  /** The existing server test of B08 for every configured SMP and XFTP server: whether each of [list] is reachable. */
+  private suspend fun testServers(userId: Long, list: List<String>): List<Boolean> {
+    val reachable = mutableListOf<Boolean>()
     for (address in list) {
       val ok = try {
         val failure = SimpleGoApi.testServer(userId, address)
@@ -165,9 +240,9 @@ object SimpleGoSecurityCentre {
         Log.e(TAG, "SimpleGoSecurityCentre: server test without a result")
         false
       }
-      if (ok) reachable++
+      reachable += ok
     }
-    return SecurityResult.Servers(reachable, list.size)
+    return reachable
   }
 
   private suspend fun step(check: SecurityCheck, block: suspend () -> SecurityResult) {
