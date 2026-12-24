@@ -3460,7 +3460,6 @@
   <string name="sx_settings_go">GO</string>
   <string name="sx_settings_go_subtitle">Double tap, connection status</string>
   <string name="sx_settings_go_double_tap">Double tap</string>
-  <string name="sx_settings_go_double_tap_note">Auto-lock does the same.</string>
   <!-- SimpleGo: header bar, section row and main views (B35) -->
   <string name="sx_home_messages">Messages</string>
   <string name="sx_home_channels">Channels</string>

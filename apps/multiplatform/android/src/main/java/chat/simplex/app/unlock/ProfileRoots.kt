@@ -50,6 +50,7 @@ interface RootDatabases {
  * - [groupsLeave]: the Groups were removed and this phone is to leave and delete them (B35b): set in the same
  *   write that removes the App, cleared when no group is left and the members have been told.
  * - [appOrder]: the order of the Apps page (B35b), the codes of `SgApps`, empty for the built-in order.
+ * - [autoLock]: what the automatic lock does (B36), a code of [AutoLock]: 0 while nothing was taken over yet.
  */
 data class RootState(
   val emergencySet: Boolean = false,
@@ -69,6 +70,7 @@ data class RootState(
   val vaultWipe: Boolean = false,
   val appOrder: List<Int> = emptyList(),
   val groupsLeave: Boolean = false,
+  val autoLock: Int = 0,
 ) {
   companion object {
     const val APP_ACTIVE = 0
@@ -237,7 +239,8 @@ class ProfileRoots(
       return RootState(plain[1].toInt() == 1, plain[2].toInt() and 0xff, plain[3].toInt() == 1, plain[4].toInt() == 1, plain[5].toInt() == 1, plain[6].toInt() == 1, plain[7].toInt() == 1, plain[8].toInt() == 1, plain[9].toInt() == 1, plain[10].toInt() == 1, plain[11].toInt() == 1, plain[12].toInt(), plain[13].toInt(),
         textStep = plain[14].toInt(), vaultWipe = plain[15].toInt() == 1,
         appOrder = plain.slice(ORDER_AT until ORDER_AT + ORDER_BYTES).map { it.toInt() }.takeWhile { it != 0 },
-        groupsLeave = plain[GROUPS_LEAVE_AT].toInt() == 1)
+        groupsLeave = plain[GROUPS_LEAVE_AT].toInt() == 1,
+        autoLock = plain[AUTO_LOCK_AT].toInt() and 0xff)
     } finally {
       plain.fill(0)
     }
@@ -263,6 +266,7 @@ class ProfileRoots(
     plain[15] = if (state.vaultWipe) 1 else 0
     state.appOrder.take(ORDER_BYTES).forEachIndexed { i, code -> plain[ORDER_AT + i] = code.toByte() }
     plain[GROUPS_LEAVE_AT] = if (state.groupsLeave) 1 else 0
+    plain[AUTO_LOCK_AT] = state.autoLock.toByte()
     val nonce = ByteArray(RootRecordCipher.NONCE_BYTES).also { random.nextBytes(it) }
     writeRaw(index, RootRecordCipher.seal(key, nonce, plain))
   }
@@ -436,6 +440,7 @@ class ProfileRoots(
     private const val ORDER_AT = 16
     private const val ORDER_BYTES = 12
     private const val GROUPS_LEAVE_AT = 28
+    private const val AUTO_LOCK_AT = 29
     const val RECORD_BYTES = RootRecordCipher.NONCE_BYTES + RECORD_PLAIN_BYTES + RootRecordCipher.TAG_BYTES
 
     const val TYPING_SUFFIX = "_typing.bin"

@@ -48,10 +48,10 @@ import java.io.File
 import java.lang.ref.WeakReference
 
 /**
- * B34: what a lock is asked to be. [AUTO] (leaving the app, the screen turning off) follows GO's double
- * tap of the open root: Deactivated if the double tap runs Deactivate, else Standby (Settings > GO:
- * "Auto-lock does the same"). [STANDBY], [STANDBY_NO_HINT] and [DEACTIVATED] come from the Dock. In hard mode
- * every lock is Deactivated, as before.
+ * B34: what a lock is asked to be. [AUTO] (leaving the app, the screen turning off, "Lock now") follows
+ * the automatic lock of the open root (B36, [AutoLock]; Settings > Lock): Standby or Deactivated.
+ * [STANDBY], [STANDBY_NO_HINT] and [DEACTIVATED] come from the Dock. In hard mode every lock is
+ * Deactivated, as before.
  */
 enum class LockKind { AUTO, STANDBY, STANDBY_NO_HINT, DEACTIVATED }
 
@@ -193,14 +193,16 @@ object Unlock {
     // A code change in progress ends with nothing changed
     CodeChange.clear()
     val wasUnlocked = UnlockState.isUnlocked
-    // B34: the open root's Dock (double tap, hint, Mute), read while its session is still open
+    // B34: the open root's Dock (hint, Mute), read while its session is still open
     val dock = if (wasUnlocked) dockOfSession() else null
+    // B36: what the automatic lock of the open root does, read while its session is still open
+    val autoDeactivates = wasUnlocked && kind == LockKind.AUTO && autoDeactivates(dock?.first?.doubleTap)
     UnlockState.lock()
     messengerActivities.toList().forEach { if (!it.isFinishing) it.finish() }
     if (wasUnlocked) clearMessengerUi()
     if (::store.isInitialized) {
-      val deactivate = kind == LockKind.DEACTIVATED ||
-        (kind == LockKind.AUTO && dock?.first?.doubleTap == QuickFunctions.DEACTIVATE)
+      val deactivate = kind == LockKind.DEACTIVATED || autoDeactivates
+      if (wasUnlocked) LockLog.i("lock: ${kind.name.lowercase()}, ${if (deactivate) "deactivated" else "standby"}")
       // Deactivated, or in hard mode every lock; both check the session key, so that goes after them
       if (deactivate) HardLock.request(appContext) else if (hardIfHardMode) HardLock.requestIfHardMode(appContext)
       // The calculator's hint in Standby (B34); none after Deactivated
@@ -244,6 +246,32 @@ object Unlock {
   } catch (e: Exception) {
     LockLog.i("lock: the Dock of the session was not read: ${e.javaClass.simpleName}")
     null
+  }
+
+  /**
+   * Whether the automatic lock of the open session is Deactivated (B36). It reads the root's record only and
+   * never waits or throws; what cannot be read is Standby.
+   */
+  private fun autoDeactivates(doubleTap: String?): Boolean {
+    val code = AutoLockSetting(Roots.layout, ::sessionOfStore).code()
+    return AutoLock.deactivates(code, doubleTap)
+  }
+
+  private fun sessionOfStore(): OpenRoot? {
+    val root = store.sessionRoot()
+    val key = store.sessionKey()
+    return if (root != null && key != null) OpenRoot(root, key) else null
+  }
+
+  /** At an unlock: the choice that GO's double tap made for the automatic lock is carried over once (B36). */
+  private fun takeOverAutoLock() {
+    try {
+      // Without the Dock nothing is taken over; a lock then still follows it, until the next unlock
+      val dock = dockOfSession() ?: return
+      AutoLockSetting(Roots.layout, ::openRoot).takeOver(dock.first.doubleTap)
+    } catch (e: Exception) {
+      LockLog.i("auto lock: not taken over: ${e.javaClass.simpleName}")
+    }
   }
 
   // In-memory UI state that would otherwise be shown again after the next unlock.
@@ -340,6 +368,7 @@ object Unlock {
     SetupCommit.completeIfCommitted(activity.applicationContext)
     if (!completeKeys(activity.applicationContext)) return
     UnlockState.unlock()
+    takeOverAutoLock()
     // The favourites bar of the open root, before its list is drawn (B35c)
     SgFavourites.load()
     // The calculator's hint and its count go when the messenger is opened (B34)

@@ -30,8 +30,10 @@ import chat.simplex.app.support.SupportContact
 import chat.simplex.app.setup.SetupCommit
 import chat.simplex.app.unlock.ConnectionStatusSetting
 import chat.simplex.app.unlock.LockKind
+import chat.simplex.app.unlock.LockMode
 import chat.simplex.app.unlock.StandbyHints
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.settings.SgAutoLock
 import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
@@ -346,6 +348,14 @@ class SimplexApp: Application(), LifecycleEventObserver {
       lock = { Unlock.lock(kind = LockKind.STANDBY_NO_HINT) },
     )
     SgDock.enabled = true
+    // SimpleGo (B36): the automatic lock of the open root, chosen in Settings > Lock
+    val autoLock = { chat.simplex.app.unlock.AutoLockSetting(Roots.layout, openRoot) }
+    SgAutoLock.read = { chat.simplex.app.unlock.AutoLock.deactivates(autoLock().code(), dock().assignment()?.doubleTap, SgAutoLock.hardMode()) }
+    SgAutoLock.write = { autoLock().set(it) }
+    SgAutoLock.hardMode = { HardLock.flags(context).mode == LockMode.HARD }
+    // As the Dock's lock functions: without a calculator lock there is nothing to lock to
+    SgAutoLock.lockNow = { if (Unlock.store.hasCode()) Unlock.lock() else SimpleGoConnectionStatus.note(SimpleGoConnStep.LOCK_FIRST) }
+    SgAutoLock.enabled = true
     // The calculator's count in Standby: the fact that a message arrived, nothing of it
     SimpleGoCoreEvents.onMessageReceived = { StandbyHints.messageReceived(locked = !UnlockState.isUnlocked) }
     Vault.onChanged = { SimpleGoVault.changed() }

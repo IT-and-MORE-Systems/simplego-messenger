@@ -3231,7 +3231,6 @@
   <string name="sx_settings_go">GO</string>
   <string name="sx_settings_go_subtitle">Doppeltipp, Verbindungsstatus</string>
   <string name="sx_settings_go_double_tap">Doppeltipp</string>
-  <string name="sx_settings_go_double_tap_note">Die automatische Sperre tut dasselbe.</string>
   <!-- SimpleGo: header bar, section row and main views (B35) -->
   <string name="sx_home_messages">Nachrichten</string>
   <string name="sx_home_channels">Kanäle</string>

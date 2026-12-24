@@ -378,9 +378,9 @@ private val DOUBLE_TAP_CHOICES = listOf(QuickFunctions.STANDBY, QuickFunctions.D
 
 /**
  * Settings > GO (Phone handover 16.6): what GO's double tap runs (stored in the open root's Dock
- * assignment; the automatic lock does the same) and the switch "Connection status", moved here from the
- * appearance section with its key and stored value. "Position of GO" has no backend on Android (the
- * conversation has no Dock), so it is not shown.
+ * assignment) and the switch "Connection status", moved here from the appearance section with its key and
+ * stored value. The automatic lock has its own value (Settings > Lock, B36). "Position of GO" has no backend
+ * on Android (the conversation has no Dock), so it is not shown.
  */
 @Composable
 private fun GoPage(bottomInset: Dp, back: () -> Unit) {
@@ -390,7 +390,7 @@ private fun GoPage(bottomInset: Dp, back: () -> Unit) {
       val choices = DOUBLE_TAP_CHOICES.mapNotNull { QuickFunctions.byId(it) }.filter { QuickFunctions.available(it, SgDock.environment) }
       val current = SgDock.assignment.value.doubleTap
       if (choices.isNotEmpty()) {
-        Section(stringResource(MR.strings.sx_settings_go_double_tap).uppercase(), footnote = stringResource(MR.strings.sx_settings_go_double_tap_note)) {
+        Section(stringResource(MR.strings.sx_settings_go_double_tap).uppercase()) {
           choices.forEachIndexed { i, fn ->
             if (i > 0) SettingsDivider(start = 16.dp)
             val on = current == fn.id
