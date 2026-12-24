@@ -107,6 +107,10 @@ class ProfileRoots(
 
   fun recordFile(index: Int): File = File(dataDir, NAMES[index] + RECORD_SUFFIX)
 
+  /** What the chat history of the root takes: its database files with their journals (B36). */
+  fun historyBytes(index: Int): Long =
+    databaseFiles(index).sumOf { db -> (listOf(db) + JOURNAL_SUFFIXES.map { File(db.path + it) }).sumOf { it.length() } }
+
   /** The root's sealed Recent emojis (B33). */
   fun typingFile(index: Int): File = File(dataDir, NAMES[index] + TYPING_SUFFIX)
 
@@ -430,6 +434,7 @@ class ProfileRoots(
     val NAMES = listOf("files", "store")
     val DB_SUFFIXES = listOf("_chat.db", "_agent.db")
     val SIDE_SUFFIXES = listOf("-wal", "-shm", "-journal", ".bak", ".exported")
+    private val JOURNAL_SUFFIXES = listOf("-wal", "-shm", "-journal")
     const val RECORD_SUFFIX = "_settings.bin"
     val DIRS = listOf("app_files", "temp_files")
     const val ROOTS = 2

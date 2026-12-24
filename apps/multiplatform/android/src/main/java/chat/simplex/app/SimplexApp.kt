@@ -34,6 +34,8 @@ import chat.simplex.app.unlock.LockMode
 import chat.simplex.app.unlock.StandbyHints
 import chat.simplex.common.simplego.dock.SgDock
 import chat.simplex.common.simplego.settings.SgAutoLock
+import chat.simplex.common.simplego.settings.SgStorage
+import chat.simplex.common.simplego.settings.SgTextSizeSetting
 import chat.simplex.common.simplego.favourites.SgFavourites
 import chat.simplex.app.unlock.OpenRoot
 import chat.simplex.app.unlock.Roots
@@ -356,6 +358,14 @@ class SimplexApp: Application(), LifecycleEventObserver {
     // As the Dock's lock functions: without a calculator lock there is nothing to lock to
     SgAutoLock.lockNow = { if (Unlock.store.hasCode()) Unlock.lock() else SimpleGoConnectionStatus.note(SimpleGoConnStep.LOCK_FIRST) }
     SgAutoLock.enabled = true
+    // SimpleGo (B36): the text size of the open root, chosen in Settings > Appearance, and the size of its history
+    val textStep = { chat.simplex.app.unlock.TextStepSetting(Roots.layout, openRoot) }
+    SgTextSizeSetting.read = { textStep().chosen() }
+    SgTextSizeSetting.write = { textStep().set(it) }
+    SgTextSizeSetting.apply = { Unlock.applyTextStep(it) }
+    SgTextSizeSetting.enabled = true
+    SgStorage.historyBytes = { openRoot()?.let { Roots.layout.historyBytes(it.index) } }
+    SgStorage.enabled = true
     // The calculator's count in Standby: the fact that a message arrived, nothing of it
     SimpleGoCoreEvents.onMessageReceived = { StandbyHints.messageReceived(locked = !UnlockState.isUnlocked) }
     Vault.onChanged = { SimpleGoVault.changed() }

@@ -121,7 +121,7 @@ class ActivationProvider : ContentProvider() {
   private fun homeEntry() = HomeTestEntry(
     enabled = LockTestEntry.enabled(chat.simplex.app.BuildConfig.BUILD_TYPE),
     unlocked = { Unlock.awaitReady(); UnlockState.isUnlocked },
-    setTextStep = { step -> TextStepSetting(Roots.layout, Unlock::openRoot).set(step).also { if (it) Unlock.redrawMessenger() } },
+    setTextStep = { step -> TextStepSetting(Roots.layout, Unlock::openRoot).set(step).also { if (it) Unlock.applyTextStep(step) } },
   )
 
   // Debug and staging builds only; a release build answers none of these methods and reports none of these keys

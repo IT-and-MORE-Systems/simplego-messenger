@@ -125,6 +125,8 @@ class MainActivity: FragmentActivity() {
     super.onConfigurationChanged(newConfig)
     if (!UnlockState.isUnlocked) return
     applyAppLocale(ChatModel.controller.appPrefs.appLanguage)
+    // The configuration Android hands over carries the text size the activity started with (B36)
+    MessengerTextSize.apply(this, Unlock.chosenTextStep())
   }
 
   override fun onDestroy() {

@@ -233,9 +233,12 @@ object Unlock {
     null
   }
 
-  /** Draws the messenger again after its text size changed: the activity takes the size over when it is created. */
-  fun redrawMessenger() {
-    main.post { messengerActivities.toList().forEach { if (!it.isFinishing) it.recreate() } }
+  /**
+   * Puts the text size [chosen] (null: none) in force in the messenger at once, on the page that is shown; no
+   * activity is made anew (B36).
+   */
+  fun applyTextStep(chosen: SgTextStep?) {
+    main.post { messengerActivities.toList().forEach { if (!it.isFinishing) MessengerTextSize.apply(it, chosen) } }
   }
 
   /** The open root's Dock assignment and Mute, or null without a session. */
