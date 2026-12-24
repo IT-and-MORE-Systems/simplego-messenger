@@ -13,6 +13,7 @@ import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.home.SgPlace
 import chat.simplex.common.simplego.home.SgSection
 import chat.simplex.common.simplego.settings.SgSettingSave
+import chat.simplex.common.views.usersettings.SgSettingsPages
 import dev.icerock.moko.resources.StringResource
 import kotlinx.coroutines.*
 
@@ -36,6 +37,9 @@ sealed class FavTarget {
   /** An area of the Vault, by its code in the store ([VaultArea.code]). */
   data class Area(val code: Int) : FavTarget()
 
+  /** A settings page, by its fixed id (B36, `SgSettingsPages`); one this build does not know is kept and not shown. */
+  data class Settings(val id: String) : FavTarget()
+
   /** An entry this build does not know: it is kept where it is and not shown. */
   data class Unknown(val kind: Int, val data: List<Byte>) : FavTarget()
 
@@ -56,6 +60,7 @@ sealed class FavTarget {
       is Contact -> "contact:$id"
       is Group -> "group:$id"
       is Area -> "area:$code"
+      is Settings -> "settings:$id"
       is Unknown -> "unknown:$kind:${data.hashCode()}"
     }
 }
@@ -88,6 +93,7 @@ data class Favourites(val on: Boolean = true, val taken: Boolean = false, val en
   fun withoutApp(id: String): Favourites = keeping {
     when (it) {
       is FavTarget.App -> it.id != id
+      is FavTarget.Settings -> SgSettingsPages.byId(it.id)?.app != id
       is FavTarget.Group -> id != SgApps.GROUPS
       is FavTarget.Area -> id != SgApps.VAULT
       else -> true
@@ -128,7 +134,7 @@ data class FavouritesOfRoot(val parts: Map<Long, Favourites> = emptyMap()) {
 /**
  * The favourites of a root as bytes, for its sealed file: version, the number of parts, then per part the user, the
  * length of the rest, the switches, the number of entries, and per entry its kind, the length of its id and the id.
- * The length lets a later build add kinds without changing the file: 7 a settings page, 8 a Space, 9 a folder and
+ * The length lets a later build add kinds without changing the file: 7 a settings page (B36), 8 a Space, 9 a folder and
  * 10 a file of the Vault, 11 a folder of the bar with its entries inside. A build that does not know a kind keeps
  * the entry as it is. The size never says how many chat profiles or entries there are.
  */
@@ -154,6 +160,7 @@ object FavouritesCode {
   private const val CONTACT = 4
   private const val GROUP = 5
   private const val AREA = 6
+  private const val SETTINGS = 7
 
   /** The content of the file, or null if the favourites do not fit: nothing is cut. */
   fun encode(f: FavouritesOfRoot): ByteArray? {
@@ -226,6 +233,7 @@ object FavouritesCode {
     is FavTarget.Contact -> CONTACT to long(id)
     is FavTarget.Group -> GROUP to long(id)
     is FavTarget.Area -> AREA to byteArrayOf(code.toByte())
+    is FavTarget.Settings -> SETTINGS to id.encodeToByteArray()
     is FavTarget.Unknown -> kind to data.toByteArray()
   }
 
@@ -236,6 +244,7 @@ object FavouritesCode {
     kind == CONTACT && id.size == 8 -> FavTarget.Contact(long(id))
     kind == GROUP && id.size == 8 -> FavTarget.Group(long(id))
     kind == AREA && id.size == 1 -> FavTarget.Area(id[0].toInt() and 0xff)
+    kind == SETTINGS && id.isNotEmpty() -> FavTarget.Settings(id.decodeToString())
     else -> FavTarget.Unknown(kind, id.toList())
   }
 
@@ -450,6 +459,8 @@ object SgFavourites {
     is FavTarget.Contact -> hasChat("@${t.id}")
     is FavTarget.Group -> isOn(SgApps.GROUPS) && hasChat("#${t.id}")
     is FavTarget.Area -> isOn(SgApps.VAULT) && VaultArea.of(t.code) != null
+    // The settings of an App follow their App, as every entry of an App does
+    is FavTarget.Settings -> SgSettingsPages.byId(t.id)?.let { it.available() && (it.app == null || isOn(it.app)) } ?: false
     is FavTarget.Unknown -> false
   }
 

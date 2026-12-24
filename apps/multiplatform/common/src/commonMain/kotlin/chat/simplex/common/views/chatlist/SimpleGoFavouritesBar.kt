@@ -44,6 +44,7 @@ import chat.simplex.common.simplego.ui.SgMenu
 import chat.simplex.common.simplego.ui.SgMenuEntry
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.vault.VaultIcons
+import chat.simplex.common.views.usersettings.SgSettingsPages
 import chat.simplex.common.views.vault.areaName
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.stringResource
@@ -109,6 +110,8 @@ fun favItems(): List<FavItem> {
       FavTarget.Apps -> FavItem(t, stringResource(MR.strings.sx_home_apps), stringResource(MR.strings.sx_fav_kind_view), SimpleGoDesignIcons.Apps)
       is FavTarget.App -> SgApps.byId(t.id)?.let { FavItem(t, stringResource(it.name), stringResource(MR.strings.sx_fav_kind_app), it.icon) }
       is FavTarget.Area -> VaultArea.of(t.code)?.let { FavItem(t, stringResource(areaName(it)), stringResource(MR.strings.sx_fav_kind_area), VaultIcons.area(it)) }
+      // B36: the icon and the name of the page
+      is FavTarget.Settings -> SgSettingsPages.byId(t.id)?.let { FavItem(t, stringResource(it.name), stringResource(MR.strings.sx_start_settings), it.icon) }
       is FavTarget.Contact, is FavTarget.Group -> chats[t.chatId]?.let { chat ->
         val info = chat.chatInfo
         val group = info is ChatInfo.Group

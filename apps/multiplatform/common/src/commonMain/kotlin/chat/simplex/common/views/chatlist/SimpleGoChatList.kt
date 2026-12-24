@@ -73,6 +73,7 @@ import chat.simplex.common.views.newchat.ConnectOnboardingView
 import chat.simplex.common.views.newchat.shouldShowOnboarding
 import chat.simplex.common.views.remote.groupsEnabled
 import chat.simplex.common.views.usersettings.SimpleGoSettingsBoard
+import chat.simplex.common.views.usersettings.SgSettingsPages
 import chat.simplex.common.views.usersettings.SimpleGoSettingsNav
 import chat.simplex.common.views.usersettings.SimpleGoSettingsPage
 import chat.simplex.common.views.usersettings.simpleGoAppSettings
@@ -429,6 +430,8 @@ private fun SimpleGoHomeScreen(listState: LazyListState, bottomInset: Dp, row: S
       FavTarget.Apps -> tap(SgSection.APPS)
       is FavTarget.App -> SgApps.byId(t.id)?.let(::openApp)
       is FavTarget.Area -> SimpleGoVault.openRequest.value = VaultOpenRequest(area = VaultArea.of(t.code))
+      // B36: this page as the first one, Back and GO's X lead straight back to the list
+      is FavTarget.Settings -> SgSettingsPages.byId(t.id)?.let { openSettings(it.page) }
       is FavTarget.Contact, is FavTarget.Group -> {
         val chat = t.chatId?.let { chatModel.getChat(it) } ?: return
         if (chatModel.chatId.value != chat.id) scope.launch {

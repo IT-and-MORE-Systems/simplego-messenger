@@ -50,7 +50,9 @@ import chat.simplex.common.simplego.apps.SgAppState
 import chat.simplex.common.simplego.apps.SgApps
 import chat.simplex.common.simplego.dock.QuickFunctions
 import chat.simplex.common.simplego.dock.SgDock
+import chat.simplex.common.simplego.favourites.FavTarget
 import chat.simplex.common.simplego.favourites.SgFavourites
+import chat.simplex.common.views.chatlist.addToFavourites
 import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.chatlist.SimpleGoRoute
 import chat.simplex.common.views.chatlist.simpleGoTopPadding
@@ -218,7 +220,7 @@ private fun PushLayer(page: SimpleGoSettingsPage, stack: List<SimpleGoSettingsPa
       }
       .background(SimpleGo.Background)
   ) {
-    content(inStack && !covered)
+    CompositionLocalProvider(LocalSettingsPage provides page) { content(inStack && !covered) }
     // The darkening of a page that gives way
     if (cover.value > 0f) Box(Modifier.matchParentSize().background(SimpleGo.Background.copy(alpha = 0.92f * cover.value)))
   }
@@ -919,6 +921,9 @@ private fun headerLineTop(): Dp = simpleGoTopPadding(56.dp) - 8.dp
 /** The height of that line; both stand in its middle, whatever the text size is. */
 private val HEADER_LINE = 44.dp
 
+/** The page that is drawn, for the star of its header (B36). */
+internal val LocalSettingsPage = staticCompositionLocalOf<SimpleGoSettingsPage?> { null }
+
 /** A page: the title (with the back chevron on subpages), the content below, above the dock. */
 @Composable
 internal fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topGap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
@@ -940,9 +945,34 @@ internal fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, top
         content = content
       )
     }
-    if (back != null) BackButton(back)
+    if (back != null) {
+      BackButton(back)
+      // B36: the star of a settings page, as far from the right edge as the chevron is from the left
+      val favourite = LocalSettingsPage.current?.let { SgSettingsPages.of(it) }
+      if (favourite != null && SgFavourites.offered()) FavouriteStar(FavTarget.Settings(favourite.id), Modifier.align(Alignment.TopEnd))
+    }
   }
 }
+
+/** A tap adds the page to the favourites bar and fills the star, a second tap takes it out. */
+@Composable
+private fun FavouriteStar(target: FavTarget, modifier: Modifier) {
+  val added = SgFavourites.current()?.contains(target) == true
+  val description = stringResource(if (added) MR.strings.sx_fav_remove else MR.strings.sx_fav_add)
+  Box(
+    modifier
+      .padding(end = 10.dp, top = headerLineTop())
+      .size(HEADER_LINE)
+      .clip(CircleShape)
+      .clickable(role = Role.Button) { if (added) SgFavourites.remove(target) else addToFavourites(target) }
+      .semantics { contentDescription = description },
+    contentAlignment = Alignment.Center
+  ) {
+    SimpleGoIconView(if (added) StarFilled else SimpleGoDesignIcons.Star, 22.dp, SimpleGo.Gold)
+  }
+}
+
+private val StarFilled = SimpleGoIcon(1.8f, SimpleGoDesignIcons.Star.paths, filled = setOf(0))
 
 @Composable
 private fun BackButton(onClick: () -> Unit) {
