@@ -311,7 +311,8 @@ private fun VaultSettingsPage(shown: Boolean, bottomInset: Dp, back: () -> Unit)
   }
   PageColumn(bottomInset, title = stringResource(MR.strings.sx_vault), back = back) {
     AppSwitch(SgApps.VAULT)
-    if (SimpleGoVaultSetting.enabled) {
+    // A removed Vault files nothing: its two switches are shown as in Storage and Files
+    if (SimpleGoVaultSetting.enabled && vaultFiles()) {
       Section(stringResource(MR.strings.sx_settings_section_storage)) {
         val copyOn = SimpleGoVaultSetting.on.value
         SwitchRow(SimpleGoIcons.ActSave, stringResource(MR.strings.sx_settings_vault_copy), copyOn) { SimpleGoVaultSetting.set(!copyOn) }

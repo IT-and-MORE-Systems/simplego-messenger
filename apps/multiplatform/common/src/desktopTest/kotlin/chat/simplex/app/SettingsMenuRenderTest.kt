@@ -434,6 +434,44 @@ class SettingsMenuRenderTest {
     }
   }
 
+  /** The runs of the card colour down one column: one for every card of a page. */
+  private fun cards(image: Image, x: Int): Int {
+    val map = image.toComposeImageBitmap().toPixelMap()
+    val at = (x * px).toInt()
+    var runs = 0
+    var length = 0
+    for (y in 0 until map.height) {
+      val c = map[at, y]
+      val card = kotlin.math.abs(c.red - SimpleGo.Surface.red) < 0.012f && kotlin.math.abs(c.blue - SimpleGo.Surface.blue) < 0.012f
+      length = if (card) length + 1 else 0
+      if (length == 20) runs++
+    }
+    return runs
+  }
+
+  /** A removed Vault shows its switch "In use" and nothing that would do nothing. */
+  @Test
+  fun aRemovedVaultShowsNoSwitchOfItsOwn() {
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
+      for (step in SgTextStep.entries) {
+        SgText.step.value = step
+        for ((state, expected) in listOf(SgAppState.ACTIVE to 2, SgAppState.INSTALLED to 2, SgAppState.ABSENT to 1)) {
+          SgApps.load(SgAppsRecord(mapOf(SgApps.VAULT to state)))
+          SimpleGoSettingsNav.reset(SimpleGoSettingsPage.VAULT)
+          scene(narrow, 2600, {
+            CompositionLocalProvider(LocalDensity provides Density(px, fontScale(step))) {
+              SimpleGoSettingsBoard(shown = true, bottomInset = 0.dp) {}
+            }
+          }) { _, frames ->
+            val image = frames(40)
+            if (state == SgAppState.ABSENT) save("page-vault-removed-$step-${locale.language}", image)
+            assertEquals(expected, cards(image, 20), "$locale, $step, $state")
+          }
+        }
+      }
+    }
+  }
+
   /** The lower edge of the header line where there is no status bar, in pixels: 48 dp down to the line, 44 dp high. */
   private val headerBottom = (92 * px).toInt()
 
