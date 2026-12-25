@@ -5,12 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import chat.simplex.app.R
 import chat.simplex.app.TAG
 import chat.simplex.common.model.DeviceCheck
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.ProviderException
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
@@ -73,12 +73,7 @@ object DeviceAttestation {
     try {
       val strongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
           context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
-      try {
-        generate(challenge, strongBox)
-      } catch (e: Exception) {
-        if (!strongBox || !isStrongBoxUnavailable(e)) throw e
-        generate(challenge, strongBox = false)
-      }
+      strongBoxFirst(strongBox) { generate(challenge, it) }
       return store.getCertificateChain(ALIAS)?.map { it as X509Certificate } ?: throw AttestationFormatException("no chain")
     } finally {
       try {
@@ -89,9 +84,6 @@ object DeviceAttestation {
     }
   }
 
-  private fun isStrongBoxUnavailable(e: Throwable): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && generateSequence(e) { it.cause }.any { it is StrongBoxUnavailableException }
-
   private fun generate(challenge: ByteArray, strongBox: Boolean) {
     val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
       .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
@@ -100,6 +92,22 @@ object DeviceAttestation {
       .apply { if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setIsStrongBoxBacked(true) }
       .build()
     KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE).apply { initialize(spec) }.generateKeyPair()
+  }
+}
+
+/**
+ * Creates a key in StrongBox where the phone has it, and without it when StrongBox fails to create
+ * the key. Some phones throw another [ProviderException] than StrongBoxUnavailableException then, so
+ * every one counts. The level of the key is never taken from here: the check reads it from the
+ * certificate of the key that was created.
+ */
+internal fun <T> strongBoxFirst(strongBox: Boolean, create: (strongBox: Boolean) -> T): T {
+  if (!strongBox) return create(false)
+  return try {
+    create(true)
+  } catch (e: Exception) {
+    if (generateSequence<Throwable>(e) { it.cause }.none { it is ProviderException }) throw e
+    create(false)
   }
 }
 

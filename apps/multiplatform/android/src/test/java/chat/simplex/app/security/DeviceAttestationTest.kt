@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.security.ProviderException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.time.Instant
@@ -66,6 +67,56 @@ class DeviceAttestationTest {
     assertEquals(SecurityLevel.TRUSTED_ENVIRONMENT, tee.attestationSecurityLevel)
     val strongBox = KeyDescription.parse(AttestationChain.verify(chain("caiman_sdk36_SB_EC_RKP.pem"), roots, caimanTime))
     assertEquals(SecurityLevel.STRONG_BOX, strongBox.attestationSecurityLevel)
+  }
+
+  @Test
+  fun aKeyThatStrongBoxCannotCreateIsCreatedWithoutIt() {
+    // StrongBoxUnavailableException is one of them, some phones throw another one or wrap it
+    assertTrue(ProviderException::class.java.isAssignableFrom(android.security.keystore.StrongBoxUnavailableException::class.java))
+    listOf(ProviderException("refused"), IllegalStateException(ProviderException("refused"))).forEach { failure ->
+      val attempts = mutableListOf<Boolean>()
+      val created = strongBoxFirst(strongBox = true) { strongBox ->
+        attempts.add(strongBox)
+        if (strongBox) throw failure
+        chain("caiman_sdk36_TEE_EC_RKP.pem")
+      }
+      assertEquals(listOf(true, false), attempts)
+      // The level comes from the certificate of the key that was created: not StrongBox
+      val description = KeyDescription.parse(AttestationChain.verify(created, roots, caimanTime))
+      assertEquals(SecurityLevel.TRUSTED_ENVIRONMENT, description.attestationSecurityLevel)
+    }
+  }
+
+  @Test
+  fun aKeyThatStrongBoxCreatesIsKept() {
+    val attempts = mutableListOf<Boolean>()
+    val created = strongBoxFirst(strongBox = true) { strongBox ->
+      attempts.add(strongBox)
+      chain("caiman_sdk36_SB_EC_RKP.pem")
+    }
+    assertEquals(listOf(true), attempts)
+    val description = KeyDescription.parse(AttestationChain.verify(created, roots, caimanTime))
+    assertEquals(SecurityLevel.STRONG_BOX, description.attestationSecurityLevel)
+  }
+
+  @Test
+  fun otherFailuresOfTheKeyAreNotHidden() {
+    fun attemptsUntilFailure(strongBox: Boolean, failure: (Boolean) -> Exception): List<Boolean> {
+      val attempts = mutableListOf<Boolean>()
+      try {
+        strongBoxFirst<Unit>(strongBox) { attempts.add(it); throw failure(it) }
+        fail("no failure")
+      } catch (e: Exception) {
+        assertEquals(failure(attempts.last()).message, e.message)
+      }
+      return attempts
+    }
+    // Not from the keystore: no second attempt
+    assertEquals(listOf(true), attemptsUntilFailure(strongBox = true) { IllegalArgumentException("other") })
+    // No StrongBox in the phone: one attempt, and its failure stays
+    assertEquals(listOf(false), attemptsUntilFailure(strongBox = false) { ProviderException("tee") })
+    // Both fail: the failure of the attempt without StrongBox is the one reported
+    assertEquals(listOf(true, false), attemptsUntilFailure(strongBox = true) { ProviderException(if (it) "strongbox" else "tee") })
   }
 
   @Test
