@@ -7,7 +7,7 @@
 ### Not affiliated with SimpleX Chat Ltd
 
 SimpleGo Messenger is a fork of SimpleX Chat by IT and More Systems. It is not affiliated with, endorsed by or
-sponsored by SimpleX Chat Ltd. SimpleX Chat's own trademark policy is in its [docs/TRADEMARK.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/TRADEMARK.md); it
+sponsored by SimpleX Chat Ltd. SimpleX Chat's own trademark policy is in its [docs/TRADEMARK.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/TRADEMARK.md); it
 excludes the SimpleX names and logo from software branding, including forks, so SimpleGo carries its own name and
 logo and uses "SimpleX Chat" only to say what it is based on.
 
@@ -45,7 +45,7 @@ Other names are the property of their owners.
 
 SimpleGo Messenger ist ein Fork von SimpleX Chat durch IT and More Systems. Er ist weder mit SimpleX Chat Ltd
 verbunden noch wird er von SimpleX Chat Ltd unterstützt oder gefördert. Die Markenrichtlinie von SimpleX Chat steht in ihrer
-[docs/TRADEMARK.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/TRADEMARK.md); sie schließt die Namen und das Logo von SimpleX für die Benennung von Software
+[docs/TRADEMARK.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/TRADEMARK.md); sie schließt die Namen und das Logo von SimpleX für die Benennung von Software
 aus, auch für Forks. Deshalb trägt SimpleGo einen eigenen Namen und ein eigenes Logo und nennt "SimpleX Chat" nur, um
 zu sagen, worauf es beruht.
 

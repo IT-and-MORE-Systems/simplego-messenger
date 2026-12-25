@@ -9,7 +9,7 @@ characters), never in full.
 
   python3 scripts/simplego/secret-guard.py           staged changes (the hook)
   python3 scripts/simplego/secret-guard.py --all     every tracked file of the working tree
-  python3 scripts/simplego/secret-guard.py --all --since v7.1.5
+  python3 scripts/simplego/secret-guard.py --all --since v7.1.10
                                                      the tracked files that differ from upstream's tag
 
 Allowed values and paths: scripts/simplego/secret-guard-allow.txt (committed).

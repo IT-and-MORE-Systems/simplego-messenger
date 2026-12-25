@@ -15,10 +15,10 @@ calculator module) are listed by the phone app's documentation; the calculator's
 | [DISCLAIMER.md](DISCLAIMER.md) | no warranty, limitation of liability, intended use, security notice (English and German) |
 | [TRADEMARK.md](TRADEMARK.md) | third-party trademarks and our use of them; SimpleGo's name and logo (English and German) |
 | [docs/TRADEMARK.md](../TRADEMARK.md) | SimpleGo Messenger's trademark notice |
-| [SimpleX Chat's trademark policy](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/TRADEMARK.md) | the trademark policy of SimpleX Chat v7.1.5 |
+| [SimpleX Chat's trademark policy](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/TRADEMARK.md) | the trademark policy of SimpleX Chat v7.1.10 |
 | [assets/ASSETS_LICENSE.md](../../assets/ASSETS_LICENSE.md) | SimpleX Chat's graphic assets |
 | [desktop/THIRD_PARTY_NOTICES.md](../../apps/multiplatform/desktop/THIRD_PARTY_NOTICES.md) | the fonts of the desktop app |
-| [docs/dependencies](https://github.com/simplex-chat/simplex-chat/tree/v7.1.5/docs/dependencies) of SimpleX Chat v7.1.5 | SimpleX Chat's list of native and Haskell dependencies, with their licence texts |
+| [docs/dependencies](https://github.com/simplex-chat/simplex-chat/tree/v7.1.10/docs/dependencies) of SimpleX Chat v7.1.10 | SimpleX Chat's list of native and Haskell dependencies, with their licence texts |
 
 **Source code.** The app's Help and about page links to this repository ("Source code"), which holds the
 corresponding source of every build, as section 13 of the AGPL-3.0 requires for a modified version used over a
@@ -38,16 +38,16 @@ Apache-2.0 is compatible with GPL-3.0 and AGPL-3.0, but not with GPL-2.0-only: n
 
 | Component | Licence | Source | Note |
 |:----------|:--------|:-------|:-----|
-| SimpleX Chat (core and apps) | AGPL-3.0 | https://github.com/simplex-chat/simplex-chat | this repository's base, tag `v7.1.5` |
+| SimpleX Chat (core and apps) | AGPL-3.0 | https://github.com/simplex-chat/simplex-chat | this repository's base, tag `v7.1.10` |
 | simplexmq (SimpleX Messaging Protocol) | AGPL-3.0 | https://github.com/simplex-chat/simplexmq | pinned in `cabal.project` |
 | direct-sqlcipher, sqlcipher-simple | BSD-3-Clause | https://github.com/simplex-chat/direct-sqlcipher, https://github.com/simplex-chat/sqlcipher-simple | SimpleX Chat's forks, pinned in `cabal.project` |
 | SQLCipher | BSD-3-Clause style | https://github.com/sqlcipher/sqlcipher | inside direct-sqlcipher |
-| Haskell libraries of the core | BSD-3-Clause, BSD-2-Clause, MIT, ISC and combinations with IJG, Zlib, libpng-2.0, Unlicense | Hackage and the repositories pinned in `cabal.project` | SimpleX Chat's list: [docs/dependencies/HASKELL.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/dependencies/HASKELL.md) |
+| Haskell libraries of the core | BSD-3-Clause, BSD-2-Clause, MIT, ISC and combinations with IJG, Zlib, libpng-2.0, Unlicense | Hackage and the repositories pinned in `cabal.project` | SimpleX Chat's list: [docs/dependencies/HASKELL.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/dependencies/HASKELL.md) |
 | GHC runtime and base libraries | BSD-3-Clause | https://gitlab.haskell.org/ghc/ghc | shipped as shared libraries next to `libsimplex.so` |
 | libffi | MIT | https://github.com/libffi/libffi | shipped |
 | GMP (`libgmp`) | LGPL-3.0-or-later or GPL-2.0-or-later | https://gmplib.org | dynamically linked from the system |
 | OpenSSL 3.0 (`libcrypto.so.3`) | Apache-2.0 | https://github.com/openssl/openssl | Ubuntu 22.04's, shipped next to the core (see [BUILD_SYSTEM.md](BUILD_SYSTEM.md)) |
-| mozjpeg, libspng, miniz, stb_image_resize, Compact ICC Profiles | IJG and BSD-3-Clause, BSD-2-Clause and libpng-2.0, MIT, MIT or public domain, CC0-1.0 | see [docs/dependencies/README.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/dependencies/README.md) | image resizing in the core |
+| mozjpeg, libspng, miniz, stb_image_resize, Compact ICC Profiles | IJG and BSD-3-Clause, BSD-2-Clause and libpng-2.0, MIT, MIT or public domain, CC0-1.0 | see [docs/dependencies/README.md](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/dependencies/README.md) | image resizing in the core |
 | VLC (`libvlc`) | LGPL-2.1-or-later | https://code.videolan.org/videolan/vlc | the system's VLC, not shipped |
 | Java runtime (OpenJDK 17, bundled by jpackage) | GPL-2.0 with the Classpath Exception | https://openjdk.org | Amazon Corretto 17 of the build image |
 | NanoHTTPD | BSD-3-Clause | https://github.com/NanoHttpd/nanohttpd | submodule `apps/multiplatform/external/nanohttpd/upstream` |

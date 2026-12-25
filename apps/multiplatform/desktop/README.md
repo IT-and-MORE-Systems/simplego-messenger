@@ -20,7 +20,7 @@ SimpleGo Desktop is not a product of its own: it is [SimpleGo Messenger](../../.
 the [SimpleGo security suite](#the-simplego-security-suite). It runs on Linux x86_64 and is made to run inside
 [SimpleGo OS](https://github.com/IT-and-MORE-Systems/simplego-os). Like the phone app it is a fork of
 [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) and keeps its core: no phone number, no account, no user
-identifier, every chat end-to-end encrypted. This version is based on SimpleX Chat 7.1.5.
+identifier, every chat end-to-end encrypted. This version is based on SimpleX Chat 7.1.10.
 
 A laptop protects less than a Pixel with GrapheneOS: the desktop app has no Android Keystore and no device check, so
 it relies on the laptop's system and on the protection mode described below.

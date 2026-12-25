@@ -73,8 +73,8 @@ history whose findings were checked one by one, and say so in the merge's messag
 ## Checking the whole tree
 
 ```sh
-python3 scripts/simplego/secret-guard.py --all --since v7.1.5
+python3 scripts/simplego/secret-guard.py --all --since v7.1.10
 ```
 
-checks every tracked file that differs from upstream's tag `v7.1.5`; without `--since`, every
+checks every tracked file that differs from upstream's tag `v7.1.10`; without `--since`, every
 tracked file (upstream's files have many mail addresses and IP addresses of their own).

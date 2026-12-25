@@ -43,7 +43,7 @@ SimpleGo is built on SimpleX and made simpler, more structured, more configurabl
   - Every connection goes through Tor, only to the customer's own relays.
 - **Configurable.** One package with options, set in the setup assistant or in [SimpleGo Provisioning](https://github.com/IT-and-MORE-Systems/simplego-provisioning), and every function switchable off in the settings. Version 0.1.0-alpha ships with secure defaults and the switches of the Apps; the others arrive in the next alpha versions ([one package with options](#one-package-with-options)).
 - **Structured for organisations.** Groups and the directory are prepared by the admin tool before handover (in preparation, see [prepared for organisations](#prepared-for-organisations)).
-- **Stable base.** SimpleGo follows SimpleX Chat releases only, never its development branch, and every release is verified before it goes in. This version is based on SimpleX Chat 7.1.5.
+- **Stable base.** SimpleGo follows SimpleX Chat releases only, never its development branch, and every release is verified before it goes in. This version is based on SimpleX Chat 7.1.10, the newest stable release in December 2026.
 
 ---
 

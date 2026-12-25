@@ -2,7 +2,7 @@
 
 *Part of the [SimpleGo security suite](../README.md#the-simplego-security-suite): SimpleGo Messenger, Desktop, OS, Phone, hardware client, Provisioning and Distribution.*
 
-SimpleGo Messenger is SimpleX Chat 7.1.4 with its core unchanged and the Kotlin apps changed. This document describes the parts, how data flows between them, and where the trust boundaries are.
+SimpleGo Messenger is SimpleX Chat 7.1.10 with its core unchanged and the Kotlin apps changed. This document describes the parts, how data flows between them, and where the trust boundaries are.
 
 ---
 
@@ -26,7 +26,7 @@ SimpleGo Messenger is one part of the SimpleGo security suite; the parts belong 
 
 | Part | Where | What it is |
 |:-----|:------|:-----------|
-| Core | `src/`, `simplex-chat.cabal`, `cabal.project`, `flake.nix` | The SimpleX Chat core in Haskell (chat protocol, the SimpleX agent of `simplexmq`, the encrypted database). Built as the native library `libsimplex` and called from Kotlin through JNI. Unchanged from SimpleX Chat 7.1.4. |
+| Core | `src/`, `simplex-chat.cabal`, `cabal.project`, `flake.nix` | The SimpleX Chat core in Haskell (chat protocol, the SimpleX agent of `simplexmq`, the encrypted database). Built as the native library `libsimplex` and called from Kotlin through JNI. Unchanged from SimpleX Chat 7.1.10, whose core has the version 7.1.7.0. |
 | Shared app code | `apps/multiplatform/common/src/commonMain` | The app in Kotlin and Compose Multiplatform: the model and the core API (`model/SimpleXAPI.kt`, `model/ChatModel.kt`), the views, the theme. |
 | Android specific code | `apps/multiplatform/common/src/androidMain` | Platform code of the shared module for Android. |
 | Desktop specific code | `apps/multiplatform/common/src/desktopMain`, `apps/multiplatform/desktop` | Platform code and the entry point of the desktop app. |

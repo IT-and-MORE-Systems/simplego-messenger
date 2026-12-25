@@ -16,7 +16,7 @@ How to build and test SimpleGo Messenger.
 | `apps/multiplatform/common/` | Shared code (`commonMain`, `androidMain`, `desktopMain`) and its tests |
 | `apps/multiplatform/desktop/` | Desktop entry point and packaging |
 | `apps/multiplatform/buildSrc/` | Build logic: built-in servers, test switches |
-| `src/`, `simplex-chat.cabal`, `cabal.project`, `flake.nix` | The SimpleX core in Haskell (unchanged from SimpleX Chat 7.1.4) |
+| `src/`, `simplex-chat.cabal`, `cabal.project`, `flake.nix` | The SimpleX core in Haskell (unchanged from SimpleX Chat 7.1.10, core version 7.1.7.0) |
 | `scripts/android/`, `scripts/desktop/`, `scripts/nix/` | Build scripts of the native core libraries |
 
 ---

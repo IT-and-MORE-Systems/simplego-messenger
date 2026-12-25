@@ -74,6 +74,6 @@ never goes into the repository (the guard and `.gitignore` refuse `*.sxact` outs
 
 - Commits: Conventional Commits, split by module ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 - No secrets, real addresses or machine names in code, tests or messages; the guard checks every commit.
-  `python3 scripts/simplego/secret-guard.py --all --since v7.1.5` checks every file SimpleGo changed.
+  `python3 scripts/simplego/secret-guard.py --all --since v7.1.10` checks every file SimpleGo changed.
 - SimpleX Chat's files stay as they are wherever a hook can do the job.
 - No setting in the interface without a working backend.

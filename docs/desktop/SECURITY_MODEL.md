@@ -2,7 +2,7 @@
 
 What SimpleGo Messenger 0.1.0 alpha for Linux protects, how, and what it does not protect. SimpleX Chat's own
 security (end-to-end encryption, queues without identifiers, servers) applies unchanged; see SimpleX Chat's
-[security documents](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/docs/SECURITY.md) and [protocol](https://github.com/simplex-chat/simplex-chat/tree/v7.1.5/docs/protocol). This document covers what SimpleGo adds or
+[security documents](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/docs/SECURITY.md) and [protocol](https://github.com/simplex-chat/simplex-chat/tree/v7.1.10/docs/protocol). This document covers what SimpleGo adds or
 configures. Paths are relative to `apps/multiplatform/common/src/`.
 
 ## 1. Threat model

@@ -10,7 +10,7 @@ What SimpleGo Messenger encrypts and how, which keys exist, what it protects aga
 
 | Data | Protection | Code |
 |:-----|:-----------|:-----|
-| Messages | End-to-end encrypted by the SimpleX core with the SimpleX double ratchet; direct chats also use a post-quantum key exchange in the ratchet. The relays only see encrypted data. | core (`src/`, `simplexmq`), unchanged from SimpleX Chat 7.1.4 |
+| Messages | End-to-end encrypted by the SimpleX core with the SimpleX double ratchet; direct chats also use a post-quantum key exchange in the ratchet. The relays only see encrypted data. | core (`src/`, `simplexmq`), unchanged from SimpleX Chat 7.1.10 (core version 7.1.7.0) |
 | Files | Encrypted on the phone before upload to the XFTP relays; the key travels inside the end-to-end encrypted message. | core |
 | Connections | TLS to the relays, over Tor through the SOCKS proxy on the phone; `.onion` hosts required. | core; defaults and lock in `NetCfg` and `servers/NetworkMode.kt` |
 | Local database | Encrypted with SQLCipher by the core. By default the app creates a random passphrase and stores it encrypted with a key of the Android Keystore (SimpleX Chat's behaviour, unchanged). | core, `Cryptor.android.kt` |

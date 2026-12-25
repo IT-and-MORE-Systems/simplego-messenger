@@ -792,7 +792,7 @@
     <string name="loading_remote_file_title">Učitavanje datoteke</string>
     <string name="voice_message">Glasovna poruka</string>
     <string name="voice_message_with_duration">Glasovna poruka (%1$s)</string>
-    <string name="learn_more">Naučiti više</string>
+    <string name="learn_more">Saznajte više</string>
     <string name="mark_code_verified">Označiti da je verifikovano</string>
     <string name="mark_unread">Označiti da nije pročitano</string>
     <string name="verify_connection">Verifikovati vezu</string>

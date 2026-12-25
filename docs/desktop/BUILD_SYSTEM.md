@@ -26,8 +26,8 @@ The submodule is `apps/multiplatform/external/nanohttpd/upstream` (NanoHTTPD, BS
 
 ### 2.2 The build image
 
-The arguments are those of the Ubuntu 22.04 x86_64 entry of SimpleX Chat's CI at v7.1.5
-([`.github/workflows/build.yml`](https://github.com/simplex-chat/simplex-chat/blob/v7.1.5/.github/workflows/build.yml), job `build-linux`).
+The arguments are those of the Ubuntu 22.04 x86_64 entry of SimpleX Chat's CI at v7.1.10
+([`.github/workflows/build.yml`](https://github.com/simplex-chat/simplex-chat/blob/v7.1.10/.github/workflows/build.yml), job `build-linux`).
 The Dockerfile copies no files, so it is built without a context:
 
 ```sh

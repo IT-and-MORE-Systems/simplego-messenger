@@ -21,7 +21,7 @@ SimpleGo Messenger - Legal Documentation Overview
 
 ## Upstream project
 
-SimpleGo Messenger is a fork of [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), release 7.1.4, by SimpleX Chat Ltd, licensed under the GNU AGPL-3.0. The core (`src/`), the SimpleX Messaging Protocol library [simplexmq](https://github.com/simplex-chat/simplexmq) and most of the Kotlin app code are SimpleX Chat's.
+SimpleGo Messenger is a fork of [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), release 7.1.10, by SimpleX Chat Ltd, licensed under the GNU AGPL-3.0. The core (`src/`), the SimpleX Messaging Protocol library [simplexmq](https://github.com/simplex-chat/simplexmq) and most of the Kotlin app code are SimpleX Chat's.
 
 ### Graphic assets of SimpleX Chat
 
