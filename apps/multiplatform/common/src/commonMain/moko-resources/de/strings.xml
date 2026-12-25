@@ -2966,7 +2966,7 @@
   <string name="sx_settings_sort_last_message">Letzter Nachricht</string>
   <string name="sx_settings_sort_name">Name (A-Z)</string>
   <string name="sx_settings_meta_clean">Metadaten aus empfangenen Dateien entfernen</string>
-  <string name="sx_settings_meta_clean_subtitle">Ort, Kamera, Daten und Autoren gehen, bevor eine empfangene Datei in den Tresor kommt</string>
+  <string name="sx_settings_meta_clean_subtitle">Ort, Kamera, Daten und Autoren gehen, bevor eine empfangene Datei in den Tresor kommt. Die Datei im Chat bleibt, wie sie ist.</string>
   <string name="sx_vault_locale">de</string>
   <string name="sx_vault_area_photos">Fotos</string>
   <string name="sx_vault_area_videos">Videos</string>
@@ -3236,8 +3236,8 @@
   <string name="sx_settings_section_privacy">PRIVATSPHÄRE</string>
   <string name="sx_settings_section_device">GERÄT</string>
   <string name="sx_settings_files">Dateien</string>
-  <string name="sx_settings_files_removed">Metadaten werden beim Empfangen entfernt</string>
-  <string name="sx_settings_files_kept">Metadaten bleiben beim Empfangen erhalten</string>
+  <string name="sx_settings_files_removed">Kopien im Tresor ohne Metadaten</string>
+  <string name="sx_settings_files_kept">Kopien im Tresor behalten Metadaten</string>
   <string name="sx_settings_go_double_tap_state">Doppeltipp: %s</string>
   <string name="sx_settings_go_double_tap_off">Doppeltipp: Aus</string>
   <string name="sx_settings_on">An</string>

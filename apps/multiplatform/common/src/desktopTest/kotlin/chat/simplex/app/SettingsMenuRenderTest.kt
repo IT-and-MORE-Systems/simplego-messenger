@@ -195,12 +195,12 @@ class SettingsMenuRenderTest {
       val lines = rows.associate { it.first to it.second }
       val expected = if (german) mapOf(
         "Apps" to "2 aktiv", "Tor" to "Verbunden", "Relays" to "3 von 4 erreichbar", "Sperre" to "Standby",
-        "Dateien" to "Metadaten bleiben beim Empfangen erhalten", "GO" to "Doppeltipp: Standby", "Mitteilungen" to "An",
+        "Dateien" to "Kopien im Tresor behalten Metadaten", "GO" to "Doppeltipp: Standby", "Mitteilungen" to "An",
         "Darstellung" to "Textgröße: Normal", "Tippen" to "Gesten und Abkürzungen",
         "Speicher" to "Chatverlauf, ${formatBytes(12_582_912)}", "Über" to "Version und Lizenzen",
       ) else mapOf(
         "Apps" to "2 active", "Tor" to "Connected", "Relays" to "3 of 4 reachable", "Lock" to "Standby",
-        "Files" to "Metadata kept when receiving", "GO" to "Double tap: Standby", "Notifications" to "On",
+        "Files" to "Vault copies keep their metadata", "GO" to "Double tap: Standby", "Notifications" to "On",
         "Appearance" to "Text size: Normal", "Typing" to "Gestures and shortcuts",
         "Storage" to "Chat history, ${formatBytes(12_582_912)}", "About" to "Version and licences",
       )
@@ -217,7 +217,7 @@ class SettingsMenuRenderTest {
     SgText.step.value = SgTextStep.EXTRA_LARGE
     SimpleGoSecurityCentre.torReady.value = false
     var lines = menu().flatMap { it.second }.associate { it.first to it.second }
-    assertEquals("Metadata removed when receiving", lines["Files"])
+    assertEquals("Vault copies without metadata", lines["Files"])
     assertEquals("Deactivated", lines["Lock"])
     assertEquals("Double tap: Off", lines["GO"])
     assertEquals("Text size: Extra large", lines["Appearance"])
@@ -415,6 +415,22 @@ class SettingsMenuRenderTest {
       save("star-on", image)
       tap()
       assertTrue(!SgFavourites.current()!!.contains(FavTarget.Settings("language")))
+    }
+  }
+
+  /** Only the copy in the Vault is cleaned: the first page and the switch say no more than that. */
+  @Test
+  fun theFilesTextsSpeakOfTheCopyInTheVault() {
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
+      val german = locale == Locale.GERMAN
+      val expected = if (german) mapOf(true to "Kopien im Tresor ohne Metadaten", false to "Kopien im Tresor behalten Metadaten")
+      else mapOf(true to "Vault copies without metadata", false to "Vault copies keep their metadata")
+      for ((on, text) in expected) {
+        SimpleGoRootSwitches.metaClean.value = on
+        assertEquals(text, menu().flatMap { it.second }.first { it.first == if (german) "Dateien" else "Files" }.second)
+      }
+      val switchLine = s(MR.strings.sx_settings_meta_clean_subtitle, locale)
+      assertTrue(switchLine.endsWith(if (german) ". Die Datei im Chat bleibt, wie sie ist." else ". The file in the chat stays as it is."), switchLine)
     }
   }
 }

@@ -3195,7 +3195,7 @@
   <string name="sx_settings_sort_last_message">Last message</string>
   <string name="sx_settings_sort_name">Name (A-Z)</string>
   <string name="sx_settings_meta_clean">Remove metadata from received files</string>
-  <string name="sx_settings_meta_clean_subtitle">Location, camera, dates and authors go before a received file is put in the vault</string>
+  <string name="sx_settings_meta_clean_subtitle">Location, camera, dates and authors go before a received file is put in the vault. The file in the chat stays as it is.</string>
   <string name="sx_vault_locale">en</string>
   <string name="sx_vault_area_photos">Photos</string>
   <string name="sx_vault_area_videos">Videos</string>
@@ -3465,8 +3465,8 @@
   <string name="sx_settings_section_privacy">PRIVACY</string>
   <string name="sx_settings_section_device">DEVICE</string>
   <string name="sx_settings_files">Files</string>
-  <string name="sx_settings_files_removed">Metadata removed when receiving</string>
-  <string name="sx_settings_files_kept">Metadata kept when receiving</string>
+  <string name="sx_settings_files_removed">Vault copies without metadata</string>
+  <string name="sx_settings_files_kept">Vault copies keep their metadata</string>
   <string name="sx_settings_go_double_tap_state">Double tap: %s</string>
   <string name="sx_settings_go_double_tap_off">Double tap: Off</string>
   <string name="sx_settings_on">On</string>
