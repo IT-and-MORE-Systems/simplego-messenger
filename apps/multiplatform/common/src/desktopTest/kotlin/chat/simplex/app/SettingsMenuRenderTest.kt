@@ -283,7 +283,9 @@ class SettingsMenuRenderTest {
   @Test
   fun noWordOfTheMenuIsBrokenAtAnyStep() {
     for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
-      for (step in SgTextStep.entries) {
+      // With and without the cleaning of the copies: the Files row has a line of its own for each
+      for (clean in listOf(false, true)) for (step in SgTextStep.entries) {
+        SimpleGoRootSwitches.metaClean.value = clean
         val rows = menu().flatMap { it.second }
         val words = rows.flatMap { (title, line) -> title.split(' ').map { it to 16f } + line.split(' ').map { it to 14f } }
         val broken = mutableListOf<String>()
@@ -294,7 +296,7 @@ class SettingsMenuRenderTest {
             for ((word, size) in words) if (measurer.measure(word, simpleGoTextStyle(size, SimpleGo.Text), softWrap = false).size.width > rowWidth * px) broken += word
           }
         }) { _, frames -> frames(1) }
-        assertEquals(emptyList(), broken, "$locale, $step")
+        assertEquals(emptyList(), broken, "$locale, $step, clean $clean")
       }
     }
   }
