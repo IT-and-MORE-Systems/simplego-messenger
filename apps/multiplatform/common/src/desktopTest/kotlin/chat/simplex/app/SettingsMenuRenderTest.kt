@@ -433,4 +433,108 @@ class SettingsMenuRenderTest {
       assertTrue(switchLine.endsWith(if (german) ". Die Datei im Chat bleibt, wie sie ist." else ". The file in the chat stays as it is."), switchLine)
     }
   }
+
+  /** The lower edge of the header line where there is no status bar, in pixels: 48 dp down to the line, 44 dp high. */
+  private val headerBottom = (92 * px).toInt()
+
+  private fun headerBand(image: Image): IntArray {
+    val map = image.toComposeImageBitmap().toPixelMap()
+    val band = IntArray(map.width * headerBottom)
+    for (y in 0 until headerBottom) for (x in 0 until map.width) band[y * map.width + x] = map[x, y].let { c -> ((c.red * 255).toInt() shl 16) or ((c.green * 255).toInt() shl 8) or (c.blue * 255).toInt() }
+    return band
+  }
+
+  /** A finger that moves the page up by [dp] dp and rests before it lifts, so that nothing flings. */
+  private inner class Finger(private val scene: ImageComposeScene, private val frames: (Int) -> Image) {
+    private var t = 1L
+
+    private fun send(type: PointerEventType, at: Offset) {
+      t += 16
+      scene.sendPointerEvent(type, at, timeMillis = t, type = PointerType.Touch)
+      frames(1)
+    }
+
+    fun drag(x: Float, from: Float, dp: Float) {
+      send(PointerEventType.Press, Offset(x * px, from * px))
+      for (i in 1..6) send(PointerEventType.Move, Offset(x * px, (from - dp * i / 6) * px))
+      repeat(12) { send(PointerEventType.Move, Offset(x * px, (from - dp) * px)) }
+      send(PointerEventType.Release, Offset(x * px, (from - dp) * px))
+      frames(8)
+      t += 1000
+    }
+
+    fun tap(x: Float, y: Float) {
+      send(PointerEventType.Press, Offset(x * px, y * px))
+      send(PointerEventType.Release, Offset(x * px, y * px))
+      frames(8)
+      t += 1000
+    }
+  }
+
+  /** Title, chevron and star stand still: whatever the page is scrolled to, nothing else is drawn in their line. */
+  @Test
+  fun aScrolledPageHasNoRowBehindTheHeaderLine() {
+    SimpleGoSecurityCentre.runningTor.value = true
+    val scrolled = SimpleGoSettingsPage.entries - setOf(SimpleGoSettingsPage.CODE_HINT, SimpleGoSettingsPage.CODE_DONE)
+    for (locale in listOf(Locale.ENGLISH, Locale.GERMAN)) inLocale(locale) {
+      for (step in SgTextStep.entries) {
+        SgText.step.value = step
+        for (page in scrolled) {
+          SimpleGoSettingsNav.reset(page)
+          // A short screen: every page is longer than it
+          scene(narrow, (260 * px).toInt(), {
+            CompositionLocalProvider(LocalDensity provides Density(px, fontScale(step))) {
+              SimpleGoSettingsBoard(shown = true, bottomInset = 0.dp) {}
+            }
+          }) { scene, frames ->
+            var image = frames(60)
+            val atRest = headerBand(image)
+            val first = image.toComposeImageBitmap().toPixelMap()
+            val finger = Finger(scene, frames)
+            var moved = false
+            repeat(6) { i ->
+              finger.drag(180f, 220f, 40f)
+              image = frames(1)
+              val now = image.toComposeImageBitmap().toPixelMap()
+              moved = moved || (headerBottom until now.height step 3).any { y -> (0 until now.width step 3).any { x -> now[x, y] != first[x, y] } }
+              assertTrue(atRest.contentEquals(headerBand(image)), "$locale, $step, $page, drag ${i + 1}: something is drawn in the header line")
+            }
+            assertTrue(moved, "$locale, $step, $page did not scroll")
+            if (page == SimpleGoSettingsPage.MAIN || page == SimpleGoSettingsPage.TYPING) save("scrolled-${page.name.lowercase()}-$step-${locale.language}", image)
+          }
+        }
+      }
+    }
+  }
+
+  /** What has scrolled away below the header line cannot be tapped there either. */
+  @Test
+  fun aRowBehindTheHeaderLineIsNotTapped() {
+    for (step in SgTextStep.entries) {
+      SgText.step.value = step
+      SimpleGoSettingsNav.reset()
+      scene(narrow, (640 * px).toInt(), {
+        CompositionLocalProvider(LocalDensity provides Density(px, fontScale(step))) {
+          SimpleGoSettingsBoard(shown = true, bottomInset = 0.dp) {}
+        }
+      }) { scene, frames ->
+        frames(40)
+        val finger = Finger(scene, frames)
+        repeat(10) { i ->
+          finger.drag(180f, 600f, 50f)
+          for (y in listOf(30f, 56f, 70f, 84f, 90f)) {
+            finger.tap(180f, y)
+            assertEquals(listOf(SimpleGoSettingsPage.MAIN), SimpleGoSettingsNav.stack.toList(), "$step, drag ${i + 1}, tap at $y dp")
+          }
+        }
+        // Below the line the rows are tapped as ever
+        var y = 100f
+        while (y < 400f && SimpleGoSettingsNav.stack.size == 1) {
+          finger.tap(180f, y)
+          y += 20f
+        }
+        assertEquals(2, SimpleGoSettingsNav.stack.size, "$step: a row below the line opens its page")
+      }
+    }
+  }
 }

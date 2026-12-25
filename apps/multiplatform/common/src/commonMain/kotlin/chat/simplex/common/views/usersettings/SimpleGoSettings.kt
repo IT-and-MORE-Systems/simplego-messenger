@@ -928,22 +928,26 @@ internal val LocalSettingsPage = staticCompositionLocalOf<SimpleGoSettingsPage?>
 @Composable
 internal fun PageColumn(bottomInset: Dp, title: String, back: (() -> Unit)?, topGap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
   Box(Modifier.fillMaxSize()) {
-    Column(
-      Modifier
-        .fillMaxSize()
-        .simpleGoBelowStatusBar()
-        .verticalScroll(rememberScrollState())
-        .padding(bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)
-    ) {
-      Box(Modifier.fillMaxWidth().padding(top = headerLineTop(), bottom = 8.dp).height(HEADER_LINE), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxSize()) {
+      // The header line stands still, below the status bar; the content scrolls away below its lower edge
+      // and is neither drawn nor tapped behind it
+      Box(Modifier.fillMaxWidth().padding(top = headerLineTop()).height(HEADER_LINE), contentAlignment = Alignment.Center) {
         // A long title steps its size down before it is cut ("Anzeige und Sprache" in the largest step)
         SgFitText(title, Modifier.fillMaxWidth().padding(horizontal = 60.dp), style = simpleGoTextStyle(22f, SimpleGo.Text, FontWeight.SemiBold, SpaceGrotesk, lineHeight = 28f / 22f, align = TextAlign.Center))
       }
       Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topGap, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-        content = content
-      )
+        Modifier
+          .fillMaxWidth()
+          .weight(1f)
+          .verticalScroll(rememberScrollState())
+          .padding(top = 8.dp, bottom = SIMPLEGO_DOCK_HEIGHT + bottomInset)
+      ) {
+        Column(
+          Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topGap, bottom = 28.dp),
+          verticalArrangement = Arrangement.spacedBy(22.dp),
+          content = content
+        )
+      }
     }
     if (back != null) {
       BackButton(back)
